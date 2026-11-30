@@ -17,7 +17,8 @@ const fps = 60
 
 const beats = which === 'all' ? readdirSync(path.join(root, 'beats')).filter((b) => existsSync(path.join(root, 'beats', b, 'record.mjs'))) : [which]
 // Forced 2x density: the screencast then sends device pixels, so the page lays out at 1920x1080 and records at 4K.
-const browser = await chromium.launch({ ...getPlaywrightBrowserOptions(), args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
+// HEADED=1 shows the window to watch a take; the footage comes from Chrome's screencast either way.
+const browser = await chromium.launch({ ...getPlaywrightBrowserOptions(), headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
 try {
   for (const beat of beats) await record(beat)
 } finally {

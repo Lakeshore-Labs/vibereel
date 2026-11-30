@@ -28,6 +28,7 @@ Do the steps in order. Don't record before the storyboard row exists.
    - Logged-in apps: save one session per persona to `auth/<persona>.json` (gitignored) and pass it as
      `PLAYWRIGHT_STORAGE_STATE`. One run records one persona. A two-persona scene is two beats, or one beat with
      `sources: [a, b]`.
+   - Add `HEADED=1` to watch the take in a visible Chrome window.
    - Run it with `HOST_ORIGIN=<url> PLAYWRIGHT_STORAGE_STATE=auth/<persona>.json pnpm record <id>`. Output is
      `public/<id>/footage.mp4` (4K, 60 fps) and `events.json`.
 4. **Verify the recording** before composing. Grab a frame at each mark and look at it:
