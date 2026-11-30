@@ -7,59 +7,45 @@ import { loadFont as loadMontserrat } from "@remotion/google-fonts/Montserrat";
 import { loadFont as loadOutfit } from "@remotion/google-fonts/Outfit";
 import { loadFont as loadSpaceGrotesk } from "@remotion/google-fonts/SpaceGrotesk";
 
-/**
- * The type faces a scene's `fontFamily` may name.
- *
- * ## Why an allowlist and not a free string
- *
- * Every component in this registry loads its face through
- * `@remotion/google-fonts` rather than a CSS variable, for the reason spelled
- * out at the top of each one: a Remotion bundle has none of the app's CSS, so
- * `var(--font-…)` gets you the right face in the Player and a **fallback in the
- * mp4**. A bare family name handed to a component has exactly the same problem
- * — the browser preview finds it, the render does not, and the bug is invisible
- * until someone plays the file.
- *
- * So a name only counts as a font here if this module has loaded it. Values map
- * label → the real CSS family string `loadFont` returns, which is not always the
- * label ("Instrument Serif", not "InstrumentSerif").
- *
- * ## A raw stack still works
- *
- * `resolveFont` passes anything it does not recognise straight through, so a
- * caller who has loaded their own face — a brand font, a local `@font-face` —
- * names it directly and gets it. The allowlist is the safe path, not the only one.
- *
- * ponytail: all six load at module scope, so a render fetches six latin subsets
- * whether or not the video uses them. Move to a lazy per-family `loadFont()` if
- * bundle time ever shows up in a render trace.
- */
+// Loading on access lets a system-font film render without fetching a remote family.
 export const FONTS: Record<string, string> = {
-  Inter: loadInter("normal", {
-    weights: ["400", "500", "600", "700"],
-    subsets: ["latin"],
-  }).fontFamily,
-  Geist: loadGeist("normal", {
-    weights: ["400", "500", "600", "700"],
-    subsets: ["latin"],
-  }).fontFamily,
-  "Space Grotesk": loadSpaceGrotesk("normal", {
-    weights: ["400", "500", "600", "700"],
-    subsets: ["latin"],
-  }).fontFamily,
-  Outfit: loadOutfit("normal", {
-    weights: ["400", "500", "600", "700"],
-    subsets: ["latin"],
-  }).fontFamily,
-  Montserrat: loadMontserrat("normal", {
-    weights: ["400", "500", "600", "700"],
-    subsets: ["latin"],
-  }).fontFamily,
+  get Inter() {
+    return loadInter("normal", {
+      weights: ["400", "500", "600", "700"],
+      subsets: ["latin"],
+    }).fontFamily;
+  },
+  get Geist() {
+    return loadGeist("normal", {
+      weights: ["400", "500", "600", "700"],
+      subsets: ["latin"],
+    }).fontFamily;
+  },
+  get "Space Grotesk"() {
+    return loadSpaceGrotesk("normal", {
+      weights: ["400", "500", "600", "700"],
+      subsets: ["latin"],
+    }).fontFamily;
+  },
+  get Outfit() {
+    return loadOutfit("normal", {
+      weights: ["400", "500", "600", "700"],
+      subsets: ["latin"],
+    }).fontFamily;
+  },
+  get Montserrat() {
+    return loadMontserrat("normal", {
+      weights: ["400", "500", "600", "700"],
+      subsets: ["latin"],
+    }).fontFamily;
+  },
   // 400 is the only weight this family ships. Asking for 600 throws.
-  "Instrument Serif": loadInstrumentSerif("normal", {
-    weights: ["400"],
-    subsets: ["latin"],
-  }).fontFamily,
+  get "Instrument Serif"() {
+    return loadInstrumentSerif("normal", {
+      weights: ["400"],
+      subsets: ["latin"],
+    }).fontFamily;
+  },
 };
 
 /**

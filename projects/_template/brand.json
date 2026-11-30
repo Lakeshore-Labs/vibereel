@@ -1,0 +1,9 @@
+{
+  "name": "Product tour",
+  "font": {
+    "display": "system-ui"
+  },
+  "palette": {
+    "accent": "#2364aa"
+  }
+}

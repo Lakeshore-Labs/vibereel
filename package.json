@@ -8,7 +8,8 @@
     "typecheck": "tsc -p .",
     "test": "pnpm run build && node --test",
     "record": "node scripts/record.mjs",
-    "voice": "node scripts/voice.mjs"
+    "voice": "node scripts/voice.mjs",
+    "new": "node scripts/new.mjs"
   },
   "dependencies": {
     "@paper-design/shaders-react": "^0.0.81",
@@ -79,7 +80,8 @@
   },
   "files": [
     "dist",
-    "scripts",
+    "scripts/voice.mjs",
+    "scripts/record.mjs",
     "src/voice-files.mjs",
     "src/voice-files.d.mts"
   ],

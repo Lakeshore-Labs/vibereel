@@ -4,6 +4,19 @@ Video Vibe makes product films from reusable scenes. A project supplies its brow
 
 [Appbox](projects/appbox/README.md) is the first project. Its existing film includes seven audience cuts, individual scenes, and the hero loop. The media from the shipped site is included so you can render it from a fresh clone.
 
+## Start a film
+
+From the Video Vibe checkout, scaffold a project and open its first cut in Remotion Studio.
+
+```sh
+pnpm new atlas
+pnpm install
+pnpm --dir projects/atlas studio
+pnpm --dir projects/atlas render tour out/tour.mp4
+```
+
+The new directory contains the [starter project](projects/_template). Its example beat renders immediately with a system font. Edit `brand.json`, add beats in `src/beats.tsx`, and choose their order in `src/versions.ts`. To add real footage, set `HOST_ORIGIN` and run `pnpm --dir projects/atlas record demo`. To generate the included line, add your ElevenLabs voice settings to `brand.json` and run `pnpm --dir projects/atlas voice demo`. When moving the generated project to another repository, replace the workspace dependency with the private package build below.
+
 ## Use Video Vibe in another repository
 
 Use Node 22.18 or newer and pnpm 10. To install a private build from a checkout, run `pnpm install --frozen-lockfile` and `pnpm pack --pack-destination /tmp` in Video Vibe. In the film project's directory, run:

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import { beat } from '@lakeshore-labs/video-vibe/film'
 import { createComposition } from '@lakeshore-labs/video-vibe/composition'
@@ -15,4 +16,18 @@ test('metadata uses the same recording and project clock as the rendered beat', 
     async () => ({ duration: 2, size: { width: 320, height: 180 }, events: [] }))
   assert.equal(result.durationInFrames, 2 * (48 + style.motion.uiHold) - style.motion.OV)
   assert.equal(style.atRec(1)(1.5), 12)
+})
+
+test('importing the scene and composition starts no font downloads', () => {
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { registerHooks } from 'node:module'
+    registerHooks({ resolve(name, context, next) {
+      if (name.startsWith('@remotion/google-fonts/')) return {
+        shortCircuit: true, url: 'data:text/javascript,export function loadFont(){throw Error("Unexpected font request")}',
+      }
+      return next(name, context)
+    } })
+    await import('@lakeshore-labs/video-vibe/parts')
+    await import('@lakeshore-labs/video-vibe/composition')
+  `])
 })
