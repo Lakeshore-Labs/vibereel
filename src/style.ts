@@ -14,7 +14,8 @@ const defaultPace = {
   callout: 0.5, // s: a callout's spring in
 }
 const defaultCue = { lead: 0.3, breath: 0.5, afterPhrase: 0.9, pad: 0.15, wordSec: 0.34 }
-const defaultSound = { music: 0.35, ducked: 0.1, duck: 0.6, voice: 1, fadeOut: 2, tail: 1 }
+// click: volume of @remotion/sfx's mouse click on each cursor click; 0 (the default) is off.
+const defaultSound = { music: 0.35, ducked: 0.1, duck: 0.6, voice: 1, fadeOut: 2, tail: 1, click: 0 }
 
 export type FilmStyleOptions = {
   fps?: number

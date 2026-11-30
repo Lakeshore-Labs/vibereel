@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Video } from '@remotion/media'
 import { AbsoluteFill, Easing, Freeze, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
-import { CursorTrack, type CursorWaypoint } from '../components/snap-cn/cursor-track'
+import type { CursorWaypoint } from '../components/snap-cn/cursor-track'
+import { Cursor } from './Cursor'
 import { cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
 import { autoCamera } from '../auto-camera'
 import { clipFrames, clipsOf, recordingTime, shotFrame, type Clip } from '../clips'
@@ -65,7 +66,7 @@ export type BleedProps = {
 
 export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale = 1, fill, camera = [], redact, marks = [], cursor = true, background = '#000', children }: BleedProps) => {
   const style = useFilmStyle()
-  const { color, hold, layout: { W, H }, mode } = style
+  const { color, hold, layout: { W, H } } = style
   const f = useCurrentFrame()
   const { fps, width: cw, height: ch } = useVideoConfig()
   const clips = clipsOf(rec, given, from, to)
@@ -116,7 +117,7 @@ export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale 
         {/* CursorTrack places its path in the composition's px; draw it at that size and scale it to the frame. */}
         {path.length > 0 && (
           <div style={{ position: 'absolute', left: 0, top: 0, width: cw, height: ch, transformOrigin: '0 0', transform: `scale(${W / cw}, ${H / ch})` }}>
-            <CursorTrack path={path} mode={mode} size={(46 * cw) / W} />
+            <Cursor path={path} size={(46 * cw) / W} />
           </div>
         )}
       </div>

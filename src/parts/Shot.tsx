@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react'
 import { AbsoluteFill, Easing, Freeze, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
-import { CursorTrack, type CursorWaypoint } from '../components/snap-cn/cursor-track'
+import type { CursorWaypoint } from '../components/snap-cn/cursor-track'
+import { Cursor } from './Cursor'
 import { ScreenRecording, cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
 import { PhoneFrame } from '../components/snap-cn/phone-frame'
 import { PulsingBorder } from '../components/snap-cn/pulsing-border'
@@ -53,7 +54,7 @@ export type ShotProps = {
 
 export const Shot = ({ id, rec, from, to, holdSeconds, box, tilt = [0, 0], tiltTo, cam = [], cursor = true, glow, enter = 0, url, park, redact }: ShotProps) => {
   const style = useFilmStyle()
-  const { color, chrome, hold, layout, motion, radius, sec, shadow, mode } = style
+  const { color, chrome, hold, layout, motion, radius, sec, shadow } = style
   const f = useCurrentFrame()
   const { fps } = useVideoConfig()
   const run = sec(to - from)
@@ -104,7 +105,7 @@ export const Shot = ({ id, rec, from, to, holdSeconds, box, tilt = [0, 0], tiltT
             )}
             {cursor && path.length > 0 && (
               <div style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: `translate(${tx}%, ${ty}%) scale(${zoom})` }}>
-                <CursorTrack path={path} mode={mode} size={46} />
+                <Cursor path={path} size={46} />
               </div>
             )}
           </div>

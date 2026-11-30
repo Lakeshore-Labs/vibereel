@@ -20,9 +20,15 @@ importers:
       '@remotion/google-fonts':
         specifier: 4.0.535
         version: 4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@remotion/mac-cursors':
+        specifier: 4.0.535
+        version: 4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@remotion/media':
         specifier: 4.0.535
         version: 4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@remotion/sfx':
+        specifier: 4.0.535
+        version: 4.0.535
       culori:
         specifier: ^4.0.2
         version: 4.0.2
@@ -251,11 +257,20 @@ packages:
   '@remotion/google-fonts@4.0.535':
     resolution: {integrity: sha512-0GylXu/KqgWW1mMtjhy+g1RldEapKbuNDj48dUKKnNOFB0QftfF7FgXYPWTbO8Y79IUf8NoI/17IknSPKpOnLg==}
 
+  '@remotion/mac-cursors@4.0.535':
+    resolution: {integrity: sha512-SoCgunMrcjSC+2XN974cNZMup7IaO8qbXF+wgCN93Wfqjf2EzkT17tP4nXipKyznxmqxtTo6HmF8WwP6Zw1R+w==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
   '@remotion/media@4.0.535':
     resolution: {integrity: sha512-v2A3K05IgDQVKB/icwAhriJZ6Kdv12l91q34KGwWS+x4x64fPtizVpPuE1gBaCTcE3ZRl51U2AMXQxz8JwdBBA==}
     peerDependencies:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
+
+  '@remotion/sfx@4.0.535':
+    resolution: {integrity: sha512-hDqyG6ew8iIi4Pen6DTX8G7ETaguQ0VRLJ16SY/hnePfH2Qt1sIOmwj1rKOUeyDptniBZMbRGW/u7t7Nb8XvKA==}
 
   '@rollup/rollup-android-arm-eabi@4.69.0':
     resolution: {integrity: sha512-LS/9cUA2Mta5bc6DznbN/drFwfcXwq6Qbdrm6AwTPtwybWcVHDleuguLlS9dVJU6r32JCX4nAHEuVj4N1BnARw==}
@@ -794,6 +809,12 @@ snapshots:
       - react
       - react-dom
 
+  '@remotion/mac-cursors@4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+      remotion: 4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+
   '@remotion/media@4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       mediabunny: 1.61.3
@@ -801,6 +822,8 @@ snapshots:
       react-dom: 19.3.0(react@19.3.0)
       remotion: 4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       zod: 4.5.4
+
+  '@remotion/sfx@4.0.535': {}
 
   '@rollup/rollup-android-arm-eabi@4.69.0':
     optional: true
