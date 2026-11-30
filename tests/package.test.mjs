@@ -214,3 +214,24 @@ test('full-bleed parts crop the chrome, fill below the page, cover, follow clips
   near(at(35, 300, 170), [97, 0, 97], 'the end dim darkens the picture')
   near(at(35, 60, 60), [255, 255, 255], 'a lifted piece sits above the dim')
 })
+
+test('titles never overflow: fitText sets a too-long line small enough for its width', () => {
+  copyFileSync(path.join(root, 'tests/fixtures/title.tsx'), path.join(consumer, 'title.tsx'))
+  const chrome = getChromeExecutable()
+  // Ink columns of the settled frame, as [first, last] x of any dark pixel.
+  const inkSpan = (id) => {
+    run('pnpm', ['exec', 'remotion', 'still', 'title.tsx', id, `${id}.png`, '--frame=40', '--log=error',
+      ...(chrome ? ['--browser-executable=' + chrome] : [])], consumer, { timeout: 180_000 })
+    const raw = run('ffmpeg', ['-v', 'error', '-i', `${id}.png`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], consumer, { encoding: 'buffer' })
+    let first = Infinity, last = -1
+    for (let i = 0; i < raw.length; i++) if (raw[i] < 128) { const x = i % 640; first = Math.min(first, x); last = Math.max(last, x) }
+    return [first, last]
+  }
+  const [a, b] = inkSpan('long')
+  assert.ok(a >= 40 && b <= 600, `the centred title stays inside the 40 px margins: ink from ${a} to ${b}`)
+  assert.ok(b - a > 400, `and still fills most of the width: ${b - a} px`)
+  const [, placedEnd] = inkSpan('placed')
+  assert.ok(placedEnd <= 600, `a placed headline stops at the right margin: ink to ${placedEnd}`)
+  const [c, d] = inkSpan('short')
+  assert.ok(d - c > 40, `a short line keeps its requested size: ${d - c} px wide`)
+})

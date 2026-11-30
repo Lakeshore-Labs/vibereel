@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { Fragment, type CSSProperties } from 'react'
+import { fitText, measureText } from '@remotion/layout-utils'
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion'
 import { useFilmStyle } from '../style'
 
@@ -23,23 +24,32 @@ export const Eyebrow = ({ text, at = 0, size: requestedSize, style }: { text: st
   )
 }
 
-// Words that rise into place one by one: the kinetic headline. `*word*` is the accent.
+// Words that rise into place one by one: the kinetic headline. `*word*` is the accent. Each line stays one line: one
+// wider than the headline's width (`w`, or to the right margin when placed at `x`) is set smaller by
+// @remotion/layout-utils' fitText, so a title never overflows.
 export const Headline = ({ lines, eyebrow, at = 0, size: requestedSize, x, y, w, align = 'left', weight }: { lines: string[]; eyebrow?: string; at?: number; size?: number; x?: number; y?: number; w?: number; align?: 'left' | 'right' | 'center'; weight?: number }) => {
-  const { color, hold, motion, type } = useFilmStyle()
-  const size = requestedSize ?? type.sizes.headline
+  const { color, hold, layout, motion, type } = useFilmStyle()
   const f = useCurrentFrame()
   const { fps } = useVideoConfig()
+  const fontWeight = weight ?? type.headline.fontWeight
+  const within = w ?? (x === undefined ? undefined : layout.W - x - layout.margin)
+  const requested = requestedSize ?? type.sizes.headline
+  const font = { fontFamily: String(type.headline.fontFamily), fontWeight: fontWeight as number, letterSpacing: String(type.headline.letterSpacing) }
+  const size = within === undefined ? requested : Math.min(requested, ...lines.map((line) => fitLine(marked(line).map((m) => m.w).join(' '), within, font)))
   let n = 0
   return (
     <div style={{ position: x === undefined ? 'relative' : 'absolute', left: x, top: y, width: w, textAlign: align }}>
       {eyebrow && <Eyebrow text={eyebrow} at={at} style={{ marginBottom: size * 0.32, justifyContent: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start' }} />}
-      <div style={{ ...type.headline, fontSize: size, fontWeight: weight ?? type.headline.fontWeight }}>
+      <div style={{ ...type.headline, fontSize: size, fontWeight }}>
         {lines.map((line, li) => (
-          <div key={li} style={{ overflow: 'hidden', paddingBottom: size * 0.1 }}>
+          <div key={li} style={{ overflow: 'hidden', whiteSpace: 'nowrap', paddingBottom: size * 0.1 }}>
             {marked(line).map(({ w: word, accent }, wi) => {
               const s = spring({ frame: f - at - hold(0.25) - n++ * motion.wordStagger, fps, config: motion.wordSpring })
               return (
-                <span key={wi} style={{ display: 'inline-block', marginRight: size * 0.22, transform: `translateY(${(1 - s) * 105}%)`, opacity: s, color: accent ? color.accent : undefined }}>{word}</span>
+                <Fragment key={wi}>
+                  {wi > 0 && ' '}
+                  <span style={{ display: 'inline-block', transform: `translateY(${(1 - s) * 105}%)`, opacity: s, color: accent ? color.accent : undefined }}>{word}</span>
+                </Fragment>
               )
             })}
           </div>
@@ -47,6 +57,18 @@ export const Headline = ({ lines, eyebrow, at = 0, size: requestedSize, x, y, w,
       </div>
     </div>
   )
+}
+
+// The largest size at which `text` fits `within` px: fitText's estimate scales linearly from 100 px, but a font with
+// optical sizes (system-ui is SF Pro on a Mac) sets small text wider, so measure at the estimate and correct.
+const fitLine = (text: string, within: number, font: { fontFamily: string; fontWeight: number; letterSpacing: string }) => {
+  let size = fitText({ text, withinWidth: within, ...font }).fontSize
+  for (let i = 0; i < 3; i++) {
+    const width = measureText({ text, fontSize: size, ...font }).width
+    if (width <= within) break
+    size *= within / width
+  }
+  return size
 }
 
 // A full-frame title: eyebrow, headline centred, an optional mono line under it.
