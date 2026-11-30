@@ -182,6 +182,17 @@ The first paid run creates an ElevenLabs [pronunciation dictionary](https://elev
 
 For subtitles or an accessible player, `pnpm exec video-vibe captions demo` (or `demo:short`) writes `public/demo/captions.vtt` (`captions.short.vtt`) from the voice timings. The words become `@remotion/captions` `Caption`s, the same type the library uses internally, and are paged with its `createTikTokStyleCaptions`: a new cue after 3 s, at a 0.6 s pause, and at each sentence end. Cue times are seconds of the beat's `vo.mp3`, not of a cut that places the narration later.
 
+### Master the loudness
+
+Before publishing a render, normalise its sound:
+
+```sh
+pnpm render tour out/tour.mp4
+pnpm exec video-vibe master out/tour.mp4 out/tour.mastered.mp4
+```
+
+`master` runs the system FFmpeg's [`loudnorm`](https://ffmpeg.org/ffmpeg-filters.html#loudnorm) filter in two passes to -16 LUFS integrated, -1.5 dBTP true peak and a loudness range of 11 LU. The first pass measures, and the second applies one linear gain from those measurements, so narration over ducked music keeps its dynamics. The picture is copied untouched and the audio is re-encoded as 48 kHz AAC. If the mix's range is wider than 11 LU, or the gain would push peaks past -1.5 dBTP, loudnorm compresses dynamically instead and `master` warns. Even out `sound.music` and `sound.ducked` and master again.
+
 ## What we adopted
 
 Video Vibe adds a thin layer: beats, versions, recording with Playwright, narration and the parts above. The rest comes from upstream projects.
