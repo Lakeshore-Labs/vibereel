@@ -37,7 +37,7 @@ function projectOrigin(dir) {
 }
 
 async function record(beat) {
-  const { default: run, viewport = size } = await import(path.join(root, 'beats', beat, 'record.mjs'))
+  const { default: run, setup, viewport = size } = await import(path.join(root, 'beats', beat, 'record.mjs'))
   const phone = viewport.width < 600 // a beat recorded as the phone form: touch, the phone's density
   const { context, page, release } = attached ? await existingTab(viewport, phone) : await freshContext(viewport, phone)
 
@@ -47,7 +47,7 @@ async function record(beat) {
   for (const f of ['footage.mp4', 'events.json']) rmSync(path.join(out, f), { force: true })
   const shots = mkdtempSync(path.join(out, '.record-'))
   try {
-    await capture(run, viewport, context, page, shots)
+    await capture(run, setup, viewport, context, page, shots)
     renameSync(path.join(shots, 'footage.mp4'), path.join(out, 'footage.mp4'))
     renameSync(path.join(shots, 'events.json'), path.join(out, 'events.json'))
   } finally {
@@ -79,7 +79,7 @@ async function existingTab(viewport, phone) {
   }
 }
 
-async function capture(run, viewport, context, page, shots) {
+async function capture(run, setup, viewport, context, page, shots) {
   const cdp = await context.newCDPSession(page)
   const frames = [] // [file, seconds]
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
@@ -89,9 +89,6 @@ async function capture(run, viewport, context, page, shots) {
     cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
   })
 
-  // The clock starts half a second after the first page loads: what came before is a blank page.
-  let painted = null
-  page.once('load', () => { painted = Date.now() / 1000 + 0.5 })
   const events = []
   const t = () => Date.now() / 1000
   const act = {
@@ -110,6 +107,12 @@ async function capture(run, viewport, context, page, shots) {
     wait: (ms) => page.waitForTimeout(ms),
   }
 
+  // A beat's setup(act) (sign-in, navigation, dismissing dialogs) runs before the screencast and the clock: it is not in the footage.
+  if (setup) await setup(act)
+  events.length = 0
+  // The clock starts half a second after the first page loads: what came before is a blank page. After a setup, it starts now.
+  let painted = setup ? t() : null
+  page.once('load', () => { painted = t() + 0.5 })
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: viewport.width * 2, maxHeight: viewport.height * 2 })
   await run(act)
   await page.waitForTimeout(500)

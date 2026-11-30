@@ -173,3 +173,30 @@ test('a failed take removes the previous take instead of leaving it looking curr
   assert.equal(existsSync(path.join(out, 'footage.mp4')), false)
   assert.equal(existsSync(path.join(out, 'events.json')), false)
 })
+
+test('a beat setup runs before the clock: its click and waits are not in the footage or events', async (t) => {
+  const { server, origin } = await startServer()
+  t.after(() => server.close())
+  const project = makeProject(t, { videoVibe: { origin } })
+  writeFileSync(path.join(project, 'beats/demo/record.mjs'), `
+export const viewport = ${JSON.stringify(viewport)}
+export async function setup(act) {
+  await act.page.goto(act.origin)
+  await act.click(act.page.locator('#go'), 'setup-press') // turns the page green
+  await act.wait(2500)
+}
+export default async function run(act) {
+  await act.wait(800)
+  act.mark('in-take')
+  await act.wait(300)
+}
+`)
+  const result = await record(project, {})
+  assert.equal(result.status, 0, result.stderr)
+  const out = path.join(project, 'public/demo')
+  const { duration, events } = JSON.parse(readFileSync(path.join(out, 'events.json'), 'utf8'))
+  assert.deepEqual(events.map((e) => e.name), ['in-take'])
+  assert.ok(duration < 2.5, `duration ${duration} includes the setup`)
+  const [r, g] = centrePixel(path.join(out, 'footage.mp4'), 0.1)
+  assert.ok(g > 200 && r < 60, `first frame should already be green: r=${r} g=${g}`)
+})
