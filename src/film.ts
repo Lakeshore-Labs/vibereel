@@ -27,7 +27,7 @@ export type FilmConfig = {
   fps: number
   overlap: number
   musicTail: number
-  length: (beat: Beat, words?: Word[] | null) => number
+  length: (beat: Beat, words?: Word[] | null, recs?: Recs) => number
 }
 
 export async function readAsset<T>(file: string): Promise<T> {
@@ -73,7 +73,7 @@ export function createFilm({ beats, versions, fps, overlap, musicTail, length }:
       if (made?.rejected || made?.text?.trim() !== b.line) return null
       return (await load<{words: Word[]}>(files.transcript))?.words ?? null
     }))
-    const lens = list.map((b, i) => length(b, voices[i]))
+    const lens = list.map((b, i) => length(b, voices[i], recs))
     const music = await Promise.all(list.map(async (b, i) => {
       const file = `${b.id}/music.mp3`
       if (!has(file)) return null

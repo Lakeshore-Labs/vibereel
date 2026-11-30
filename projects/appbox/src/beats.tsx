@@ -1,7 +1,5 @@
-import type { Beat, Word } from '@lakeshore-labs/video-vibe/film'
 import { beat } from '@lakeshore-labs/video-vibe/film'
 export type { Beat } from '@lakeshore-labs/video-vibe/film'
-import { partsLength, timeline } from './Scene'
 import branding from '../beats/branding/Beat'
 import themes from '../beats/themes/Beat'
 import problem from '../beats/problem/Beat'
@@ -63,7 +61,6 @@ import yours from '../beats/yours/Beat'
 import yoursLine from '../beats/yours/vo.txt'
 import closeTeaserLine from '../beats/close/vo.teaser.txt'
 
-export { FPS } from './Scene'
 
 // A beat is its parts: designed shots, each a snapcn scene or a recording framed by one, overlapping into the next.
 // `sources`: the recordings (public/<id>/) it draws on; their events reach the beat as `recs[id]`.
@@ -103,6 +100,3 @@ export const beats = {
   trust: beat('trust', 'Assistants you can trust', trustLine, trust, ['hero']),
   yours: beat('yours', 'Yours', yoursLine, yours, ['hero']),
 }
-
-// A beat's length is fixed by its design, the theme's pace and its voice-over's phrases, not by its recording.
-export const length = (b: Beat, words?: Word[] | null) => partsLength(timeline(b.parts({ beat: b, recs: {} }), b.line, words).parts)

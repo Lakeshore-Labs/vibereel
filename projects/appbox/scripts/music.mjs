@@ -8,6 +8,7 @@ import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { sound } from '../src/theme.ts'
 
 const root = path.resolve(import.meta.dirname, '..')
 const args = process.argv.slice(2)
@@ -37,9 +38,6 @@ for (const [, list] of versions.matchAll(/^\s*\w+:\s*\[([^\]]+)\]/gm)) {
     actOf[id] ??= act
   }
 }
-const tail = Number(readFileSync(path.join(root, 'src/theme.ts'), 'utf8').match(/export const sound = \{[^}]*tail: ([\d.]+)/)?.[1])
-if (!tail) throw new Error('no sound.tail in src/theme.ts')
-
 const list = execSync('npx remotion compositions 2>&1', { cwd: root, encoding: 'utf8' })
 const frames = Object.fromEntries([...list.matchAll(/^(\S+)\s+(\d+)\s+\d+x\d+\s+(\d+)/gm)].map((m) => [m[1], Number(m[3]) / Number(m[2])]))
 const all = readdirSync(path.join(root, 'beats')).filter((id) => frames[`beat-${id}`])
@@ -48,7 +46,7 @@ for (const id of asked) if (!frames[`beat-${id}`]) throw new Error(`no compositi
 const plans = (asked.length ? asked : all).map((id) => {
   const seconds = frames[`beat-${id}`]
   const [name, ...arc] = acts[actOf[id] ?? 'intro']
-  const duration_ms = Math.max(3000, Math.round((seconds + tail) * 1000)) // Eleven Music: 3–120s a section
+  const duration_ms = Math.max(3000, Math.round((seconds + sound.tail) * 1000)) // Eleven Music: 3–120s a section
   if (duration_ms > 120000) throw new Error(`${id}: ${duration_ms}ms is over 120s`)
   const chunks = [{ text: `[${name}]`, duration_ms, positive_styles: [...style, ...arc], negative_styles: negative, context_adherence: 'high' }]
   const body = { model_id: 'music_v2_5', composition_plan: { chunks }, store_for_inpainting: true }
@@ -75,6 +73,6 @@ for (const p of plans.filter((p) => !p.fresh)) {
   const out = path.join(root, 'public', p.id)
   mkdirSync(out, { recursive: true })
   writeFileSync(path.join(out, 'music.mp3'), Buffer.from(await r.arrayBuffer()))
-  writeFileSync(path.join(out, 'music.json'), JSON.stringify({ made: p.made, seconds: p.seconds, tail, at: new Date().toISOString(), headers: Object.fromEntries(r.headers), plan: p.body }, null, 2))
+  writeFileSync(path.join(out, 'music.json'), JSON.stringify({ made: p.made, seconds: p.seconds, tail: sound.tail, at: new Date().toISOString(), headers: Object.fromEntries(r.headers), plan: p.body }, null, 2))
   console.log(`public/${p.id}/music.mp3`)
 }

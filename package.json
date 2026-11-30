@@ -3,45 +3,87 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
+    "build": "tsup",
+    "prepare": "tsup",
+    "typecheck": "tsc -p .",
+    "test": "pnpm run build && node --test",
     "record": "node scripts/record.mjs",
-    "voice": "node scripts/voice.mjs"
+    "voice": "node scripts/voice.mjs",
+    "new": "node scripts/new.mjs"
   },
   "dependencies": {
     "@paper-design/shaders-react": "^0.0.81",
     "@remotion/captions": "4.0.535",
-    "@remotion/google-fonts": "^4.0.535",
+    "@remotion/google-fonts": "4.0.535",
+    "@types/culori": "^4.0.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.4.0",
     "culori": "^4.0.2",
-    "playwright": "~1.58.2",
+    "lucide-react": "^1.56.0",
+    "playwright": "~1.58.2"
+  },
+  "peerDependencies": {
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "remotion": "4.0.535"
   },
   "devDependencies": {
-    "@types/culori": "^4.0.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "remotion": "4.0.535",
+    "tsup": "^9.0.0",
     "typescript": "~6.0.3"
   },
   "engines": {
     "node": ">=22.18.0"
   },
   "exports": {
-    "./film": "./src/film.ts",
-    "./timeline": "./src/timeline.ts",
-    "./voice-files": "./src/voice-files.mjs",
-    "./components/*": "./src/components/snap-cn/*.tsx",
-    "./theme": "./src/lib/snap-cn-ui/index.ts"
+    "./film": {
+      "types": "./dist/film.d.ts",
+      "import": "./dist/film.js"
+    },
+    "./timeline": {
+      "types": "./dist/timeline.d.ts",
+      "import": "./dist/timeline.js"
+    },
+    "./voice-files": {
+      "types": "./src/voice-files.d.mts",
+      "import": "./src/voice-files.mjs"
+    },
+    "./components/*": {
+      "types": "./dist/components/*.d.ts",
+      "import": "./dist/components/*.js"
+    },
+    "./theme": {
+      "types": "./dist/theme.d.ts",
+      "import": "./dist/theme.js"
+    },
+    "./composition": {
+      "types": "./dist/composition.d.ts",
+      "import": "./dist/composition.js"
+    },
+    "./parts": {
+      "types": "./dist/parts.d.ts",
+      "import": "./dist/parts.js"
+    },
+    "./style": {
+      "types": "./dist/style.d.ts",
+      "import": "./dist/style.js"
+    },
+    "./package.json": "./package.json"
   },
   "bin": {
     "video-vibe-record": "./scripts/record.mjs",
     "video-vibe-voice": "./scripts/voice.mjs"
   },
   "files": [
-    "scripts",
-    "src"
+    "dist",
+    "scripts/voice.mjs",
+    "scripts/record.mjs",
+    "src/voice-files.mjs",
+    "src/voice-files.d.mts"
   ],
   "version": "0.1.0"
 }

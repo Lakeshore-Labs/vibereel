@@ -2,13 +2,16 @@
   "name": "appbox-film",
   "private": true,
   "type": "module",
+  "videoVibe": {
+    "origin": "http://127.0.0.1:8360"
+  },
   "scripts": {
     "studio": "remotion studio",
     "render": "remotion render",
     "host": "vite --config host/vite.config.ts",
     "web": "node scripts/web.mjs",
-    "record": "node ../../scripts/record.mjs .",
-    "voice": "node ../../scripts/voice.mjs .",
+    "record": "video-vibe-record .",
+    "voice": "video-vibe-voice .",
     "music": "node scripts/music.mjs",
     "check:host": "node scripts/check-host.mjs"
   },

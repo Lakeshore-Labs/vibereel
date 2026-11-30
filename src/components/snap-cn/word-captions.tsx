@@ -23,7 +23,7 @@ import {
 // styles every big channel uses are a heavy geometric grotesque, and Inter at 700
 // simply is not heavy enough to carry a stroke. Loaded through
 // @remotion/google-fonts so the Player, the mp4 and a user's project all agree.
-const { fontFamily: MONTSERRAT, waitUntilDone: montserratReady } = loadFont(
+const defaultCaptionFont = () => loadFont(
   "normal",
   {
     weights: ["700", "800", "900"],
@@ -33,7 +33,7 @@ const { fontFamily: MONTSERRAT, waitUntilDone: montserratReady } = loadFont(
 
 // The `boxed` look is the YouTube/CapCut auto-caption, and that is set in Roboto
 // — a neutral grotesque, not a geometric one. Montserrat would read as a logo.
-const { fontFamily: ROBOTO } = loadRoboto("normal", {
+const boxedFont = () => loadRoboto("normal", {
   weights: ["500", "700"],
   subsets: ["latin"],
 });
@@ -592,7 +592,8 @@ export function WordCaptions({
   // from the dark end of the system by default. The accent, the outline and
   // the cycle are the caption's look and stay props (design-system Rule 3c).
   const t = useSnapCnTheme(theme, mode ?? "dark");
-  const face = resolveFont(fontFamily ?? t.fontFamily) ?? MONTSERRAT;
+  const selectedFace = resolveFont(fontFamily ?? t.fontFamily);
+  const face = selectedFace ?? defaultCaptionFont().fontFamily;
   const ink = textColor ?? t.foreground;
   const scrim = pillColor ?? withAlpha(t.background, 0.55);
 
@@ -666,10 +667,11 @@ export function WordCaptions({
       // Nothing to measure in a render — release it rather than hang the frame.
       continueRender(handle);
     }
-    // Re-measure once Montserrat lands: a best-effort refinement for the Player
+    // Re-measure once the selected font lands: a best-effort refinement for the Player
     // (the render already has the font). Never blocks — the pivot above is set.
     let cancelled = false;
-    void montserratReady().then(() => {
+    const ready = selectedFace ? document.fonts.ready : defaultCaptionFont().waitUntilDone();
+    void ready.then(() => {
       if (cancelled) return;
       const p = probeRef.current;
       const b = baseRef.current;
@@ -682,7 +684,7 @@ export function WordCaptions({
     return () => {
       cancelled = true;
     };
-  }, [handle]);
+  }, [handle, selectedFace]);
 
   // In a render, release the held first frame the moment the baseline is known.
   useEffect(() => {
@@ -784,7 +786,7 @@ export function WordCaptions({
           <span
             style={{
               ...typeStyle,
-              fontFamily: ROBOTO,
+              fontFamily: boxedFont().fontFamily,
               display: "inline",
               color: ink,
               backgroundColor: withAlpha(t.background, 0.9),

@@ -1,0 +1,139 @@
+// Packs the library the way a Git dependency or registry would ship it, installs the tarball with pnpm into a
+// throwaway consumer outside this checkout (no symlinks, no workspace), then imports and typechecks the public
+// subpaths from node_modules.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+const name = manifest.name
+const env = { ...process.env, CI: 'true' }
+delete env.NODE_ENV
+
+const run = (cmd, args, cwd, extra = {}) =>
+  execFileSync(cmd, args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...extra })
+
+let work, consumer, installed
+
+const components = () => readdirSync(path.join(root, 'src/components/snap-cn')).filter((f) => f.endsWith('.tsx')).map((f) => f.replace(/\.tsx$/, ''))
+
+before(() => {
+  work = mkdtempSync(path.join(tmpdir(), 'video-vibe-pack-'))
+  const dest = path.join(work, 'tarball')
+  mkdirSync(dest)
+  run('npm', ['pack', '--ignore-scripts', '--pack-destination', dest], root)
+  const tarball = path.join(dest, readdirSync(dest).find((f) => f.endsWith('.tgz')))
+  consumer = path.join(work, 'consumer')
+  mkdirSync(consumer)
+  const dev = manifest.devDependencies
+  writeFileSync(path.join(consumer, 'package.json'), JSON.stringify({
+    name: 'consumer', private: true, type: 'module',
+    dependencies: {
+      [name]: `file:${tarball}`,
+      react: dev.react, 'react-dom': dev['react-dom'], remotion: dev.remotion,
+      '@types/react': dev['@types/react'], typescript: dev.typescript, '@remotion/cli': dev.remotion,
+    },
+  }))
+  run('pnpm', ['install', '--prefer-offline', '--no-frozen-lockfile'], consumer, { timeout: 300_000 })
+  installed = path.join(consumer, 'node_modules', name)
+}, { timeout: 600_000 })
+
+after(() => work && rmSync(work, { recursive: true, force: true }))
+
+test('the tarball is installed as a copy and ships the build, not sources or projects', () => {
+  assert.ok(realpathSync(installed).startsWith(realpathSync(consumer) + path.sep), 'installed inside the consumer, not linked to a workspace')
+  assert.equal(existsSync(path.join(installed, 'projects')), false)
+  assert.ok(existsSync(path.join(installed, 'dist')))
+  assert.equal(existsSync(path.join(installed, 'src/film.ts')), false)
+  assert.equal(existsSync(path.join(installed, 'tests')), false)
+  for (const bin of ['scripts/record.mjs', 'scripts/voice.mjs']) assert.ok(statSync(path.join(installed, bin)).mode & 0o111, `${bin} is executable`)
+  assert.ok(existsSync(path.join(installed, 'src/voice-files.mjs')))
+})
+
+test('Node imports every public subpath from node_modules', () => {
+  const specs = [...Object.keys(manifest.exports).filter(key => !key.includes('*') && key !== './package.json').map((s) => `${name}/${s.slice(2)}`), ...components().map((c) => `${name}/components/${c}`)]
+  const script = `const out = []; for (const s of ${JSON.stringify(specs)}) { await import(s); out.push(s) } console.log(JSON.stringify(out))`
+  const loaded = JSON.parse(run('node', ['--input-type=module', '-e', script], consumer))
+  assert.deepEqual(loaded, specs)
+})
+
+test('the packaged film and timeline run', () => {
+  const script = `
+    import { beat, createFilm } from '${name}/film'
+    import { createTimeline } from '${name}/timeline'
+    import { voiceFiles } from '${name}/voice-files'
+    const clip = beat('demo', 'Demo', 'A line.', () => [])
+    const { lists } = createFilm({ beats: { demo: clip }, versions: { tour: ['demo'] }, fps: 30, overlap: 5, musicTail: 1, length: () => 60 })
+    const t = createTimeline({ fps: 30, overlap: 3, cue: { lead: 0, breath: 0, afterPhrase: 0, pad: 0, wordSec: 0.3 } })
+    console.log(JSON.stringify([lists.tour[0].line, typeof t.timeline, voiceFiles('a', 'b').audio]))`
+  assert.equal(run('node', ['--input-type=module', '-e', script], consumer).trim(), '["A line.","function","a/vo.b.mp3"]')
+})
+
+for (const moduleResolution of ['NodeNext', 'Bundler']) {
+  test(`declarations typecheck for a ${moduleResolution} consumer`, () => {
+    const dir = path.join(consumer, `types-${moduleResolution}`)
+    mkdirSync(dir)
+    const lines = [
+      `import { beat, createFilm, type Beat, type FilmConfig } from '${name}/film'`,
+      `import { createTimeline, type Part } from '${name}/timeline'`,
+      `import { voiceFiles } from '${name}/voice-files'`,
+      `import * as theme from '${name}/theme'`,
+      ...components().map((c, i) => `import * as c${i} from '${name}/components/${c}'`),
+      ...['./parts', './style', './composition'].map((s, i) => `import * as o${i} from '${name}/${s.slice(2)}'`),
+      `const b: Beat = beat('a', 'A', 'line', () => [])`,
+      `const p: Part = { len: 1, el: null }`,
+      `const audio: string = voiceFiles('a').audio`,
+      `// @ts-expect-error id must be a string`,
+      `beat(1, 'A', 'line', () => [])`,
+      `export { b, p, audio, theme, createFilm, createTimeline }`,
+      `export type { FilmConfig }`,
+    ]
+    writeFileSync(path.join(dir, 'index.ts'), lines.join('\n'))
+    writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({
+      compilerOptions: { target: 'ES2022', module: moduleResolution === 'NodeNext' ? 'NodeNext' : 'ESNext', moduleResolution, jsx: 'react-jsx', strict: true, noEmit: true, skipLibCheck: false, types: [] },
+      include: ['index.ts'],
+    }))
+    run(path.join(consumer, 'node_modules/.bin/tsc'), ['-p', dir], consumer)
+  })
+}
+
+test('the bins start from the installed package and find the voice-files helper', () => {
+  for (const bin of ['video-vibe-record', 'video-vibe-voice']) {
+    let stderr = ''
+    try { run(path.join(consumer, 'node_modules/.bin', bin), [], consumer) } catch (error) { stderr = error.stderr }
+    assert.match(stderr, /Usage: (record|voice) /)
+  }
+})
+
+test('a separate Remotion project renders its own shot, theme and voice', () => {
+  copyFileSync(path.join(root, 'tests/fixtures/film.tsx'), path.join(consumer, 'film.tsx'))
+  const media = path.join(consumer, 'public/demo')
+  mkdirSync(media, { recursive: true })
+  run('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=red:s=160x90:r=24:d=1',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', 'footage.mp4'], media)
+  run('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', 'vo.mp3'], media)
+  writeFileSync(path.join(media, 'vo.json'), JSON.stringify({ text: 'Hello' }))
+  writeFileSync(path.join(media, 'transcript.json'), JSON.stringify({ words: [{ text: 'Hello', start: 0, end: 0.6, type: 'word' }] }))
+  writeFileSync(path.join(media, 'events.json'), JSON.stringify({ duration: 1, size: { width: 160, height: 90 }, events: [] }))
+  run('pnpm', ['exec', 'remotion', 'render', 'film.tsx', 'tour', 'film.mp4', '--log=error',
+    ...(env.CHROME_PATH ? ['--browser-executable=' + env.CHROME_PATH] : [])], consumer, { timeout: 180_000 })
+  const { streams } = JSON.parse(run('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', 'film.mp4'], consumer))
+  const video = streams.find(s => s.codec_type === 'video')
+  assert.deepEqual([video.width, video.height, video.r_frame_rate, video.nb_frames], [320, 180, '24/1', '48'])
+  assert.ok(streams.some(s => s.codec_type === 'audio'))
+  const frame = run('ffmpeg', ['-v', 'error', '-ss', '1', '-i', 'film.mp4', '-frames:v', '1',
+    '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], consumer, { encoding: 'buffer' })
+  const pixel = (x, y) => [...frame.subarray((y * 320 + x) * 3, (y * 320 + x) * 3 + 3)]
+  const [red, green] = pixel(75, 80)
+  assert.ok(red > 200 && green < 50, 'recorded footage is visible in the shot')
+  const [r, g] = pixel(310, 10)
+  assert.ok(r < 50 && g > 200, 'the project background is visible')
+  const audio = run('ffmpeg', ['-v', 'error', '-i', 'film.mp4', '-vn', '-ac', '1', '-f', 's16le', '-'], consumer, { encoding: 'buffer' })
+  assert.ok(new Int16Array(audio.buffer, audio.byteOffset, audio.length / 2).some(sample => Math.abs(sample) > 500),
+    'the narration is audible')
+})

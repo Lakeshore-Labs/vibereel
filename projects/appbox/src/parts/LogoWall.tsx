@@ -1,7 +1,7 @@
 import { AbsoluteFill, Img, spring, useCurrentFrame, useVideoConfig } from 'remotion'
 import { Logo, brand } from '../../logos'
 import { LogoDrift, SNAPCN_STACK } from '@lakeshore-labs/video-vibe/components/logo-drift'
-import { Headline } from './Type'
+import { Headline } from '@lakeshore-labs/video-vibe/parts'
 import { FPS, clear, color, hold, motion, radius, shadow, tempo, type } from '../theme'
 
 // Real logos (logos/) drifting in around a line of type, then pulling back. The line sits on a solid paper

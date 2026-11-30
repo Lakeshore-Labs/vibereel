@@ -1,0 +1,114 @@
+import { createContext, useContext, type CSSProperties } from 'react'
+import { Easing } from 'remotion'
+import { defaultDarkTheme, defaultLightTheme, type SnapCnTheme } from './lib/snap-cn-ui/theme'
+import { createTimeline } from './timeline'
+
+const defaultPace = {
+  transition: 0.7, // s: the overlap where one part hands over to the next
+  cameraMove: 1.2, // s: one push or pull of the camera
+  establish: 1.0, // s: every shot shows its whole screen this long, after its transition in, before the camera moves
+  uiHold: 2.0, // s: a shot holds on its last frame after the footage ends
+  titleBase: 1.2, // s: a title holds this long, plus titlePerWord per word
+  titlePerWord: 0.36,
+  callout: 0.5, // s: a callout's spring in
+}
+const defaultCue = { lead: 0.3, breath: 0.5, afterPhrase: 0.9, pad: 0.15, wordSec: 0.34 }
+const defaultSound = { music: 0.35, ducked: 0.1, duck: 0.6, voice: 1, fadeOut: 2, tail: 1 }
+
+export type FilmStyleOptions = {
+  fps?: number
+  tempo?: number
+  mode?: 'light' | 'dark'
+  font?: { display?: string; mono?: string }
+  palette?: Partial<Record<'background' | 'surface' | 'text' | 'body' | 'muted' | 'line' | 'accent' | 'primary', string>>
+  layout?: { W: number; H: number; margin?: number }
+  pace?: Partial<typeof defaultPace>
+  sound?: Partial<typeof defaultSound>
+  cue?: Partial<typeof defaultCue>
+}
+
+export function createFilmStyle(options: FilmStyleOptions = {}) {
+  const { fps: FPS = 30, tempo = 1, mode = 'light' } = options
+  if (!Number.isFinite(FPS) || FPS <= 0 || !Number.isFinite(tempo) || tempo <= 0) {
+    throw new Error('Film fps and tempo must be positive numbers')
+  }
+  const base = mode === 'dark' ? defaultDarkTheme : defaultLightTheme
+  const p = { background: base.background, surface: base.card, text: base.foreground, body: base.foreground,
+    muted: base.mutedForeground, line: base.border, accent: base.primary, primary: base.primary, ...options.palette }
+  const font = { display: 'system-ui', mono: 'monospace', ...options.font }
+  const pace = { ...defaultPace, ...options.pace }
+  const cue = { ...defaultCue, ...options.cue }
+  const sound = { ...defaultSound, ...options.sound }
+  const layout = { W: 1920, H: 1080, margin: 96, ...options.layout }
+
+  // Seconds → frames, at real time (footage) or scaled by tempo (holds, titles, moves).
+  const sec = (s: number) => Math.round(s * FPS)
+  const hold = (s: number) => Math.round(s * tempo * FPS)
+  const words = (text: string) => text.replace(/[*|]/g, ' ').trim().split(/\s+/).filter(Boolean).length
+  // How long a title holds: long enough to read comfortably.
+  const titleHold = (...text: string[]) => hold(pace.titleBase + pace.titlePerWord * words(text.join(' ')) + pace.transition)
+
+  const motion = {
+    OV: hold(pace.transition),
+    cameraMove: hold(pace.cameraMove),
+    establish: hold(pace.establish),
+    uiHold: hold(pace.uiHold),
+    ease: Easing.bezier(0.65, 0, 0.35, 1), // transitions
+    camEase: Easing.bezier(0.33, 0, 0.2, 1), // camera: slow in, long settle
+    spring: { damping: 20, mass: 1, stiffness: 90 }, // shots and callouts arriving
+    wordSpring: { damping: 18, mass: 0.7, stiffness: 110 }, // headline words
+    wordStagger: hold(5 / 60), // frames between headline words
+    bob: 5, // px a floating shot drifts
+    gridDrift: 0.12, // px per frame the backdrop grid slides
+  }
+
+  const color = {
+    paper: p.background,
+    surface: p.surface,
+    ink: p.text,
+    body: p.body,
+    muted: p.muted,
+    line: p.line,
+    accent: p.accent,
+    primary: p.primary,
+    onAccent: p.surface,
+    onInk: p.background,
+  }
+
+  const type = {
+    headline: { fontFamily: font.display, fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.0, color: color.ink } as CSSProperties,
+    title: { fontFamily: font.display, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 0.98, color: color.ink } as CSSProperties,
+    label: { fontFamily: font.display, fontWeight: 700, letterSpacing: '-0.01em', color: color.ink } as CSSProperties,
+    mono: { fontFamily: font.mono, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.16em', color: color.muted } as CSSProperties,
+    sizes: { title: 150, headline: 92, sideHeadline: 84, eyebrow: 22, chip: 26, chipSub: 15, caption: 40 },
+  }
+
+  const radius = { window: 6, card: 2, chip: 0, device: 0, bullet: 0 }
+  const shadow = {
+    window: `0 40px 90px rgba(20,24,27,.16), 0 10px 26px rgba(20,24,27,.10), 0 0 0 1px ${p.line}`,
+    card: '0 18px 40px rgba(20,24,27,.12), 0 2px 6px rgba(20,24,27,.06)',
+  }
+  const chrome = { bar: 0.024, barText: 0.42 }
+
+  const caption = { preset: 'clean' as const, maxWordSec: 0.55, fontSize: type.sizes.caption, pill: color.ink, text: color.onInk, accent: color.accent, maxWords: 9 }
+  const snap: Partial<SnapCnTheme> = {
+    background: color.paper, foreground: color.ink, card: color.surface, cardForeground: color.ink,
+    popover: color.surface, popoverForeground: color.ink, primary: color.accent, primaryForeground: color.onAccent,
+    secondary: color.paper, secondaryForeground: color.ink, muted: color.paper, mutedForeground: color.muted,
+    accent: color.paper, accentForeground: color.ink, border: color.line, input: color.line, ring: color.accent,
+    radius: radius.card, fontFamily: font.display,
+  }
+  // For a snapcn scene laid over the backdrop rather than on its own page.
+  const clear: Partial<SnapCnTheme> = { ...snap, background: 'transparent' }
+
+  const timing = createTimeline({ fps: FPS, overlap: motion.OV, cue })
+  const shotLen = (from: number, to: number) => sec(to - from) + motion.uiHold
+  const atRec = (from: number) => (t: number) => sec(t - from)
+  return { FPS, tempo, mode, font, pace, cue, sound, layout, sec, hold, titleHold, motion,
+    color, type, radius, shadow, chrome, caption, snap, clear, timing, shotLen, atRec }
+}
+
+export type FilmStyle = ReturnType<typeof createFilmStyle>
+export const defaultFilmStyle = createFilmStyle()
+export const FilmStyleContext = createContext(defaultFilmStyle)
+export const useFilmStyle = (): FilmStyle => useContext(FilmStyleContext)
