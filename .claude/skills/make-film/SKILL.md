@@ -25,6 +25,12 @@ Do the steps in order. Don't record before the storyboard row exists.
    - Anything that must not be in the footage (sign-in, navigation, dismissing dialogs) goes in `export async function
      setup(act)`: it runs before the screencast and the clock, and its events are dropped. A failed take deletes
      the beat's previous `footage.mp4` and `events.json`.
+   - A terminal proof (kubectl, a restore) is a beat that exports `terminal = true` (no origin needed). Its
+     `run(act)` calls `await act.sh('kubectl get pods', { wait: 1200, cwd?, name? })`: the command is typed into a
+     local terminal page, run with `sh -c`, its output streamed in, and a `sh` event (`{ name, cmd }`) is logged
+     when Enter is pressed; `mark()` works as usual and `sh` returns `{ code, output }`. It is a piped child, not a
+     PTY: plain text only (no colours, progress bars or interactive programs); use `--no-color`/`-o wide`-style flags.
+     Redact secrets in the footage with `Redact`, not by editing the command.
    - Use `origin`, never a hard-coded host. Read anything environment-specific (project name, record id) from
      `process.env` with a default.
    - Selectors by role and accessible name (`page.getByRole(...)`), never CSS classes.

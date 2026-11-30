@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Runs beats/<beat>/record.mjs against the project's recording target and
 // writes public/<beat>/footage.mp4 and events.json from Chrome's screencast.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { createServer } from 'node:http'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright'
@@ -11,11 +12,19 @@ const [project, which = 'all'] = process.argv.slice(2)
 if (!project) throw new Error('Usage: record <project directory> [beat|all]')
 const root = path.resolve(project)
 const origin = process.env.HOST_ORIGIN || projectOrigin(root)
-if (!origin) throw new Error(`No host origin: set videoVibe.origin in ${path.join(root, 'package.json')} or HOST_ORIGIN in the environment`)
 const size = { width: 1920, height: 1080 }
 const fps = 60
 
+// The terminal page: output is appended by act.sh, which streams a command's output into it. Static cursor, so the
+// screencast only sends frames when something is typed or printed.
+const terminalPage = `<!doctype html><meta charset="utf-8"><body style="margin:0;padding:48px;background:#0d1117;color:#e6edf3;font:30px/1.45 ui-monospace,Menlo,monospace">
+<pre id="t" style="margin:0;white-space:pre-wrap;word-break:break-all"><span id="c" style="background:#e6edf3"> </span></pre>
+<script>window.term = { write(s) { document.getElementById('c').before(s); scrollTo(0, document.body.scrollHeight) } }</script>`
+
 const beats = which === 'all' ? readdirSync(path.join(root, 'beats')).filter((b) => existsSync(path.join(root, 'beats', b, 'record.mjs'))) : [which]
+const modules = await Promise.all(beats.map((beat) => import(path.join(root, 'beats', beat, 'record.mjs'))))
+// A beat exporting `terminal = true` records a terminal page served here instead of the product, so it needs no origin.
+if (!origin && modules.some((m) => !m.terminal)) throw new Error(`No host origin: set videoVibe.origin in ${path.join(root, 'package.json')} or HOST_ORIGIN in the environment`)
 // Forced 2x density: the screencast then sends device pixels, so the page lays out at 1920x1080 and records at 4K.
 // HEADED=1 shows the window to watch a take; the footage comes from Chrome's screencast either way.
 // CDP_URL records in a Chrome that is already running (started with --remote-debugging-port): every take reuses
@@ -25,7 +34,7 @@ const browser = attached
   ? await chromium.connectOverCDP(process.env.CDP_URL)
   : await chromium.launch({ ...getPlaywrightBrowserOptions(), headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
 try {
-  for (const beat of beats) await record(beat)
+  for (const [i, beat] of beats.entries()) await record(beat, modules[i])
 } finally {
   await browser.close()
 }
@@ -36,8 +45,10 @@ function projectOrigin(dir) {
   return JSON.parse(readFileSync(file, 'utf8')).videoVibe?.origin
 }
 
-async function record(beat) {
-  const { default: run, setup, viewport = size } = await import(path.join(root, 'beats', beat, 'record.mjs'))
+async function record(beat, { default: run, setup, terminal, viewport = size }) {
+  const server = terminal ? createServer((_, response) => response.writeHead(200, { 'content-type': 'text/html' }).end(terminalPage)) : null
+  if (server) await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const home = server && `http://127.0.0.1:${server.address().port}`
   const phone = viewport.width < 600 // a beat recorded as the phone form: touch, the phone's density
   const { context, page, release } = attached ? await existingTab(viewport, phone) : await freshContext(viewport, phone)
 
@@ -47,11 +58,12 @@ async function record(beat) {
   for (const f of ['footage.mp4', 'events.json']) rmSync(path.join(out, f), { force: true })
   const shots = mkdtempSync(path.join(out, '.record-'))
   try {
-    await capture(run, setup, viewport, context, page, shots)
+    await capture(run, setup, viewport, context, page, shots, home)
     renameSync(path.join(shots, 'footage.mp4'), path.join(out, 'footage.mp4'))
     renameSync(path.join(shots, 'events.json'), path.join(out, 'events.json'))
   } finally {
     await release()
+    server?.close()
     rmSync(shots, { recursive: true, force: true })
   }
 }
@@ -79,7 +91,7 @@ async function existingTab(viewport, phone) {
   }
 }
 
-async function capture(run, setup, viewport, context, page, shots) {
+async function capture(run, setup, viewport, context, page, shots, home) {
   const cdp = await context.newCDPSession(page)
   const frames = [] // [file, seconds]
   cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
@@ -96,7 +108,7 @@ async function capture(run, setup, viewport, context, page, shots) {
   for (const done of ['requestfinished', 'requestfailed']) page.on(done, (r) => pending.delete(r))
   const act = {
     page,
-    origin,
+    origin: home ?? origin,
     mark: (name) => events.push({ t: t(), name }),
     async click(locator, name) {
       const box = await locator.boundingBox()
@@ -108,6 +120,30 @@ async function capture(run, setup, viewport, context, page, shots) {
       await locator.pressSequentially(text, { delay: 45 })
     },
     wait: (ms) => page.waitForTimeout(ms),
+    // Terminal beats: types `cmd` at the prompt, runs it with `sh -c` (in `cwd`, default the film directory), streams its
+    // output into the page, then holds `wait` ms. Logs a `sh` event (or `name`) when Enter is pressed. Returns { code, output }.
+    // ponytail: a piped child, not a PTY, so no colours, progress bars or interactive programs; node-pty would add a
+    // native dependency. Output is plain text with ANSI codes stripped.
+    async sh(cmd, { wait = 800, cwd = root, name } = {}) {
+      const write = (text) => page.evaluate((s) => window.term.write(s), text)
+      await write('$ ')
+      for (const ch of cmd) { await write(ch); await page.waitForTimeout(45) }
+      await page.waitForTimeout(300)
+      events.push({ t: t(), name: name ?? 'sh', cmd })
+      await write('\n')
+      let output = ''
+      let queue = Promise.resolve()
+      const child = spawn('sh', ['-c', cmd], { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+      for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => {
+        const text = String(chunk).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r(?!\n)/g, '')
+        output += text
+        queue = queue.then(() => write(text))
+      })
+      const code = await new Promise((resolve) => child.on('close', resolve))
+      await queue
+      await page.waitForTimeout(wait)
+      return { code, output }
+    },
     // Waits until no request has been in flight for `quiet` ms and nothing in `target` (default: the page) is a visible
     // spinner or [aria-busy=true]. Call it before a mark so the mark never shows a loading state.
     // ponytail: a request that never ends (SSE, long poll) times out after 15s; there is no URL filter yet.
@@ -127,10 +163,11 @@ async function capture(run, setup, viewport, context, page, shots) {
   }
 
   // A beat's setup(act) (sign-in, navigation, dismissing dialogs) runs before the screencast and the clock: it is not in the footage.
+  if (home) await page.goto(home)
   if (setup) await setup(act)
   events.length = 0
   // The clock starts half a second after the first page loads: what came before is a blank page. After a setup, it starts now.
-  let painted = setup ? t() : null
+  let painted = setup || home ? t() : null
   page.once('load', () => { painted = t() + 0.5 })
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: viewport.width * 2, maxHeight: viewport.height * 2 })
   await run(act)
