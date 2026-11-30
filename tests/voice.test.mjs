@@ -5,8 +5,12 @@ import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { wordsFromAlignment } from '../scripts/alignment.mjs'
+import * as serializers from '@elevenlabs/elevenlabs-js/serialization/index.js'
 
 const paid = {id: 'demo', name: 'Demo', model: 'test', settings: {}}
+const fixture = name => readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8')
+// A raw API response as the SDK returns it (camelCase), for code that takes the SDK's objects.
+const sdk = raw => serializers.AudioWithTimestampsResponse.parseOrThrow({audio_base64: '', ...raw}, {unrecognizedObjectKeys: 'strip'})
 
 function film(t, voice = paid) {
   const project = mkdtempSync(path.join(tmpdir(), 'film-test-'))
@@ -122,9 +126,9 @@ test('paid voice errors explain how to fix a library voice without leaking a sta
 test('preflight checks voice visibility and plan entitlement without creating a take', (t) => {
   const {out, run} = film(t)
   const metadata = `(url, options) => {
-    if ((options.method ?? 'GET') !== 'GET' || options.headers['xi-api-key'] !== 'test') throw new Error('bad preflight')
+    if ((options.method ?? 'GET') !== 'GET' || new Headers(options.headers).get('xi-api-key') !== 'test') throw new Error('bad preflight')
     if (url.endsWith('/voices/demo')) return Response.json({voice_id:'demo', available_for_tiers:['creator']})
-    if (url.endsWith('/user/subscription')) return Response.json({tier:process.env.TEST_TIER})
+    if (url.endsWith('/user/subscription')) return Response.json({...${fixture('elevenlabs-subscription')}, tier: process.env.TEST_TIER})
     throw new Error('unexpected endpoint')
   }`
   const check = (tier) => run(['--preflight'], {ELEVENLABS_API_KEY:'test',TEST_TIER:tier}, metadata)
@@ -144,10 +148,10 @@ test('preflight catches a visible community voice on a free account', (t) => {
   const {run} = film(t)
   const handler = `(url) => {
     if (url.endsWith('/voices/demo')) return Response.json({voice_id:'demo'})
-    if (url.endsWith('/user/subscription')) return Response.json({tier:'free'})
+    if (url.endsWith('/user/subscription')) return Response.json({...${fixture('elevenlabs-subscription')}, tier: 'free'})
     const query = new URL(url).searchParams
     if (query.get('voice_type') === 'community' && query.get('voice_ids') === 'demo') {
-      return Response.json({voices:[{voice_id:'demo'}]})
+      return Response.json({voices:[{voice_id:'demo'}], has_more: false, total_count: 1})
     }
     throw new Error('unexpected request')
   }`
@@ -172,20 +176,20 @@ test('a failed speech request leaves the complete previous take available for a 
 
 test('word timings come from the alignment keyed to the script, digits included', () => {
   const response = JSON.parse(readFileSync(new URL('./fixtures/elevenlabs-with-timestamps.json', import.meta.url)))
-  const words = wordsFromAlignment(response)
+  const words = wordsFromAlignment(sdk(response))
   assert.deepEqual(words.map(w => w.text), ['We', 'checked', '99', 'tables', 'in', '3.5', 'seconds.'])
   assert.ok(words.every(w => w.type === 'word' && w.end > w.start))
   assert.ok(words.every((w, i) => !i || w.start >= words[i - 1].end))
   const ninetyNine = words[2]
   assert.ok(ninetyNine.end - ninetyNine.start > 0.3, 'the spoken "ninety-nine" spans the digits')
   // Without the original alignment, the normalized one still gives timed words.
-  assert.equal(wordsFromAlignment({normalized_alignment: response.normalized_alignment}).length, 7)
+  assert.equal(wordsFromAlignment({normalizedAlignment: sdk(response).normalizedAlignment}).length, 7)
   assert.throws(() => wordsFromAlignment({}), /no character alignment/)
 })
 
 test('punctuation-only runs join the word before them', () => {
   const characters = [...'Fast — and cheap']
-  const words = wordsFromAlignment({alignment: {characters, character_start_times_seconds: characters.map((_, i) => i), character_end_times_seconds: characters.map((_, i) => i + 1)}})
+  const words = wordsFromAlignment({alignment: {characters, characterStartTimesSeconds: characters.map((_, i) => i), characterEndTimesSeconds: characters.map((_, i) => i + 1)}})
   assert.deepEqual(words.map(w => [w.text, w.start, w.end]), [['Fast —', 0, 6], ['and', 7, 10], ['cheap', 11, 16]])
 })
 
@@ -208,4 +212,91 @@ test('paid voice writes aligned words and the history item, and --restore downlo
   const missing = run(['--restore', 'intro:short'], {ELEVENLABS_API_KEY: 'test'})
   assert.equal(missing.status, 1)
   assert.match(missing.stderr, /no ElevenLabs history item/)
+})
+
+// Pronunciation dictionary calls and speech, recorded to calls.json so a test can see what was sent.
+const withDictionary = `async (url, options = {}) => {
+  const {appendFileSync} = await import('node:fs')
+  const body = options.body ? JSON.parse(options.body) : null
+  appendFileSync(process.env.CALLS, JSON.stringify({url: String(url), body}) + '\\n')
+  if (url.endsWith('/v1/pronunciation-dictionaries/add-from-rules')) {
+    return Response.json({id: 'dict-1', name: body.name, created_by: 'me', creation_time_unix: 0, version_id: 'v1', version_rules_num: body.rules.length})
+  }
+  if (url.endsWith('/v1/pronunciation-dictionaries/dict-1/set-rules')) return Response.json({id: 'dict-1', version_id: 'v2', version_rules_num: body.rules.length})
+  return (${speech})(url, options)
+}`
+
+test('pronunciations become a cached ElevenLabs dictionary on each speech request, re-voicing only lines they change', (t) => {
+  const {project, run} = film(t, {...paid, pronunciations: [{string_to_replace: 'Hello', alias: 'Heh-low'}]})
+  const calls = path.join(project, 'calls.jsonl')
+  const sent = () => readFileSync(calls, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  const env = {ELEVENLABS_API_KEY: 'test', CALLS: calls}
+  const first = run([], env, withDictionary)
+  assert.equal(first.status, 0, first.stderr)
+  const [create, ...speak] = sent()
+  assert.match(create.url, /add-from-rules$/)
+  assert.deepEqual(create.body.rules, [{type: 'alias', string_to_replace: 'Hello', alias: 'Heh-low'}])
+  assert.equal(speak.length, 2)
+  for (const s of speak) assert.deepEqual(s.body.pronunciation_dictionary_locators, [{pronunciation_dictionary_id: 'dict-1', version_id: 'v1'}])
+  const cache = JSON.parse(readFileSync(path.join(project, 'pronunciation.json')))
+  assert.deepEqual(cache, {id: 'dict-1', versionId: 'v1', rules: [{string_to_replace: 'Hello', alias: 'Heh-low'}]})
+
+  // Same rules: nothing to do, offline.
+  assert.equal(run([], {ELEVENLABS_API_KEY: 'test'}).status, 0)
+
+  // A changed alias replaces the dictionary's rules and re-voices "Hello" only; "Hi" has no rule and keeps its take.
+  writeFileSync(path.join(project, 'brand.json'), JSON.stringify({voice: {...paid, pronunciations: [{string_to_replace: 'Hello', alias: 'Hel-oh'}]}}))
+  rmSync(calls)
+  const changed = run([], env, withDictionary)
+  assert.equal(changed.status, 0, changed.stderr)
+  const [set, again] = sent()
+  assert.match(set.url, /dict-1\/set-rules$/)
+  assert.equal(sent().length, 2)
+  assert.equal(again.body.text, 'Hello')
+  assert.deepEqual(again.body.pronunciation_dictionary_locators, [{pronunciation_dictionary_id: 'dict-1', version_id: 'v2'}])
+  assert.equal(JSON.parse(readFileSync(path.join(project, 'pronunciation.json'))).versionId, 'v2')
+})
+
+test('malformed pronunciations fail before any request', (t) => {
+  const {run} = film(t, {...paid, pronunciations: [{word: 'Hello'}]})
+  const result = run([], {ELEVENLABS_API_KEY: 'test'})
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /string_to_replace/)
+})
+
+test('the SDK retries a rate-limited speech request', (t) => {
+  const {project, out, run} = film(t)
+  const result = run(['intro'], {ELEVENLABS_API_KEY: 'test', COUNT: path.join(project, 'count')}, `async (url, options) => {
+    const {existsSync, writeFileSync} = await import('node:fs')
+    if (!existsSync(process.env.COUNT)) {
+      writeFileSync(process.env.COUNT, '1')
+      return Response.json({detail: {status: 'too_many_concurrent_requests'}}, {status: 429, headers: {'retry-after': '1'}})
+    }
+    return (${speech})(url, options)
+  }`)
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(readFileSync(path.join(out, 'vo.mp3'), 'utf8'), 'Hello')
+})
+
+test('a network failure is reported at once, not after the SDK\'s request timeout', (t) => {
+  const {run} = film(t)
+  const started = Date.now()
+  const result = run(['intro'], {ELEVENLABS_API_KEY: 'test'}, `async () => { throw new TypeError('fetch failed') }`)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /text-to-speech for voice demo failed: fetch failed\. Check your connection/)
+  assert.ok(Date.now() - started < 30000, 'the CLI waited for a timer')
+})
+
+test('brand.json voice settings keep their API names on the wire, and a misspelt one fails', (t) => {
+  const settings = {stability: 0.5, similarity_boost: 0.8, style: 0.2, use_speaker_boost: true}
+  const {project, run} = film(t, {...paid, settings})
+  const calls = path.join(project, 'calls.jsonl')
+  const result = run(['intro'], {ELEVENLABS_API_KEY: 'test', CALLS: calls}, withDictionary)
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(readFileSync(calls, 'utf8')).body.voice_settings, settings)
+  writeFileSync(path.join(project, 'brand.json'), JSON.stringify({voice: {...paid, settings: {stabilty: 0.5}}}))
+  writeFileSync(path.join(project, 'beats/intro/vo.txt'), 'Changed')
+  const typo = run(['intro'], {ELEVENLABS_API_KEY: 'test'})
+  assert.equal(typo.status, 1)
+  assert.match(typo.stderr, /voice\.settings.*stabilty/)
 })

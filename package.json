@@ -12,6 +12,7 @@
     "new": "node scripts/new.mjs"
   },
   "dependencies": {
+    "@elevenlabs/elevenlabs-js": "^2.80.0",
     "@paper-design/shaders-react": "^0.0.81",
     "@remotion/captions": "4.0.535",
     "@remotion/google-fonts": "4.0.535",
