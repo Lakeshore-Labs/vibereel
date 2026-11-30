@@ -176,3 +176,40 @@ test('a separate Remotion project renders its own shot, theme and voice', () => 
   assert.ok(new Int16Array(audio.buffer, audio.byteOffset, audio.length / 2).some(sample => Math.abs(sample) > 500),
     'the narration is audible')
 })
+
+test('full-bleed parts crop the chrome, fill below the page, cover, follow clips and the camera, dim and lift', () => {
+  copyFileSync(path.join(root, 'tests/fixtures/bleed.tsx'), path.join(consumer, 'bleed.tsx'))
+  const media = path.join(consumer, 'public/page')
+  mkdirSync(media, { recursive: true })
+  run('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=white:s=320x200:r=24:d=1', '-vf',
+    'drawbox=x=0:y=0:w=320:h=20:c=red:t=fill,drawbox=x=0:y=20:w=160:h=180:c=blue:t=fill,drawbox=x=260:y=100:w=40:h=40:c=yellow:t=fill:enable=gte(t\\,0.5)',
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '1', 'footage.mp4'], media)
+  writeFileSync(path.join(media, 'events.json'), JSON.stringify({ duration: 1, cutIn: 0, size: { width: 320, height: 200 },
+    events: [{ t: 0.1, name: 'open', x: 100, y: 100 }, { t: 0.5, name: 'ready', type: 'mark' }] }))
+  const chrome = getChromeExecutable()
+  run('pnpm', ['exec', 'remotion', 'render', 'bleed.tsx', 'all', 'bleed.mp4', '--log=error', '--crf=1',
+    ...(chrome ? ['--browser-executable=' + chrome] : [])], consumer, { timeout: 180_000 })
+  if (process.env.KEEP_RENDER) copyFileSync(path.join(consumer, 'bleed.mp4'), process.env.KEEP_RENDER)
+  const W = 640, H = 360
+  const frames = run('ffmpeg', ['-v', 'error', '-i', 'bleed.mp4', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], consumer, { encoding: 'buffer', maxBuffer: 1 << 28 })
+  assert.equal(frames.length, 36 * W * H * 3)
+  // Layout px (320x180) at frame n, read from the 2x output.
+  const at = (n, x, y) => [...frames.subarray(((n * H + y * 2) * W + x * 2) * 3, ((n * H + y * 2) * W + x * 2) * 3 + 3)]
+  const near = (got, want, label) => assert.ok(got.every((v, i) => Math.abs(v - want[i]) < 40), `${label}: got ${got}, want ${want}`)
+  near(at(2, 300, 2), [255, 255, 255], 'the chrome strip is cropped off: the page starts at the top')
+  near(at(2, 100, 50), [0, 0, 255], 'the page fills the frame width')
+  near(at(2, 100, 175), [255, 0, 255], 'a flat fill continues a short page')
+  near(at(2, 10, 10), [0, 255, 255], 'a cover in recording coordinates')
+  near(at(2, 280, 100), [255, 255, 255], 'the first clip plays before the yellow box')
+  near(at(6, 280, 100), [255, 255, 0], 'the second clip skips the dead time to 0.8 s')
+  // The box (260-300, 100-140) lands exactly on the page's px: 1:1, 20 px up for the cropped chrome.
+  const yellow = (n, x, y) => { const [r, g, b] = at(n, x, y); return r > 200 && g > 200 && b < 80 }
+  assert.deepEqual([yellow(6, 261, 81), yellow(6, 299, 119), yellow(6, 258, 100), yellow(6, 280, 78), yellow(6, 280, 122)], [true, true, false, false, false])
+  near(at(20, 40, 90), [255, 255, 255], 'the camera pushed in on (240, 100)')
+  near(at(20, 240, 130), [255, 255, 0], 'the footage zooms about the focus')
+  near(at(20, 203, 93), [255, 255, 0], 'the zoomed box starts at the focus (layout 200, 90)')
+  near(at(20, 196, 93), [255, 255, 255], 'not left of it')
+  near(at(20, 203, 86), [255, 255, 255], 'nor above it')
+  near(at(35, 300, 170), [97, 0, 97], 'the end dim darkens the picture')
+  near(at(35, 60, 60), [255, 255, 255], 'a lifted piece sits above the dim')
+})

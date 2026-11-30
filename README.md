@@ -129,6 +129,32 @@ return [{
 
 Caption cue positions are part-relative frames. `at(4.2)` converts a recording second, and `style.sec(1.5)` converts seconds from the part start. `Shot.holdSeconds` and the third argument to `shotLen` take tempo-scaled seconds and default to the project's UI hold. `Part.endHoldFrames` adds frames, freezes the last picture, and suppresses its exit. For a comparison, pass two full-stage clips or panels to `<SideBySide left={before} right={after} separator="=" values={[oldValue, newValue]} />`. The separator and highlighted values are optional. For review tooling, read `props.segments` from the resolved composition metadata. Each entry contains the beat ID, optional variant, absolute `startFrame`, and ordered absolute part starts in `parts`.
 
+### Full-bleed shots
+
+`Bleed` fills the whole frame with a recording under a camera. `Lift` floats regions of one recording frame on a labelled card, `Marker` highlights a region, and `EndDim` darkens an end frame under lifted cards. Everything is in the recording's coordinates (events.json `size`, divided by `scale`). `page` is the rect to show, for example the recording without its browser chrome. It fills the frame's width, and below a shorter page a flat `fill` colour continues it. Covers (`redact`), markers and the click cursor from events.json sit inside the camera's transform, so they stay on their pixels as it moves. `clips` play stretches of the recording back to back to skip dead time, and the last clip holds its final frame. `camera` is snapcn screen-recording's declarative track with the focus in recording coordinates: `{ at, duration, zoom, x, y }`, where `at` and `duration` are part frames. It opens wide unless a move starts at frame 0.
+
+```tsx
+const clips: Clip[] = [[2.1, 4.9], [21.9, 23.6]]
+const at = style.atRec(clips[0][0], recorded)
+return [{
+  len: clipsLength(clips, style.FPS) + style.hold(2), keep: true,
+  el: <Bleed src="docs" rec={recorded} clips={clips} page={{ x: 0, y: 87, w: 1920, h: 993 }} fill="#0a0a0a"
+    camera={[{ at: at('ready'), zoom: 2, x: 590, y: 440 }, { at: at(4.4), zoom: 1 }]}
+    redact={[{ x: 1878, y: 90, w: 40, h: 41, color: '#0a0a0a' }]}
+    marks={[{ x: 586, y: 407, w: 302, h: 22, at: at(3.3) }]} />,
+}, {
+  len: style.sec(3), exit: 'none',
+  el: <>
+    <Bleed src="docs" rec={recorded} clips={[[12, 12]]} page={{ x: 0, y: 87, w: 1920, h: 993 }} cursor={false} />
+    <EndDim />
+    <Lift src="docs" rec={recorded} t={12} label="The figure" box={{ x: 700, y: 330, w: 560 }} at={style.sec(0.3)}
+      pieces={[{ x: 1352, y: 853, w: 262, h: 22 }, { x: 496, y: 599, w: 46, h: 15, py: 30 }]} />
+  </>,
+}]
+```
+
+For an imported 3840 px recording authored in 1920 px coordinates, pass `scale={2}`. `clipsLength`, `recordingTime` and `shotFrame` convert between clips and part frames. For a framed window over the backdrop instead, use `Shot`.
+
 The template passes `brand.json`'s `font.display` and `font.mono` into `createFilmStyle`. Default system fonts work offline. For a named face such as Inter, the composition uses a registered CSS face, an installed face, or Google Fonts and reports a load failure. Register a project-owned `@font-face` for a portable offline film. An explicit CSS font stack uses the browser's fallback order.
 
 Write narration in `beats/<id>/vo.txt` or `vo.<variant>.txt`. A part's `say` cues align the audio, and `caption: true` shows its spoken words. The cues must cover the line in order. They are matched to the voice's word timings ignoring case, punctuation and how numbers are written, and a phrase that is not found fails the render with the beat and phrase named rather than dropping the beat's audio. Generate or check the selected provider from the film directory.
