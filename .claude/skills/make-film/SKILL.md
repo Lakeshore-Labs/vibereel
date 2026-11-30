@@ -32,8 +32,8 @@ Do the steps in order. Don't record before the storyboard row exists.
    - Run it with `HOST_ORIGIN=<url> PLAYWRIGHT_STORAGE_STATE=auth/<persona>.json pnpm record <id>`. Output is
      `public/<id>/footage.mp4` (4K, 60 fps) and `events.json`.
 4. **Verify the recording** before composing. Grab a frame at each mark and look at it:
-   `ffmpeg -ss <t - events start> -i public/<id>/footage.mp4 -frames:v 1 /tmp/<id>-<mark>.png`, with `t` taken from
-   `events.json`. Re-record if a mark shows a spinner, an error, a login page or the wrong state.
+   `ffmpeg -ss <t> -i public/<id>/footage.mp4 -frames:v 1 /tmp/<id>-<mark>.png`, where `t` is the mark's time in
+   `events.json` (already in seconds from the footage start). Re-record if a mark shows a spinner, an error, a login page or the wrong state.
 5. **Compose** (`beats/<id>/Beat.tsx`): return `Part[]`.
    - All on-screen text lives in a `copy` object at the top, page URLs included. `*word*` paints the accent.
    - Names, numbers and domains come from `data/`. Colours, fonts, durations and pace come only from the project

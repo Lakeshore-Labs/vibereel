@@ -54,9 +54,6 @@ importers:
 
   projects/appbox:
     dependencies:
-      '@lakeshore-labs/video-vibe':
-        specifier: workspace:*
-        version: link:../..
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -87,6 +84,9 @@ importers:
       '@headless-tree/react':
         specifier: ^1.7.0
         version: 1.7.0(@headless-tree/core@1.7.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@lakeshore-labs/video-vibe':
+        specifier: workspace:*
+        version: link:../..
       '@paper-design/shaders-react':
         specifier: ^0.0.81
         version: 0.0.81(@types/react@19.3.0)(react@19.3.0)
@@ -192,6 +192,12 @@ importers:
       vite:
         specifier: ^8.3.4
         version: 8.3.4(@types/node@26.6.5)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.51.2)
+
+  projects/example:
+    dependencies:
+      '@lakeshore-labs/video-vibe':
+        specifier: workspace:*
+        version: link:../..
 
 packages:
 
