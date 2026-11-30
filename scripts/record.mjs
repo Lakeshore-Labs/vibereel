@@ -266,16 +266,32 @@ async function capture({ default: run, setup, expect }, viewport, { page }, shot
   recording = true
   // The clock starts now on a prepared page, or half a second after the first load. A later navigation does not reset it.
   let painted = setup || expect || home ? t() : null
-  const onLoad = () => { painted = t() + 0.5 }
+  // Chrome may coalesce a navigation's first paint into a later interaction and send the screencast nothing for a
+  // static page, so the take would open on its next change. After load, screenshots make it present a frame until one
+  // arrives (up to a second). Masked takes take their own snapshots.
+  const stamps = [] // screencast frame times
+  let kick
+  const onLoad = () => {
+    const loaded = t()
+    painted = loaded + 0.5
+    if (masks.length) return
+    kick = (async () => {
+      for (let i = 0; i < 20 && !stamps.some((s) => s >= loaded); i++) {
+        await page.screenshot({ type: 'jpeg', quality: 1 }).catch(() => {})
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+    })()
+  }
   if (painted === null) page.once('load', onLoad)
   let end
   const actions = async () => {
     await run(act)
     await page.waitForTimeout(500)
+    await kick
     end = t()
   }
   // Masked takes are snapshots, each masked inside Chrome; the rest is Playwright's screencast, a WebM at 60 fps.
-  const take = masks.length ? await captureMasked(page, masks, actions, shots) : await captureScreencast(page, viewport, actions, shots)
+  const take = masks.length ? await captureMasked(page, masks, actions, shots) : await captureScreencast(page, viewport, actions, shots, stamps)
   page.off('load', onLoad)
   attempt.stage = 'encoding the footage'
   // Footage from the picture on screen as the clock starts; event times from the clock's start.
@@ -291,8 +307,7 @@ async function capture({ default: run, setup, expect }, viewport, { page }, shot
 
 // Playwright's screencast records the take to a constant-rate WebM that starts at the first frame Chrome presented, so
 // that frame's onFrame timestamp (ms since the epoch, as the recorder's clock) is the WebM's t = 0.
-async function captureScreencast(page, viewport, actions, shots) {
-  const stamps = []
+async function captureScreencast(page, viewport, actions, shots, stamps) {
   const file = path.join(shots, 'take.webm')
   await page.screencast.start({ path: file, size: { width: viewport.width * 2, height: viewport.height * 2 }, fps, quality: 92,
     onFrame: ({ timestamp }) => { stamps.push(timestamp / 1000) } })
