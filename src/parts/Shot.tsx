@@ -1,11 +1,11 @@
 import { Lock } from 'lucide-react'
 import { AbsoluteFill, Easing, Freeze, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
-import { CursorTrack, type CursorWaypoint } from '@lakeshore-labs/video-vibe/components/cursor-track'
-import { ScreenRecording, cameraPoseAt, clampFocus, type CameraMove } from '@lakeshore-labs/video-vibe/components/screen-recording'
-import { PhoneFrame } from '@lakeshore-labs/video-vibe/components/phone-frame'
-import { PulsingBorder } from '@lakeshore-labs/video-vibe/components/pulsing-border'
-import { chrome, color, font, hold, layout, motion, radius, sec, shadow } from '../theme'
-import { OV, type Recorded } from '../Scene'
+import { CursorTrack, type CursorWaypoint } from '../components/snap-cn/cursor-track'
+import { ScreenRecording, cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
+import { PhoneFrame } from '../components/snap-cn/phone-frame'
+import { PulsingBorder } from '../components/snap-cn/pulsing-border'
+import { useFilmStyle, type FilmStyle } from '../style'
+import type { Recorded } from '../film'
 
 // The shot: a whole recording as a floating window over the backdrop, at the footage's full resolution.
 // With `url` it is a standalone page under its slim address bar.
@@ -16,24 +16,20 @@ export type Box = { x: number; y: number; w: number }
 // A camera move at `t` seconds of the recording: push to `zoom` on (x, y), 0–1 of the screen. `d` scales its length.
 export type Cam = { t: number; zoom?: number; x?: number; y?: number; d?: number }
 
-// Frames a shot of the recording between `from` and `to` seconds takes: real time, then a hold on its last frame.
-export const shotLen = (from: number, to: number) => sec(to - from) + motion.uiHold
-// The frame of a shot at which the recording reaches `t` seconds.
-export const atRec = (from: number) => (t: number) => sec(t - from)
-
-const clicksOf = (rec: Recorded | undefined, from: number, to: number) =>
+const clicksOf = (sec: FilmStyle['sec'], rec: Recorded | undefined, from: number, to: number) =>
   (rec?.events ?? []).filter((e) => e.x !== undefined && e.t >= from && e.t <= to)
     .map((e) => ({ at: sec(e.t - from), x: e.x! / rec!.size.width, y: e.y! / rec!.size.height }))
 
 // The camera track for a shot: no move starts before the whole screen has been seen; a key at or before `from`
 // is the pose the shot opens on (a shot continuing a recording already established).
-export const cameraOf = (cam: Cam[], from: number): CameraMove[] =>
+const cameraOf = ({ motion, sec }: FilmStyle, cam: Cam[], from: number): CameraMove[] =>
   cam.map((c) => c.t <= from
     ? { at: 0, duration: 0, zoom: c.zoom, x: c.x, y: c.y }
-    : { at: Math.max(OV + motion.establish, sec(c.t - from)), duration: Math.round(motion.cameraMove * (c.d ?? 1)), zoom: c.zoom, x: c.x, y: c.y })
+    : { at: Math.max(motion.OV + motion.establish, sec(c.t - from)), duration: Math.round(motion.cameraMove * (c.d ?? 1)), zoom: c.zoom, x: c.x, y: c.y })
 
 // A page's own address, in a bar as slim as the theme says: the host in ink, the path muted.
 export const AddressBar = ({ url, w }: { url: string; w: number }) => {
+  const { chrome, color, font } = useFilmStyle()
   const h = Math.round(w * chrome.bar)
   const size = h * chrome.barText
   const [host, ...path] = url.split('/')
@@ -44,7 +40,6 @@ export const AddressBar = ({ url, w }: { url: string; w: number }) => {
     </div>
   )
 }
-export const barHeight = (w: number) => Math.round(w * chrome.bar)
 
 export type ShotProps = {
   id: string; rec?: Recorded; from: number; to: number
@@ -54,12 +49,14 @@ export type ShotProps = {
 }
 
 export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], cursor = true, glow, enter = 0, url, park }: ShotProps) => {
+  const style = useFilmStyle()
+  const { color, chrome, hold, layout, motion, radius, sec, shadow, mode } = style
   const f = useCurrentFrame()
   const { fps } = useVideoConfig()
   const run = sec(to - from)
   const len = run + motion.uiHold
-  const moves = cameraOf(cam, from)
-  const clicks = clicksOf(rec, from, to)
+  const moves = cameraOf(style, cam, from)
+  const clicks = clicksOf(sec, rec, from, to)
   const pose = cameraPoseAt(Math.min(f, run), moves)
   const zoom = pose.zoom
   const tx = (0.5 - clampFocus(pose.x, zoom) * zoom) * 100
@@ -75,7 +72,7 @@ export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], 
   const srcW = rec?.size.width ?? layout.W
   const srcH = rec?.size.height ?? layout.H
   const k = box.w / srcW
-  const bar = url ? barHeight(box.w) : 0
+  const bar = url ? Math.round(box.w * chrome.bar) : 0
   const h = box.w * (srcH / srcW)
   const bob = Math.sin(f / 50) * motion.bob
   const g = glow ? [sec(glow[0] - from), sec(glow[1] - from)] : null
@@ -96,7 +93,7 @@ export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], 
             </Freeze>
             {cursor && path.length > 0 && (
               <div style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: `translate(${tx}%, ${ty}%) scale(${zoom})` }}>
-                <CursorTrack path={path} mode="light" size={46} />
+                <CursorTrack path={path} mode={mode} size={46} />
               </div>
             )}
           </div>
@@ -109,8 +106,12 @@ export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], 
 }
 
 // A recording in a phone: the phone form, whole, inside the device.
-export const PhoneShot = ({ id, from = 0, scale = 1, cam = [] }: { id: string; from?: number; scale?: number; cam?: Cam[] }) => (
-  <PhoneFrame variant="flat" entrance="rise" scale={scale} floatLoop bezelColor={color.ink} screenColor={color.paper} radius={44} shadow={shadow.window}>
-    <ScreenRecording src={staticFile(`${id}/footage.mp4`)} trimBefore={sec(from)} camera={cameraOf(cam, from)} fit="contain" backdropColor={color.paper} entrance="none" />
-  </PhoneFrame>
-)
+export const PhoneShot = ({ id, from = 0, scale = 1, cam = [] }: { id: string; from?: number; scale?: number; cam?: Cam[] }) => {
+  const style = useFilmStyle()
+  const { color, sec, shadow } = style
+  return (
+    <PhoneFrame variant="flat" entrance="rise" scale={scale} floatLoop bezelColor={color.ink} screenColor={color.paper} radius={44} shadow={shadow.window}>
+      <ScreenRecording src={staticFile(`${id}/footage.mp4`)} trimBefore={sec(from)} camera={cameraOf(style, cam, from)} fit="contain" backdropColor={color.paper} entrance="none" />
+    </PhoneFrame>
+  )
+}

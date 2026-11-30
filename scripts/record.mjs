@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// node scripts/record.mjs <project> [beat|all]: runs beats/<beat>/record.mjs against the host (`pnpm host`) and
+// Runs beats/<beat>/record.mjs against the project's recording target and
 // writes public/<beat>/footage.mp4 and events.json from Chrome's screencast.
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright'
 
 const [project, which = 'all'] = process.argv.slice(2)
 if (!project) throw new Error('Usage: record <project directory> [beat|all]')
-const origin = process.env.HOST_ORIGIN ?? 'http://127.0.0.1:8360' // another worktree's host: HOST_ORIGIN
 const root = path.resolve(project)
+const origin = process.env.HOST_ORIGIN || projectOrigin(root)
+if (!origin) throw new Error(`No host origin: set videoVibe.origin in ${path.join(root, 'package.json')} or HOST_ORIGIN in the environment`)
 const size = { width: 1920, height: 1080 }
 const fps = 60
 
@@ -20,6 +21,12 @@ try {
   for (const beat of beats) await record(beat)
 } finally {
   await browser.close()
+}
+
+function projectOrigin(dir) {
+  const file = path.join(dir, 'package.json')
+  if (!existsSync(file)) return undefined
+  return JSON.parse(readFileSync(file, 'utf8')).videoVibe?.origin
 }
 
 async function record(beat) {

@@ -1,5 +1,5 @@
 import { Html5Audio, interpolate, staticFile } from 'remotion'
-import { hold, sound } from '../theme'
+import { useFilmStyle } from './style'
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 
@@ -7,6 +7,7 @@ const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 // frames and out over the last `fadeOut`, so neighbouring cues crossfade over the transition overlap, and it ducks
 // while a voice plays. `voiced`: the [from, to] frames, relative to the beat, in which a voice-over plays.
 export const Music = ({ file, voiced, len, fadeIn, fadeOut }: { file: string; voiced: [number, number][]; len: number; fadeIn: number; fadeOut: number }) => {
+  const { hold, sound } = useFilmStyle()
   const ramp = hold(sound.duck)
   const volume = (f: number) => {
     const duck = Math.max(0, ...voiced.map(([a, b]) => interpolate(f, [a - ramp, a, b, b + ramp], [0, 1, 1, 0], clamp)))
