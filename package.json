@@ -1,0 +1,47 @@
+{
+  "name": "@lakeshore-labs/video-vibe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "record": "node scripts/record.mjs",
+    "voice": "node scripts/voice.mjs"
+  },
+  "dependencies": {
+    "@paper-design/shaders-react": "^0.0.81",
+    "@remotion/captions": "4.0.535",
+    "@remotion/google-fonts": "^4.0.535",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.4.0",
+    "culori": "^4.0.2",
+    "playwright": "~1.58.2",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "remotion": "4.0.535"
+  },
+  "devDependencies": {
+    "@types/culori": "^4.0.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "exports": {
+    "./film": "./src/film.ts",
+    "./timeline": "./src/timeline.ts",
+    "./voice-files": "./src/voice-files.mjs",
+    "./components/*": "./src/components/snap-cn/*.tsx",
+    "./theme": "./src/lib/snap-cn-ui/index.ts"
+  },
+  "bin": {
+    "video-vibe-record": "./scripts/record.mjs",
+    "video-vibe-voice": "./scripts/voice.mjs"
+  },
+  "files": [
+    "scripts",
+    "src"
+  ],
+  "version": "0.1.0"
+}

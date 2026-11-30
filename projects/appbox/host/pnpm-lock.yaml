@@ -1,0 +1,13 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    dependencies:
+      '@appbox/platform-web':
+        specifier: link:../../../../appbox/platform/web
+        version: link:../../../../appbox/platform/web

@@ -1,0 +1,26 @@
+{
+  "name": "Tidewell Energy",
+  "domain": "tidewellenergy.com",
+  "tagline": "Power, by the tide",
+  "font": "Sora",
+  "palette": {
+    "background": "#f3f3f6",
+    "surface": "#ffffff",
+    "primary": "#d6336c",
+    "accent": "#ffb020",
+    "text": "#15161c",
+    "body": "#34363f",
+    "muted": "#6c6f7b",
+    "line": "#d9dae2"
+  },
+  "wallpaper": "radial-gradient(1500px 760px at 62% 112%, rgba(214,51,108,.78), transparent 64%), radial-gradient(900px 460px at 88% 100%, rgba(255,176,32,.42), transparent 60%), repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 28px), linear-gradient(180deg, #0e0f14, #221a2c)",
+  "onWallpaper": "#ffffff",
+  "shell": "bar",
+  "mono": "Space Mono",
+  "style": "Tidewell Energy: night charcoal, a magenta tide, sun amber, Sora, crisp",
+  "mark": "linear-gradient(135deg, #e8578a 0%, #8e1d48 100%)",
+  "grid": {
+    "size": 40,
+    "color": "rgba(255,255,255,.04)"
+  }
+}

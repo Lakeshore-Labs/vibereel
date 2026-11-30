@@ -1,0 +1,26 @@
+// Single sign-on through Meridian's identity provider; an API key created, shown once, copied; an old key
+// revoked; then ChatGPT's consent revoked in one click.
+export default async ({ page, origin, click, wait, mark }) => {
+  await page.goto(origin + '/?page=signin')
+  await wait(1800)
+  mark('sso')
+  await click(page.getByRole('button', { name: /Sign in with Meridian SSO/ }))
+  await wait(3600)
+  mark('key')
+  await click(page.getByRole('button', { name: 'Create key' }))
+  await wait(800)
+  await click(page.getByRole('button', { name: 'Create', exact: true }))
+  await wait(1000)
+  await click(page.getByRole('button', { name: 'Copy' }))
+  await wait(800)
+  await click(page.getByRole('button', { name: 'Done' }))
+  await wait(1000)
+  mark('revoke')
+  await click(page.getByRole('button', { name: 'Revoke Old CI token' }))
+  await wait(600)
+  await click(page.getByRole('button', { name: 'Revoke key' }))
+  await wait(1400)
+  mark('clients')
+  await click(page.getByRole('button', { name: 'Revoke ChatGPT' }))
+  await wait(2600)
+}

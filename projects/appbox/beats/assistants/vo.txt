@@ -1,0 +1,1 @@
+Give each team an assistant: its instructions, its model, and exactly which operations it may use.

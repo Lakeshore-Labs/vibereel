@@ -1,0 +1,1 @@
+Every app is an MCP server. Use it, even build it, from Claude or ChatGPT, its pages right in the chat.

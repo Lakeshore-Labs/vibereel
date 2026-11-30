@@ -1,0 +1,1 @@
+Underneath, every app is the same simple parts: its data, its operations, its pages, its workflows and its access rules.

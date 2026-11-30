@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+// node scripts/record.mjs <project> [beat|all]: runs beats/<beat>/record.mjs against the host (`pnpm host`) and
+// writes public/<beat>/footage.mp4 and events.json from Chrome's screencast.
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { chromium } from 'playwright'
+
+const [project, which = 'all'] = process.argv.slice(2)
+if (!project) throw new Error('Usage: record <project directory> [beat|all]')
+const origin = process.env.HOST_ORIGIN ?? 'http://127.0.0.1:8360' // another worktree's host: HOST_ORIGIN
+const root = path.resolve(project)
+const size = { width: 1920, height: 1080 }
+const fps = 60
+
+const beats = which === 'all' ? readdirSync(path.join(root, 'beats')).filter((b) => existsSync(path.join(root, 'beats', b, 'record.mjs'))) : [which]
+// Forced 2x density: the screencast then sends device pixels, so the page lays out at 1920x1080 and records at 4K.
+const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL, executablePath: process.env.CHROME_PATH, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] }) // CHROME_CHANNEL=chrome: the installed Chrome; CHROME_PATH: another browser binary
+try {
+  for (const beat of beats) await record(beat)
+} finally {
+  await browser.close()
+}
+
+async function record(beat) {
+  const { default: run, viewport = size } = await import(path.join(root, 'beats', beat, 'record.mjs'))
+  const phone = viewport.width < 600 // a beat recorded as the phone form: touch, the phone's density
+  const context = await browser.newContext({ storageState: process.env.PLAYWRIGHT_STORAGE_STATE, viewport, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone })
+  const page = await context.newPage()
+
+  const out = path.join(root, 'public', beat)
+  mkdirSync(out, { recursive: true })
+  const shots = mkdtempSync(path.join(out, '.record-'))
+  try {
+    await capture(run, viewport, context, page, shots)
+    renameSync(path.join(shots, 'footage.mp4'), path.join(out, 'footage.mp4'))
+    renameSync(path.join(shots, 'events.json'), path.join(out, 'events.json'))
+  } finally {
+    await context.close()
+    rmSync(shots, { recursive: true, force: true })
+  }
+}
+
+async function capture(run, viewport, context, page, shots) {
+  const cdp = await context.newCDPSession(page)
+  const frames = [] // [file, seconds]
+  cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+    const file = path.join(shots, `${String(frames.length).padStart(6, '0')}.jpg`)
+    writeFileSync(file, Buffer.from(data, 'base64'))
+    frames.push([file, metadata.timestamp])
+    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
+  })
+
+  // The clock starts half a second after the first page loads: what came before is a blank page.
+  let painted = null
+  page.once('load', () => { painted = Date.now() / 1000 + 0.5 })
+  const events = []
+  const t = () => Date.now() / 1000
+  const act = {
+    page,
+    origin,
+    mark: (name) => events.push({ t: t(), name }),
+    async click(locator, name) {
+      const box = await locator.boundingBox()
+      events.push({ t: t(), name: name ?? 'click', x: box.x + box.width / 2, y: box.y + box.height / 2 })
+      await locator.click()
+    },
+    async type(locator, text, name) {
+      await act.click(locator, name ?? 'type')
+      await locator.pressSequentially(text, { delay: 45 })
+    },
+    wait: (ms) => page.waitForTimeout(ms),
+  }
+
+  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: viewport.width * 2, maxHeight: viewport.height * 2 })
+  await run(act)
+  await page.waitForTimeout(500)
+  const end = Date.now() / 1000
+  await cdp.send('Page.stopScreencast')
+
+  if (!frames.length) throw new Error('Chrome returned no frames')
+  // Frames from the one on screen as the clock starts; event times from the clock's start.
+  const start = painted ?? frames[0][1]
+  const first = Math.max(0, frames.findLastIndex(([, at]) => at <= start))
+  frames.splice(0, first)
+  frames[0][1] = start
+  for (const e of events) e.t -= start
+
+  // Chrome sends a frame only when the page changes: each frame lasts until the next one.
+  const list = frames.map(([file, at], i) => `file '${path.basename(file)}'\nduration ${((frames[i + 1]?.[1] ?? end) - at).toFixed(4)}`)
+  writeFileSync(path.join(shots, 'frames.txt'), list.join('\n') + `\nfile '${path.basename(frames.at(-1)[0])}'\n`)
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(shots, 'frames.txt'),
+    '-r', String(fps), '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '14', '-preset', 'slow', path.join(shots, 'footage.mp4')], { cwd: root, stdio: 'inherit' })
+  writeFileSync(path.join(shots, 'events.json'), JSON.stringify({ duration: end - start, size: viewport, events }, null, 2))
+  console.log(`${path.basename(path.dirname(shots))}: ${frames.length} frames, ${(end - start).toFixed(1)}s, ${events.length} events`)
+}
