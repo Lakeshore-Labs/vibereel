@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { PulsingBorder } from '../components/snap-cn/pulsing-border'
 import { Freeze, Img, OffthreadVideo, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
 import { useFilmStyle, type FilmStyle } from '../style'
+import { Redact, type Region } from './Redact'
 
 // A panel: one region of a recording (or a still) lifted out of the screen and floated as a card, sharp at the
 // footage's full resolution. `view` is the region, in the recording's CSS px (1920x1080); a list of views is a
@@ -21,6 +22,7 @@ export type PanelProps = {
   ring?: boolean // an accent ring: this is the thing to look at
   pulse?: boolean // snapcn's pulsing border instead: it is waiting on you
   tilt?: [number, number]
+  redact?: Region[] // rectangles of the recording to cover or blur, in the same px as `view`
 }
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
@@ -38,7 +40,7 @@ const viewAt = ({ motion, sec }: FilmStyle, views: View[], f: number, from: numb
   return v
 }
 
-export const Panel = ({ src, view, box, from = 0, to, size: sourceSize, at = 0, out, rise = [0, 60], title, ring, pulse, tilt = [0, 0] }: PanelProps) => {
+export const Panel = ({ src, view, box, from = 0, to, size: sourceSize, at = 0, out, rise = [0, 60], title, ring, pulse, tilt = [0, 0], redact }: PanelProps) => {
   const style = useFilmStyle()
   const { color, font, hold, layout, motion, radius, sec, shadow, type } = style
   const size = sourceSize ?? { width: layout.W, height: layout.H }
@@ -66,6 +68,9 @@ export const Panel = ({ src, view, box, from = 0, to, size: sourceSize, at = 0, 
         {isStill(src)
           ? <Img src={staticFile(src)} style={media} />
           : <Freeze frame={Number.isFinite(run) ? run : 0} active={(fr) => fr >= run}><OffthreadVideo src={staticFile(`${src}/footage.mp4`)} trimBefore={sec(from)} muted style={media} /></Freeze>}
+        {redact && <div style={{ position: 'absolute', left: media.left, top: media.top, width: size.width, height: size.height, transform: `scale(${k})`, transformOrigin: '0 0' }}>
+          <Redact regions={redact} t={from + Math.min(f, run) / fps} color={color.ink} />
+        </div>}
         {pulse && <PulsingBorder width={box.w} height={box.h} fit="cover" scale={1} colors={[color.accent, color.primary]} roundness={0.01} thickness={0.02} intensity={0.14} bloom={0.06} speed={1} margin={0} />}
       </div>
     </div>

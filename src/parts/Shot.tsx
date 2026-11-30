@@ -6,6 +6,7 @@ import { PhoneFrame } from '../components/snap-cn/phone-frame'
 import { PulsingBorder } from '../components/snap-cn/pulsing-border'
 import { useFilmStyle, type FilmStyle } from '../style'
 import type { Recorded } from '../film'
+import { Redact, type Region } from './Redact'
 
 // The shot: a whole recording as a floating window over the backdrop, at the footage's full resolution.
 // With `url` it is a standalone page under its slim address bar.
@@ -45,10 +46,11 @@ export type ShotProps = {
   id: string; rec?: Recorded; from: number; to: number
   box: Box; tilt?: [number, number]; tiltTo?: [number, number]
   cam?: Cam[]; cursor?: boolean; glow?: [number, number]; enter?: number; url?: string
+  redact?: Region[] // rectangles of the recording to cover or blur, in its CSS px
   park?: { t: number; x: number; y: number } // the cursor moves here at `t` (recording seconds), off what a click revealed
 }
 
-export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], cursor = true, glow, enter = 0, url, park }: ShotProps) => {
+export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], cursor = true, glow, enter = 0, url, park, redact }: ShotProps) => {
   const style = useFilmStyle()
   const { color, chrome, hold, layout, motion, radius, sec, shadow, mode } = style
   const f = useCurrentFrame()
@@ -91,6 +93,11 @@ export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], 
             <Freeze frame={run} active={(fr) => fr >= run}>
               <ScreenRecording src={staticFile(`${id}/footage.mp4`)} camera={moves} trimBefore={sec(from)} fit="contain" backdropColor={color.paper} radius={0} entrance="none" />
             </Freeze>
+            {redact && (
+              <div style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: `translate(${tx}%, ${ty}%) scale(${zoom})` }}>
+                <Redact regions={redact} t={from + Math.min(f, run) / fps} color={color.ink} />
+              </div>
+            )}
             {cursor && path.length > 0 && (
               <div style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: `translate(${tx}%, ${ty}%) scale(${zoom})` }}>
                 <CursorTrack path={path} mode={mode} size={46} />

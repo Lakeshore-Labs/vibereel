@@ -53,6 +53,11 @@ Do the steps in order. Don't record before the storyboard row exists.
      theme and `brand.json`; a beat holds none of its own.
    - Footage times (`{ from, to }`, `cam` `t`, callout `t`) are in the recording's seconds. Prefer deriving them
      from `events.json` marks over hard-coding, so a re-record doesn't need hand edits.
+   - Real emails, key IDs and vendor logos in the footage are hidden with `redact` on `Panel` or `Shot` (or the
+     `Redact` part inside your own footage layer): `redact={[{ x, y, w, h }, { x, y, w, h, from: 4, to: 6.5, mode: 'blur' }]}`.
+     Rectangles are in the recording's CSS px, the same space as Panel's `view` (read them off a frame of the
+     footage); `from`/`to` limit one to a stretch of the recording in seconds; `mode` is `cover` (default, opaque,
+     the safe choice) or `blur`. Check every mark's frame again after adding regions.
    - Register the beat in `src/beats.tsx`: `beat(id, title, line, parts, sources?, variants?)`.
 6. **Voice**: the line is `beats/<id>/vo.txt`, with alternates in `vo.<variant>.txt`. Split it into `copy.say` phrases
    that cover it word for word. Each part speaks one phrase (`say`). Generate with `pnpm voice <id>` (or
