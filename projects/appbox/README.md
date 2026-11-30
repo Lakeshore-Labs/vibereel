@@ -34,7 +34,7 @@ The last command builds the composition and asset manifest in `dist/` for the Ap
 
 ## Record or edit
 
-Build the platform web packages in the Appbox checkout, then run `pnpm --dir host install --ignore-workspace --frozen-lockfile` here to link the desktop package. Run `pnpm host` to start recording. The host serves the scripted desktop on port 8360. With Chromium and FFmpeg installed, run:
+Build the platform web packages in the Appbox checkout, then run `pnpm --dir host install --ignore-workspace --frozen-lockfile` here to link the desktop package. Run `pnpm host` to start recording. The host serves the scripted desktop on port 8360. Run `pnpm check:host` to verify the desktop opens in Chromium. With Chromium and FFmpeg installed, run:
 
 ```sh
 pnpm record ask

@@ -9,7 +9,8 @@
     "web": "node scripts/web.mjs",
     "record": "node ../../scripts/record.mjs .",
     "voice": "node ../../scripts/voice.mjs .",
-    "music": "node scripts/music.mjs"
+    "music": "node scripts/music.mjs",
+    "check:host": "node scripts/check-host.mjs"
   },
   "dependencies": {
     "@lakeshore-labs/video-vibe": "workspace:*",
