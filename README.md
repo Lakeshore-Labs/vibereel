@@ -45,6 +45,16 @@ registerRoot(Compositions)
 
 Run `pnpm exec remotion studio src/index.tsx` to preview or `pnpm exec remotion render src/index.tsx tour out/tour.mp4` to encode the cut. An embedded Remotion Player can use `Video` and `metadata` from the same `createComposition` result. The project owns its media directory, cut IDs, and any additional compositions.
 
+## snapcn components
+
+Video Vibe ships five [snapcn](https://snapcn.dev) components because its own parts use them: `screen-recording`, `cursor-track`, `word-captions`, `phone-frame` and `pulsing-border`. Import them as `@lakeshore-labs/video-vibe/components/<name>`. snapcn is a shadcn registry, so add any other component to the film as source you own:
+
+```sh
+npx shadcn@latest add @snapcn/text-reveal
+```
+
+The shadcn CLI needs a `components.json` in the film and an `@/` alias in both `tsconfig.json` (`"paths": { "@/*": ["./src/*"] }`) and `remotion.config.ts` (a webpack `resolve.alias` for `@`). Remotion is not a framework `shadcn init` recognises, so write `components.json` by hand as shown in [snapcn's installation guide](https://snapcn.dev/docs/getting-started/installation). The command copies the component into `src/components/snap-cn/` with the `lib/snap-cn-ui` core it paints from. The namespace is `@snapcn`, one word. The full list of names is at <https://snapcn.dev/llms.txt>.
+
 ## Record a beat
 
 Run these commands in the generated film directory. Install FFmpeg (including `ffprobe`) for recording, importing, and extracting stills. The recorder uses installed Google Chrome when found. Set `CHROME_PATH` for a specific executable or `CHROME_CHANNEL` for a Playwright channel. Set `HEADED=1` to watch a take, or `CDP_URL=http://127.0.0.1:9333` to reuse the first tab of a browser started with remote debugging.

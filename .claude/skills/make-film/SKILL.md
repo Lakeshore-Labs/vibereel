@@ -10,7 +10,7 @@ A film is a library of **beats** mixed into **versions**, each an ordered list o
 ## Script and storyboard
 
 1. In `script.md`, write the audience, the one-line pitch, and the story in acts. Give each beat a `Screen:` description and a `VO:` line.
-2. In `storyboard.md`, make one row per beat with Beat, Shot, Motion, and Parts. Name the parts the beat needs, such as `Shot`, `Panel`, `Headline`, or a snap-cn scene. Get the user's review of the script and storyboard before recording.
+2. In `storyboard.md`, make one row per beat with Beat, Shot, Motion, and Parts. Name the parts the beat needs, such as `Shot`, `Panel`, `Headline`, or a snapcn scene. Get the user's review of the script and storyboard before recording.
 
 ## Prepare the capture
 
@@ -40,6 +40,7 @@ Run `pnpm exec video-vibe contact <id>` and open the printed HTML contact sheet.
 A beat's parts function returns `Part[]`. Register it in `src/beats.tsx` with `beat(id, title, line, parts, sources?, variants?)`.
 
 - Keep on-screen text and URLs in a `copy` object, product values in `data/`, and colors, fonts, durations, and pace in the project theme. `*word*` accents a headline word. The template reads `brand.json`'s `font.display` and `font.mono`. Named families use registered CSS faces, installed fonts, or Google Fonts. Generic system defaults work offline.
+- Video Vibe ships only the snapcn components its parts use (`screen-recording`, `cursor-track`, `word-captions`, `phone-frame`, `pulsing-border`, imported from `@lakeshore-labs/video-vibe/components/<name>`). For any other snapcn scene, add it to the film with `npx shadcn@latest add @snapcn/<name>`. That needs a hand-written `components.json` and an `@/` alias in `tsconfig.json` and `remotion.config.ts`; see the README and <https://snapcn.dev/docs/getting-started/installation>. Use only names listed at <https://snapcn.dev/llms.txt>.
 - Show the UI directly. Use `Shot` with `url` for a page and `Panel` to lift a region as a card. Footage `from`, `to`, and camera `t` are recording seconds. Establish the whole screen before an eased push.
 - For a cover in the finished composition, pass `redact={[{ x, y, w, h, color: '#fafafa' }]}` to `Shot` or `Panel`. Coordinates are in recording CSS pixels. Optional `from` and `to` limit the region to recording seconds. Omit `color` to use theme ink, or use `mode: 'blur'` for a blurred region. The underlying MP4 keeps its original pixels.
 - Set `len: style.shotLen(from, to, 0)` and `<Shot holdSeconds={0} … />` to play the clip through its out point. For an evidence ending, add `endHoldFrames: style.hold(2)` to the part. Its last picture stays frozen without an exit. For a comparison, use `<SideBySide left={before} right={after} separator="=" values={[a, b]} />`. The two slots accept full-stage content, and both the separator and highlighted values are optional.
