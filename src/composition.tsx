@@ -19,7 +19,7 @@ export type CompositionOptions = {
 
 export function createComposition({ beats, versions, style = defaultFilmStyle,
   output = { width: style.layout.W, height: style.layout.H }, Background, Wrapper = Fragment }: CompositionOptions) {
-  const { FPS, layout, motion: { OV }, sec, hold, sound, timing } = style
+  const { FPS, layout, motion: { OV }, hold, sound, timing } = style
   const resolve = (beat: Beat, recs: Recs, words?: Word[] | null) =>
     timing.timeline(beat.parts({ beat, recs, recorded: recs[beat.id] }), beat.line, words, beat.variant ? `${beat.id}:${beat.variant}` : beat.id)
   const measure = (beat: Beat, words: Word[] | null, recs: Recs) => {
@@ -34,10 +34,8 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
     const scenes = useMemo(() => list.map((beat, i) => resolve(beat, recs, voices[i])), [list, recs, voices])
     const lengths = scenes.map(scene => ({ len: timing.partsLength(scene.parts) }))
     const starts = timing.starts(lengths)
-    const voiced = scenes.flatMap((scene, i) => scene.slices.filter(s => !s.est).map(s => {
-      const from = starts[i] + s.from
-      return [from, from + sec(s.b - s.a)]
-    }))
+    // Every spoken word, in frames of the film: a music cue ducks under the narration across its beat's edges too.
+    const words = scenes.flatMap((scene, i) => timing.wordSpans(scene.slices).map(([a, b]): [number, number] => [starts[i] + a, starts[i] + b]))
     return (
       <FilmStyleContext.Provider value={style}>
         <BrandFonts font={style.font}><SnapCnUIProvider theme={style.snap} mode={style.mode}>
@@ -57,7 +55,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
           </Sequence>
           {music.map((file, i) => file && (
             <Sequence key={i} from={starts[i]} durationInFrames={lengths[i].len}>
-              <Music file={file} len={lengths[i].len} voiced={voiced.map(([a, b]) => [a - starts[i], b - starts[i]])}
+              <Music file={file} len={lengths[i].len} words={words.map(([a, b]) => [a - starts[i], b - starts[i]])}
                 fadeIn={i ? OV : 0} fadeOut={i < list.length - 1 ? OV : hold(sound.fadeOut)} />
             </Sequence>
           ))}
