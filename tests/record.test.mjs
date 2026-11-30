@@ -100,6 +100,12 @@ test('record captures a click and a named mark from a local page into a decodabl
   assert.ok(r0 > 200 && g0 < 60, `before the click: r=${r0} g=${g0}`)
   const [r1, g1] = centrePixel(video, mark.t + 0.4)
   assert.ok(g1 > 200 && r1 < 60, `after the click: r=${r1} g=${g1}`)
+
+  // The screencast's frame times keep the click's event and its picture together: the button turns green within a
+  // few frames of the logged click.
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', video, '-vf', 'crop=2:2:in_w/2:in_h/2', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+  const green = Array.from({ length: raw.length / 12 }, (_, i) => raw[i * 12 + 1] > 200).indexOf(true) / 60
+  assert.ok(green >= press.t - 1 / 60 && green < press.t + 0.25, `green from ${green}s, click logged at ${press.t}s`)
 })
 
 test('record refuses to launch a browser without an origin', async (t) => {

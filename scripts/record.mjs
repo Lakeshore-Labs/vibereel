@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs beats/<beat>/record.mjs against the project's recording target and
-// writes public/<beat>/footage.mp4 and events.json from Chrome's screencast.
+// writes public/<beat>/footage.mp4 and events.json from Playwright's page.screencast.
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
@@ -170,13 +170,7 @@ async function waitForNew(locator, triggerOrOptions, options = {}) {
   }
 }
 
-async function capture({ default: run, setup, expect }, viewport, { context, page }, shots, home, attempt) {
-  const frames = [] // [file, seconds]
-  const saveFrame = (data, at) => {
-    const file = path.join(shots, `${String(frames.length).padStart(6, '0')}.jpg`)
-    writeFileSync(file, data)
-    frames.push([file, at])
-  }
+async function capture({ default: run, setup, expect }, viewport, { page }, shots, home, attempt) {
   const events = []
   const t = () => Date.now() / 1000
   const masks = []
@@ -270,64 +264,56 @@ async function capture({ default: run, setup, expect }, viewport, { context, pag
   events.length = 0
   attempt.stage = 'capturing the beat'
   recording = true
+  // The clock starts now on a prepared page, or half a second after the first load. A later navigation does not reset it.
   let painted = setup || expect || home ? t() : null
-  // A later navigation during a prepared take must not reset its clock.
+  const onLoad = () => { painted = t() + 0.5 }
+  if (painted === null) page.once('load', onLoad)
   let end
   const actions = async () => {
     await run(act)
     await page.waitForTimeout(500)
     end = t()
   }
-  if (masks.length) {
-    await captureMasked(page, masks, actions, saveFrame)
-  } else {
-    const cdp = await context.newCDPSession(page)
-    let initialFrame
-    // Chrome may coalesce a navigation's first paint into a later interaction under load.
-    // Anchor static pages with one compositor snapshot after load as well as the live screencast.
-    const onLoad = () => {
-      const at = t()
-      painted = at + 0.5
-      initialFrame = cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 92 })
-        .then(({ data }) => saveFrame(Buffer.from(data, 'base64'), at))
-        .catch(() => {}) // A navigation may replace the frame. The screencast still owns the take.
-    }
-    if (painted === null) page.once('load', onLoad)
-    cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
-      saveFrame(Buffer.from(data, 'base64'), metadata.timestamp)
-      cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
-    })
-    try {
-      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: viewport.width * 2, maxHeight: viewport.height * 2 })
-      await actions()
-    } finally {
-      page.off('load', onLoad)
-      await initialFrame
-      await cdp.send('Page.stopScreencast').catch(() => {})
-      await cdp.detach().catch(() => {})
-    }
-  }
+  // Masked takes are snapshots, each masked inside Chrome; the rest is Playwright's screencast, a WebM at 60 fps.
+  const take = masks.length ? await captureMasked(page, masks, actions, shots) : await captureScreencast(page, viewport, actions, shots)
+  page.off('load', onLoad)
   attempt.stage = 'encoding the footage'
-  frames.sort((a, b) => a[1] - b[1])
-  while (frames.length > 1 && frames.at(-1)[1] >= end) frames.pop()
-  if (!frames.length) throw new Error('Chrome returned no frames')
-  // Frames from the one on screen as the clock starts; event times from the clock's start.
-  const start = Math.min(painted ?? frames[0][1], events[0]?.t ?? end, end - 1 / fps)
-  const first = Math.max(0, frames.findLastIndex(([, at]) => at <= start))
-  frames.splice(0, first)
-  frames[0][1] = start
+  // Footage from the picture on screen as the clock starts; event times from the clock's start.
+  const start = Math.min(painted ?? take.first, events[0]?.t ?? end, end - 1 / fps)
   for (const e of events) e.t -= start
-
-  // Chrome sends a frame only when the page changes: each frame lasts until the next one.
-  const list = frames.map(([file, at], i) => `file '${path.basename(file)}'\nduration ${((frames[i + 1]?.[1] ?? end) - at).toFixed(4)}`)
-  writeFileSync(path.join(shots, 'frames.txt'), list.join('\n') + `\nfile '${path.basename(frames.at(-1)[0])}'\n`)
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(shots, 'frames.txt'),
-    '-r', String(fps), '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '14', '-preset', 'slow', path.join(shots, 'footage.mp4')], { cwd: root, stdio: 'inherit' })
+  // The fps filter repeats the frame on screen at `start` (or the first frame, if it came later) and fills the
+  // timeline at a constant 60 fps up to `end`.
+  execFileSync('ffmpeg', ['-v', 'error', ...take.input, '-vf', `fps=${fps}:start_time=${(start - take.zero).toFixed(4)},setpts=PTS-STARTPTS,scale=trunc(iw/2)*2:trunc(ih/2)*2`,
+    '-t', (end - start).toFixed(4), '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '14', '-preset', 'slow', path.join(shots, 'footage.mp4')], { cwd: shots, stdio: 'inherit' })
   writeFileSync(path.join(shots, 'events.json'), JSON.stringify({ duration: end - start, cutIn: firstMark === undefined ? 0 : Math.max(0, firstMark - start), size: viewport, events }, null, 2))
-  return `${frames.length} frames, ${(end - start).toFixed(1)}s, ${events.length} events`
+  return `${take.frames} frames, ${(end - start).toFixed(1)}s, ${events.length} events`
 }
 
-async function captureMasked(page, masks, actions, saveFrame) {
+// Playwright's screencast records the take to a constant-rate WebM that starts at the first frame Chrome presented, so
+// that frame's onFrame timestamp (ms since the epoch, as the recorder's clock) is the WebM's t = 0.
+async function captureScreencast(page, viewport, actions, shots) {
+  const stamps = []
+  const file = path.join(shots, 'take.webm')
+  await page.screencast.start({ path: file, size: { width: viewport.width * 2, height: viewport.height * 2 }, fps, quality: 92,
+    onFrame: ({ timestamp }) => { stamps.push(timestamp / 1000) } })
+  try {
+    await actions()
+  } finally {
+    await page.screencast.stop()
+  }
+  if (!stamps.length) throw new Error('Chrome returned no frames')
+  return { input: ['-i', file], zero: stamps[0], first: stamps[0], frames: stamps.length }
+}
+
+// Snapshots can't come from the screencast, which has no masks: each is a page.screenshot masked inside Chrome.
+// Returns them as an ffmpeg concat list, each frame lasting until the next.
+async function captureMasked(page, masks, actions, shots) {
+  const frames = [] // [file, seconds]
+  const saveFrame = (data, at) => {
+    const file = `${String(frames.length).padStart(6, '0')}.jpg`
+    writeFileSync(path.join(shots, file), data)
+    frames.push([file, at])
+  }
   // Playwright applies each locator mask inside Chrome for each snapshot, including re-rendered elements.
   // Never subscribe to the raw screencast for these takes. A changed/missing mask discards the snapshot.
   const attribute = `data-video-vibe-${randomUUID()}`
@@ -382,4 +368,8 @@ async function captureMasked(page, masks, actions, saveFrame) {
       for (const node of nodes) node.removeAttribute(attr)
     }, attribute).catch(() => {})))
   }
+  if (!frames.length) throw new Error('Chrome returned no frames')
+  const list = frames.map(([file, at], i) => `file '${file}'\nduration ${((frames[i + 1]?.[1] ?? at + 1) - at).toFixed(4)}`)
+  writeFileSync(path.join(shots, 'frames.txt'), list.join('\n') + `\nfile '${frames.at(-1)[0]}'\n`)
+  return { input: ['-f', 'concat', '-safe', '0', '-i', 'frames.txt'], zero: frames[0][1], first: frames[0][1], frames: frames.length }
 }

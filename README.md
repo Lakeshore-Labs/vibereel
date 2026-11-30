@@ -57,7 +57,7 @@ The shadcn CLI needs a `components.json` in the film and an `@/` alias in both `
 
 ## Record a beat
 
-Run these commands in the generated film directory. Install FFmpeg (including `ffprobe`) for recording, importing, and extracting stills. The recorder uses installed Google Chrome when found. Set `CHROME_PATH` for a specific executable or `CHROME_CHANNEL` for a Playwright channel. Set `HEADED=1` to watch a take, or `CDP_URL=http://127.0.0.1:9333` to reuse the first tab of a browser started with remote debugging.
+Run these commands in the generated film directory. Install FFmpeg (including `ffprobe`) for recording, importing, and extracting stills. The recorder captures with Playwright's [`page.screencast`](https://playwright.dev/docs/api/class-screencast) at 60 fps, which also needs Playwright's own FFmpeg build once: `pnpm exec playwright install ffmpeg`. Its frame timestamps place clicks and marks on the footage's clock, and the take is re-encoded to H.264 at `public/<id>/footage.mp4`. A take with `redact` targets is captured as masked screenshots instead, because the screencast cannot mask. The recorder uses installed Google Chrome when found. Set `CHROME_PATH` for a specific executable or `CHROME_CHANNEL` for a Playwright channel. Set `HEADED=1` to watch a take, or `CDP_URL=http://127.0.0.1:9333` to reuse the first tab of a browser started with remote debugging.
 
 For an authenticated app, save a session, inspect the page's accessible roles and names, then record with that session.
 
