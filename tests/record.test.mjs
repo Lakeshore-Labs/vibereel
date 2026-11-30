@@ -8,7 +8,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 const repo = fileURLToPath(new URL('../', import.meta.url))
-const viewport = { width: 320, height: 180 }
+const viewport = { width: 1280, height: 720 }
 // A red button filling the page, so its centre is the viewport's centre. Clicking turns it green.
 const page = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#fff">
 <button id="go" style="position:fixed;inset:0;width:100%;height:100%;border:0;background:#f00" onclick="this.style.background='#0f0'"></button>
