@@ -157,6 +157,8 @@ return [{
 
 For an imported 3840 px recording authored in 1920 px coordinates, pass `scale={2}`. `clipsLength`, `recordingTime` and `shotFrame` convert between clips and part frames. For a framed window over the backdrop instead, use `Shot`.
 
+### Fonts and narration
+
 The template passes `brand.json`'s `font.display` and `font.mono` into `createFilmStyle`. Default system fonts work offline. For a named face such as Inter, the composition uses a registered CSS face, an installed face, or Google Fonts and reports a load failure. Register a project-owned `@font-face` for a portable offline film. An explicit CSS font stack uses the browser's fallback order.
 
 Write narration in `beats/<id>/vo.txt` or `vo.<variant>.txt`. A part's `say` cues align the audio, and `caption: true` shows its spoken words. The cues must cover the line in order. They are matched to the voice's word timings ignoring case, punctuation and how numbers are written, and a phrase that is not found fails the render with the beat and phrase named rather than dropping the beat's audio. Generate or check the selected provider from the film directory.
@@ -170,6 +172,21 @@ pnpm voice demo
 Drafts use macOS `say`, FFmpeg and `ffprobe`, with measured sentences and estimated word timings. Set `SAY_VOICE` or `SAY_RATE` to change the draft voice or speed. Draft and paid runs write the same active audio, transcript, and metadata files for the selected beat or variant. Draft mode reuses a complete paid or legacy take for the same line. If the line changed or files are missing, a successful draft becomes the active take. For ElevenLabs, set `ELEVENLABS_API_KEY` and configure `voice.id` and `voice.model` in `brand.json` (`voice.transcribe` is no longer used). Each line is one call to ElevenLabs' `POST /v1/text-to-speech/{voice}/with-timestamps`: word timings come from its character `alignment`, which is keyed to the text as written, so a line with "99" keeps "99" in its timings and captions. `vo.json` records the take's `history` item. If the MP3 is lost, `pnpm voice --restore demo` downloads it again from `GET /v1/history/{id}/audio` for 0 credits and keeps the existing timings. Preflight checks the voice and subscription without spending credits. Speech permission is checked during generation.
 
 For subtitles or an accessible player, `pnpm exec video-vibe captions demo` (or `demo:short`) writes `public/demo/captions.vtt` (`captions.short.vtt`) from the voice timings. The words become `@remotion/captions` `Caption`s, the same type the library uses internally, and are paged with its `createTikTokStyleCaptions`: a new cue after 3 s, at a 0.6 s pause, and at each sentence end. Cue times are seconds of the beat's `vo.mp3`, not of a cut that places the narration later.
+
+## What we adopted
+
+Video Vibe adds a thin layer: beats, versions, recording with Playwright, narration and the parts above. The rest comes from upstream projects.
+
+| Upstream | Used for | Licence |
+| --- | --- | --- |
+| [Remotion](https://www.remotion.dev) (`remotion`, `@remotion/captions`, `@remotion/google-fonts`) | Composition, rendering, the `Caption` type, caption paging, fonts | [Remotion License](https://www.remotion.dev/docs/license): free for individuals and companies of up to 3 people. A company with more than 3 employees needs a [company licence](https://www.remotion.dev/docs/license/pricing). |
+| [snapcn](https://snapcn.dev) (`screen-recording`, `cursor-track`, `word-captions`, `phone-frame`, `pulsing-border` and their `lib/snap-cn-ui` core, vendored in `src/components/snap-cn` and `src/lib/snap-cn-ui`) | Camera track (`CameraMove`, `cameraPoseAt`), click cursor, burned-in captions, phone frame, pulsing border. Other components are fetched with `npx shadcn@latest add @snapcn/<name>`. | MIT (free components) |
+| [OpenScreen](https://github.com/getopenscreen/openscreen) zoom planner, ported to `src/auto-camera.ts` | `autoCamera` | MIT, © 2025 Siddharth Vaddem, © 2025–2026 OpenScreen contributors. The notice is kept in the file. |
+| [ElevenLabs API](https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps) | Speech with character timings, and history downloads | ElevenLabs terms, paid per character |
+| [Playwright](https://playwright.dev) | Recording | Apache-2.0 |
+| [Paper Shaders](https://github.com/paper-design/shaders) (`@paper-design/shaders-react`) | `pulsing-border` | Apache-2.0 |
+| [culori](https://culorijs.org) | snapcn colour helpers | MIT |
+| [Lucide](https://lucide.dev) (`lucide-react`) | The address bar's lock icon | ISC |
 
 ## Work on the library
 
