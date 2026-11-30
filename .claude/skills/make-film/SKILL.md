@@ -6,17 +6,16 @@ description: Use when making or changing a product film with Video Vibe — a ne
 # Make a film with Video Vibe
 
 A film is a library of **beats** (one scene each) mixed into **versions** (an ordered list of beat ids per
-audience). Every beat also renders alone as `beat-<id>`. `projects/appbox` is the reference project: read its
-`script.md`, `storyboard.md` and one beat (`beats/ask/`) before starting.
+audience). Every beat also renders alone as `beat-<id>`. Create a film in its product repository with `video-vibe new ./film`. The paths below are relative to that film directory.
 
 ## Workflow
 
 Do the steps in order. Don't record before the storyboard row exists.
 
-1. **Script** (`projects/<p>/script.md`): audience, the one-line pitch, the story in acts. Per beat: `Screen:` what
+1. **Script** (`script.md`): audience, the one-line pitch, the story in acts. Per beat: `Screen:` what
    is shown, `VO:` the narration line.
-2. **Storyboard** (`projects/<p>/storyboard.md`): one table row per beat with Beat, Shot, Motion and Parts. The Parts
-   column names what the beat is built from (`Shot`, `Panel`, `Chip`, `Headline`, a snap-cn scene). Get the user's
+2. **Storyboard** (`storyboard.md`): one table row per beat with Beat, Shot, Motion and Parts. The Parts
+   column names what the beat is built from (`Shot`, `Panel`, `Headline`, a snap-cn scene). Get the user's
    review of script and storyboard before recording.
 3. **Record** (`beats/<id>/record.mjs`): a default export receiving `{ page, origin, click, type, wait, mark }`.
    - `mark('<moment>')` at every moment the composition will use. `click(locator, name)` and `type(locator, text)`
@@ -45,7 +44,7 @@ Do the steps in order. Don't record before the storyboard row exists.
    that cover it word for word. Each part speaks one phrase (`say`). Generate with `pnpm voice <id>` (or
    `<id>:<variant>`), which needs `ELEVENLABS_API_KEY` and the voice in `brand.json`. A beat whose line changed plays
    captioned and unvoiced until re-voiced.
-7. **Music** (optional): `node scripts/music.mjs <beat> --dry` first. It prints the plan and spends nothing.
+7. **Music** (optional): supply project-owned audio cues in the film’s public directory.
 8. **Versions** (`src/versions.ts`): `{ name: ['intro', 'ask:standalone', ...] }`.
 9. **Preview and render**: `pnpm studio`; `pnpm render <version|beat-<id>> out/<name>.mp4`; a still with
    `npx remotion still beat-<id> out.png --frame=<n>`.
@@ -65,8 +64,5 @@ setting.
 
 ## Known gaps (fix in the library, not per project)
 
-- Scene parts (`Shot`, `Panel`, `Headline`) and the composition root were Appbox-local; check whether the library
-  now exports them before copying from `projects/appbox/src`.
-- No starter project yet. Check for `projects/_template` / `pnpm new` before copying Appbox's setup.
 - No built-in login helper or frame-at-mark check; steps 3–4 above are done by hand.
 - Beats hard-code footage seconds and pixel regions, so a re-record means adjusting them by hand.

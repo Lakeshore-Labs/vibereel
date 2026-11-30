@@ -1,1 +1,0 @@
-Wired to the tools you already run: Stripe, Linear, Sentry, Notion, and thousands more.

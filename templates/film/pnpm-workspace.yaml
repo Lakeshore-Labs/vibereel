@@ -1,0 +1,4 @@
+packages:
+  - '.'
+onlyBuiltDependencies:
+  - '@lakeshore-labs/video-vibe'

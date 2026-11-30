@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { chromium } from 'playwright'
+import { getPlaywrightBrowserOptions } from './browser.mjs'
 
 const [project, which = 'all'] = process.argv.slice(2)
 if (!project) throw new Error('Usage: record <project directory> [beat|all]')
@@ -16,7 +17,7 @@ const fps = 60
 
 const beats = which === 'all' ? readdirSync(path.join(root, 'beats')).filter((b) => existsSync(path.join(root, 'beats', b, 'record.mjs'))) : [which]
 // Forced 2x density: the screencast then sends device pixels, so the page lays out at 1920x1080 and records at 4K.
-const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL, executablePath: process.env.CHROME_PATH, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] }) // CHROME_CHANNEL=chrome: the installed Chrome; CHROME_PATH: another browser binary
+const browser = await chromium.launch({ ...getPlaywrightBrowserOptions(), args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
 try {
   for (const beat of beats) await record(beat)
 } finally {

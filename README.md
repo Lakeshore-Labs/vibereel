@@ -2,31 +2,30 @@
 
 Video Vibe makes product films from reusable scenes. A project supplies its browser actions, scene compositions, brand, narration, and audience cuts. Shared code records the browser with Playwright, generates narration and word timings, and assembles the cuts for Remotion Studio, MP4 export, or an embedded player.
 
-[Appbox](projects/appbox/README.md) is the first project. Its existing film includes seven audience cuts, individual scenes, and the hero loop. The media from the shipped site is included so you can render it from a fresh clone.
+## Start a film in your product repository
 
-## Start a film
-
-From the Video Vibe checkout, scaffold a project and open its first cut in Remotion Studio.
+Install the private tool with Node 22.18 or newer, pnpm 10 and Git access to Lakeshore-Labs/video-vibe. From a Video Vibe checkout:
 
 ```sh
-pnpm new atlas
+pnpm install --frozen-lockfile
+pnpm new /path/to/your-product/film
+```
+
+If Video Vibe is already installed as a dependency of your product, run `pnpm exec video-vibe new ./film` from that product instead. The destination must be a new directory. The generator copies the [film template](templates/film), including its Remotion entry point, brand, and an example beat. Its package manifest depends on Video Vibe from private Git. Commit the generated lockfile to pin the resolved revision.
+
+In the generated directory:
+
+```sh
 pnpm install
-pnpm --dir projects/atlas studio
-pnpm --dir projects/atlas render tour out/tour.mp4
+pnpm studio
+pnpm render tour out/tour.mp4
 ```
 
-The new directory contains the [starter project](projects/_template). Its example beat renders immediately with a system font. Edit `brand.json`, add beats in `src/beats.tsx`, and choose their order in `src/versions.ts`. To add real footage, set `HOST_ORIGIN` and run `pnpm --dir projects/atlas record demo`. To generate the included line, add your ElevenLabs voice settings to `brand.json` and run `pnpm --dir projects/atlas voice demo`. When moving the generated project to another repository, replace the workspace dependency with the private package build below.
+Edit `brand.json`, define scenes in `src/beats.tsx`, and choose their order in `src/versions.ts`. The film’s source, footage, narration and rendered output belong to that product.
 
-## Use Video Vibe in another repository
+## Use the library directly
 
-Use Node 22.18 or newer and pnpm 10. To install a private build from a checkout, run `pnpm install --frozen-lockfile` and `pnpm pack --pack-destination /tmp` in Video Vibe. In the film project's directory, run:
-
-```sh
-pnpm add /tmp/lakeshore-labs-video-vibe-0.1.0.tgz react@19.3.0 react-dom@19.3.0 remotion@4.0.535
-pnpm add -D @remotion/cli@4.0.535
-```
-
-Create `src/index.tsx` in the film project. This example uses a system font and runs without footage or voice credentials.
+A Remotion project can use Video Vibe directly in `src/index.tsx`. This example uses a system font and runs without footage or voice credentials.
 
 ```tsx
 import { registerRoot } from 'remotion'
@@ -50,25 +49,16 @@ For actual footage, place a default async function in `beats/<id>/record.mjs` an
 
 For voice, supply `brand.json` with the ElevenLabs `voice` settings, write the script in `beats/<id>/vo.txt`, and run `pnpm exec video-vibe-voice . <id>`. A part's `say` phrase places that audio on the timeline. Set `caption: true` to show the timed words. Once recorded, MP4 rendering and the Player use the saved assets.
 
-## Work on the library and the Appbox film
+## Work on the library
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm build
+pnpm typecheck
 pnpm test
-pnpm --dir projects/appbox studio
-pnpm --dir projects/appbox render beat-intro out/intro.mp4
 ```
 
-Run `pnpm build` after editing library code to refresh the JavaScript and types used by workspace projects. The tests need Playwright's Chromium and FFmpeg. `CHROME_PATH` selects an installed Chromium executable for capture and the external-project render. Appbox uses Google Fonts. Its desktop checkout is needed only when recording new footage against its own host.
-
-## Project layout
-
-- `projects/appbox/` contains the original film, browser recording host, raw narration text, brand, recordings, and ordered lists of scenes for each audience.
-- `scripts/record.mjs` reads a project's `beats/<id>/record.mjs`. Its default export receives Playwright's page, the target origin, and helpers for timed events. It writes footage and events under `public/<id>/`. Set `HOST_ORIGIN` for a running app, `PLAYWRIGHT_STORAGE_STATE` for a saved browser session, or `CHROME_CHANNEL=chrome` to use installed Chrome.
-- `scripts/voice.mjs` reads `beats/<id>/vo.txt` or `vo.<variant>.txt` and the project's voice settings in `brand.json`. It stores each MP3, transcript, and generation metadata beside the footage. Capturing video or rendering a film does not call the voice service.
-- `src/film.ts` resolves named beats and their narration for each audience cut. `src/timeline.ts` times each phrase against the composition. `src/components/` holds the shared visual components.
-
-Both production commands take a project directory. For example, `pnpm record projects/appbox ask` records a single scene and `pnpm voice projects/appbox ask:standalone` generates its alternate line. Recording uses FFmpeg. New voice generation uses the project's ElevenLabs voice and the API key supplied through the environment.
+The integration tests use Chromium and FFmpeg. Recording and the starter’s Remotion CLI use installed Google Chrome when found. Set `CHROME_PATH` for a specific executable or `CHROME_CHANNEL` to select a Playwright channel for recording. To distribute a build directly, run `pnpm pack` and install the resulting tarball in the consuming repository.
 
 ## Inputs and outputs
 
@@ -79,6 +69,6 @@ Both production commands take a project directory. For example, `pnpm record pro
 | Assemble a cut | Named scenes with React visuals and phrase cues, ordered scene IDs, frame rate and timing settings | Resolved footage events, narration, music and duration for a Remotion composition |
 | Deliver the film | A project composition and its assets | An MP4 via Remotion, or a project-specific module and media for a web player |
 
-A project can live in this workspace or supply its path to the recording and voice commands. Projects import `beat` and `createFilm` from `@lakeshore-labs/video-vibe/film`, and `createTimeline` from `@lakeshore-labs/video-vibe/timeline`. A beat names its footage sources and returns its visual parts. An audience cut is an ordered list of beat IDs with an optional narration variant, such as `ask:standalone`. The [external test film](tests/fixtures/film.tsx) shows a complete recording-backed composition. The [Appbox composition](projects/appbox/src/Root.tsx) adds its branded backdrop, fonts, and site hero.
+A beat names its footage sources and returns its visual parts. A cut is an ordered list of beat IDs, optionally selecting a narration variant such as `ask:standalone`. The [external consumer test](tests/fixtures/film.tsx) shows a recording-backed composition.
 
-The application owns login, demo data, and the screens being filmed. The film project owns what the viewer sees and hears, including branding, camera choices, and which scenes belong in each cut. The website owns playback controls and deployment. A site that consumes the Appbox distribution needs its runtime dependencies and web media. It can build and play the film without the recording host or voice credentials.
+The application owns login and demo data. The film project owns its branding, camera choices, media and cuts. The website owns playback controls and deployment.

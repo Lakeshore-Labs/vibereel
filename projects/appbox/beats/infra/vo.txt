@@ -1,1 +1,0 @@
-It runs where you need it: one binary, on our cloud or yours, and your data never leaves your organization.

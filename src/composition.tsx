@@ -65,7 +65,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
   const Compositions = () => <>{Object.keys(film.lists).map(version => (
     <Composition key={version} id={version} component={Video}
       defaultProps={{ version, recs: {}, voices: [], music: [] } as Props}
-      calculateMetadata={({ props }) => film.metadata(props)}
+      calculateMetadata={({ props }: { props: Props }) => film.metadata(props)}
       durationInFrames={1} fps={FPS} width={output.width} height={output.height} />
   ))}</>
   return { ...film, Video, Compositions }

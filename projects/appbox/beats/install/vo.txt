@@ -1,1 +1,0 @@
-Every app is portable. Export it, install it in another organization, or offer it in your own app store.
