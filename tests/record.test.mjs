@@ -200,3 +200,31 @@ export default async function run(act) {
   const [r, g] = centrePixel(path.join(out, 'footage.mp4'), 0.1)
   assert.ok(g > 200 && r < 60, `first frame should already be green: r=${r} g=${g}`)
 })
+
+test('settle waits for in-flight requests and visible spinners before a mark', async (t) => {
+  const slow = `<!doctype html><body><div id="s" aria-busy="true" class="spinner">loading</div><script>
+    fetch('/slow').then(() => { setTimeout(() => document.getElementById('s').remove(), 300) })</script>`
+  const server = createServer((request, response) => {
+    if (request.url === '/slow') setTimeout(() => response.writeHead(200).end('ok'), 800)
+    else response.writeHead(200, { 'content-type': 'text/html' }).end(slow)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => server.close())
+  const origin = `http://127.0.0.1:${server.address().port}`
+  const project = makeProject(t, { videoVibe: { origin } })
+  writeFileSync(path.join(project, 'beats/demo/record.mjs'), `
+export const viewport = ${JSON.stringify(viewport)}
+export default async function run(act) {
+  await act.page.goto(act.origin)
+  act.mark('before')
+  await act.settle(undefined, { quiet: 200 })
+  if (await act.page.locator('#s').count()) throw new Error('spinner still there after settle')
+  act.mark('settled')
+}
+`)
+  const result = await record(project, {})
+  assert.equal(result.status, 0, result.stderr)
+  const { events } = JSON.parse(readFileSync(path.join(project, 'public/demo/events.json'), 'utf8'))
+  const [before, settled] = events
+  assert.ok(settled.t - before.t > 0.9, `settled only ${settled.t - before.t}s after`)
+})

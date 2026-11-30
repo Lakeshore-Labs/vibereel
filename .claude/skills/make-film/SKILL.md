@@ -17,9 +17,14 @@ Do the steps in order. Don't record before the storyboard row exists.
 2. **Storyboard** (`storyboard.md`): one table row per beat with Beat, Shot, Motion and Parts. The Parts
    column names what the beat is built from (`Shot`, `Panel`, `Headline`, a snap-cn scene). Get the user's
    review of script and storyboard before recording.
-3. **Record** (`beats/<id>/record.mjs`): a default export receiving `{ page, origin, click, type, wait, mark }`.
+3. **Record** (`beats/<id>/record.mjs`): a default export receiving `{ page, origin, click, type, wait, settle, mark }`.
    - `mark('<moment>')` at every moment the composition will use. `click(locator, name)` and `type(locator, text)`
      log the cursor position for `CursorTrack`.
+   - `await act.settle(target?, { quiet: 500 })` before a mark waits for network idle and no visible spinner or
+     `[aria-busy=true]` (in `target`, default the page), so the mark never shows a loading state.
+   - Anything that must not be in the footage (sign-in, navigation, dismissing dialogs) goes in `export async function
+     setup(act)`: it runs before the screencast and the clock, and its events are dropped. A failed take deletes
+     the beat's previous `footage.mp4` and `events.json`.
    - Use `origin`, never a hard-coded host. Read anything environment-specific (project name, record id) from
      `process.env` with a default.
    - Selectors by role and accessible name (`page.getByRole(...)`), never CSS classes.

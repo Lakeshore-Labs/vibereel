@@ -91,6 +91,9 @@ async function capture(run, setup, viewport, context, page, shots) {
 
   const events = []
   const t = () => Date.now() / 1000
+  const pending = new Set() // requests in flight, for settle()
+  page.on('request', (r) => pending.add(r))
+  for (const done of ['requestfinished', 'requestfailed']) page.on(done, (r) => pending.delete(r))
   const act = {
     page,
     origin,
@@ -105,6 +108,22 @@ async function capture(run, setup, viewport, context, page, shots) {
       await locator.pressSequentially(text, { delay: 45 })
     },
     wait: (ms) => page.waitForTimeout(ms),
+    // Waits until no request has been in flight for `quiet` ms and nothing in `target` (default: the page) is a visible
+    // spinner or [aria-busy=true]. Call it before a mark so the mark never shows a loading state.
+    // ponytail: a request that never ends (SSE, long poll) times out after 15s; there is no URL filter yet.
+    async settle(target, { quiet = 500, timeout = 15000 } = {}) {
+      const scope = target ?? page.locator('body')
+      const busy = '[aria-busy="true"], [role="progressbar"], [class*="spinner" i], .animate-spin'
+      const deadline = Date.now() + timeout
+      let idleSince = Date.now()
+      while (Date.now() < deadline) {
+        const loading = pending.size || await scope.locator(busy).filter({ visible: true }).count() || await scope.and(page.locator('[aria-busy="true"]')).count()
+        if (loading) idleSince = Date.now()
+        else if (Date.now() - idleSince >= quiet) return
+        await page.waitForTimeout(50)
+      }
+      throw new Error(`settle: still loading after ${timeout}ms`)
+    },
   }
 
   // A beat's setup(act) (sign-in, navigation, dismissing dialogs) runs before the screencast and the clock: it is not in the footage.
