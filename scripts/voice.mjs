@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { voiceFiles } from '../src/voice-files.mjs'
+import { wordsFromAlignment } from './alignment.mjs'
 import { draftVoice } from './draft-voice.mjs'
 
 const chooseVoice = 'Set voice.id in brand.json to a voice available to this account, or use --draft.'
@@ -46,32 +47,52 @@ async function preflightVoice(voice) {
     const {voices} = await (await request(voice, '/v2/voices?' + query, 'voices read')).json()
     if (voices.some(v => v.voice_id === voice.id)) throw new Error(`ElevenLabs library voice ${voice.id} requires a paid API plan. ${planFix}`)
   }
-  console.log(`Voice ${voice.id} is visible to this key and available on the ${tier} plan. Speech and transcription permissions are checked during generation. 0 credits.`)
+  console.log(`Voice ${voice.id} is visible to this key and available on the ${tier} plan. Speech permission is checked during generation. 0 credits.`)
 }
 
+// One paid call: speech and its character timings together. The history item re-downloads the audio for free.
 async function paidVoice(text, voice) {
-  if (!voice.transcribe) throw new Error('Set voice.transcribe to a speech-to-text model in brand.json before generating paid speech.')
-  const speech = await request(voice, `/v1/text-to-speech/${encodeURIComponent(voice.id)}?output_format=mp3_44100_128`, 'text-to-speech', {
+  const speech = await request(voice, `/v1/text-to-speech/${encodeURIComponent(voice.id)}/with-timestamps?output_format=mp3_44100_128`, 'text-to-speech', {
     method: 'POST', headers: {'content-type': 'application/json'},
     body: JSON.stringify({text, model_id: voice.model, voice_settings: voice.settings}),
   })
-  const audio = Buffer.from(await speech.arrayBuffer())
-  const form = new FormData()
-  form.append('model_id', voice.transcribe)
-  form.append('file', new Blob([audio], {type: 'audio/mpeg'}), 'vo.mp3')
-  const heard = await request(voice, '/v1/speech-to-text', 'speech-to-text', {method: 'POST', body: form})
-  return {audio, transcript: await heard.json()}
+  const history = speech.headers.get('history-item-id') || undefined
+  const body = await speech.json()
+  return {audio: Buffer.from(body.audio_base64 ?? '', 'base64'), transcript: {text, words: wordsFromAlignment(body)}, history}
+}
+
+// Download a take's audio again from its ElevenLabs history item (0 credits); its timings are already on disk.
+async function restoreVoice(root, voice, names) {
+  for (const name of names) {
+    const [id, variant] = name.split(':')
+    const files = voiceFiles(id, variant)
+    const meta = path.join(root, 'public', files.metadata)
+    const made = existsSync(meta) && JSON.parse(readFileSync(meta, 'utf8'))
+    if (!made?.history) throw new Error(`${name}: public/${files.metadata} names no ElevenLabs history item. Run voice ${name} to generate it.`)
+    if (!existsSync(path.join(root, 'public', files.transcript))) throw new Error(`${name}: public/${files.transcript} is missing. Run voice ${name} to generate it.`)
+    const response = await request(voice, `/v1/history/${encodeURIComponent(made.history)}/audio`, 'history read')
+    const audio = Buffer.from(await response.arrayBuffer())
+    if (!audio.length) throw new Error(`${name}: ElevenLabs history item ${made.history} returned no audio.`)
+    const audioPath = path.join(root, 'public', files.audio)
+    writeFileSync(audioPath + '.pending', audio)
+    renameSync(audioPath + '.pending', audioPath)
+    console.log(`${name}: restored from history item ${made.history}`)
+  }
+  console.log('0 credits (history download)')
 }
 
 async function main() {
-  const {values: {draft, preflight}, positionals: [project, ...selected]} = parseArgs({
-    options: {draft: {type: 'boolean'}, preflight: {type: 'boolean'}}, allowPositionals: true,
+  const {values: {draft, preflight, restore = []}, positionals: [project, ...selected]} = parseArgs({
+    options: {draft: {type: 'boolean'}, preflight: {type: 'boolean'}, restore: {type: 'string', multiple: true}}, allowPositionals: true,
   })
-  if (!project || (draft && preflight)) throw new Error('Usage: voice <project directory> [beat[:variant] ...] [--draft | --preflight]')
+  if (!project || [draft, preflight, restore.length].filter(Boolean).length > 1) {
+    throw new Error('Usage: voice <project directory> [beat[:variant] ...] [--draft | --preflight | --restore beat[:variant]]')
+  }
   const root = path.resolve(project)
   const voice = draft ? null : JSON.parse(readFileSync(path.join(root, 'brand.json'), 'utf8')).voice
   if (!draft && !voice?.id) throw new Error('Configure the ElevenLabs voice.id in brand.json, or use --draft.')
   if (preflight) return preflightVoice(voice)
+  if (restore.length) return restoreVoice(root, voice, [...restore, ...selected])
   const say = process.env.SAY_VOICE || 'Samantha'
   const rate = process.env.SAY_RATE || '175'
   if (draft && !/^[1-9]\d*$/.test(rate)) throw new Error('Set SAY_RATE to a positive number of words per minute.')
@@ -111,12 +132,12 @@ async function main() {
       throw error
     }
     try {
-      const {audio, transcript} = draft ? draftVoice(text, say, rate) : await paidVoice(text, voice)
+      const {audio, transcript, history} = draft ? draftVoice(text, say, rate) : await paidVoice(text, voice)
       const seconds = transcript.words?.reduce((end, w) => Math.max(end, w.end), 0)
       if (!audio.length || !(seconds > 0 && Number.isFinite(seconds))) throw new Error('Missing audio or timed words. Check the narration and try again.')
       writeFileSync(path.join(stage, 'audio'), audio)
       writeFileSync(path.join(stage, 'transcript'), JSON.stringify(transcript, null, 2))
-      writeFileSync(path.join(stage, 'meta'), JSON.stringify({made, text, provider: draft ? 'say' : 'elevenlabs', voice: draft ? `say ${say}` : voice.name, seconds}, null, 2))
+      writeFileSync(path.join(stage, 'meta'), JSON.stringify({made, text, provider: draft ? 'say' : 'elevenlabs', voice: draft ? `say ${say}` : voice.name, seconds, ...(history && {history})}, null, 2))
       rmSync(meta, {force: true})
       renameSync(path.join(stage, 'audio'), audioPath)
       renameSync(path.join(stage, 'transcript'), transcriptPath)

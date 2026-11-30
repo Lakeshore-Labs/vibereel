@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { test } from 'node:test'
+import { wordsFromAlignment } from '../scripts/alignment.mjs'
 
-const paid = {id: 'demo', name: 'Demo', model: 'test', settings: {}, transcribe: 'test'}
+const paid = {id: 'demo', name: 'Demo', model: 'test', settings: {}}
 
 function film(t, voice = paid) {
   const project = mkdtempSync(path.join(tmpdir(), 'film-test-'))
@@ -24,9 +25,15 @@ function film(t, voice = paid) {
   return {project, out: path.join(project, 'public/intro'), run}
 }
 
+// The with-timestamps response: the "audio" is the line itself, and each character lasts 0.1 s.
 const speech = `async (url, options) => {
-  if (url.includes('/text-to-speech/')) return new Response(JSON.parse(options.body).text)
-  return Response.json({ words: [{type: 'word', text: 'spoken', start: 0, end: 1}] })
+  if (!url.includes('/with-timestamps')) throw new Error('unexpected endpoint ' + url)
+  const {text} = JSON.parse(options.body)
+  const characters = [...text]
+  return Response.json({
+    audio_base64: Buffer.from(text).toString('base64'),
+    alignment: {characters, character_start_times_seconds: characters.map((_, i) => i / 10), character_end_times_seconds: characters.map((_, i) => (i + 1) / 10)},
+  }, {headers: {'history-item-id': 'hist-' + text.length}})
 }`
 
 test('voice generates independent takes for a beat and its alternate line, then reuses both offline', (t) => {
@@ -149,17 +156,56 @@ test('preflight catches a visible community voice on a free account', (t) => {
   assert.match(result.stderr, /library voice demo requires a paid API plan/)
 })
 
-test('a failed transcription leaves the complete previous take available for a retry', (t) => {
+test('a failed speech request leaves the complete previous take available for a retry', (t) => {
   const {project, out, run} = film(t)
   const env = {ELEVENLABS_API_KEY: 'test'}
   assert.equal(run(['intro'], env, speech).status, 0)
   const snapshot = () => readdirSync(out).map(f => [f, readFileSync(path.join(out, f))])
   const previous = snapshot()
   writeFileSync(path.join(project, 'beats/intro/vo.txt'), 'Updated narration')
-  const retry = run(['intro'], env, `(url) => url.includes('/text-to-speech/')
-    ? new Response('New audio') : Response.json({detail:{status:'missing_permissions'}}, {status:401})`)
+  const retry = run(['intro'], env, `() => Response.json({detail:{status:'missing_permissions'}}, {status:403})`)
   assert.equal(retry.status, 1)
   assert.match(retry.stderr, /voice demo/)
-  assert.match(retry.stderr, /speech-to-text permission/)
+  assert.match(retry.stderr, /text-to-speech permission/)
   assert.deepEqual(snapshot(), previous)
+})
+
+test('word timings come from the alignment keyed to the script, digits included', () => {
+  const response = JSON.parse(readFileSync(new URL('./fixtures/elevenlabs-with-timestamps.json', import.meta.url)))
+  const words = wordsFromAlignment(response)
+  assert.deepEqual(words.map(w => w.text), ['We', 'checked', '99', 'tables', 'in', '3.5', 'seconds.'])
+  assert.ok(words.every(w => w.type === 'word' && w.end > w.start))
+  assert.ok(words.every((w, i) => !i || w.start >= words[i - 1].end))
+  const ninetyNine = words[2]
+  assert.ok(ninetyNine.end - ninetyNine.start > 0.3, 'the spoken "ninety-nine" spans the digits')
+  // Without the original alignment, the normalized one still gives timed words.
+  assert.equal(wordsFromAlignment({normalized_alignment: response.normalized_alignment}).length, 7)
+  assert.throws(() => wordsFromAlignment({}), /no character alignment/)
+})
+
+test('punctuation-only runs join the word before them', () => {
+  const characters = [...'Fast — and cheap']
+  const words = wordsFromAlignment({alignment: {characters, character_start_times_seconds: characters.map((_, i) => i), character_end_times_seconds: characters.map((_, i) => i + 1)}})
+  assert.deepEqual(words.map(w => [w.text, w.start, w.end]), [['Fast —', 0, 6], ['and', 7, 10], ['cheap', 11, 16]])
+})
+
+test('paid voice writes aligned words and the history item, and --restore downloads the audio again for free', (t) => {
+  const {out, run} = film(t)
+  assert.equal(run(['intro'], {ELEVENLABS_API_KEY: 'test'}, speech).status, 0)
+  const meta = JSON.parse(readFileSync(path.join(out, 'vo.json')))
+  assert.equal(meta.history, 'hist-5')
+  assert.equal(meta.seconds, 0.5)
+  assert.deepEqual(JSON.parse(readFileSync(path.join(out, 'transcript.json'))).words, [{text: 'Hello', start: 0, end: 0.5, type: 'word'}])
+  rmSync(path.join(out, 'vo.mp3'))
+  const restored = run(['--restore', 'intro'], {ELEVENLABS_API_KEY: 'test'}, `(url, options) => {
+    if (!url.endsWith('/v1/history/hist-5/audio') || (options?.method ?? 'GET') !== 'GET') throw new Error('unexpected ' + url)
+    return new Response('Hello again')
+  }`)
+  assert.equal(restored.status, 0, restored.stderr)
+  assert.match(restored.stdout, /0 credits/)
+  assert.equal(readFileSync(path.join(out, 'vo.mp3'), 'utf8'), 'Hello again')
+  assert.deepEqual(JSON.parse(readFileSync(path.join(out, 'vo.json'))), meta)
+  const missing = run(['--restore', 'intro:short'], {ELEVENLABS_API_KEY: 'test'})
+  assert.equal(missing.status, 1)
+  assert.match(missing.stderr, /no ElevenLabs history item/)
 })
