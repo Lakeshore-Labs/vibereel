@@ -5,5 +5,6 @@ export function voiceFiles(id, variant) {
     audio: `${id}/vo${suffix}.mp3`,
     transcript: `${id}/transcript${suffix}.json`,
     metadata: `${id}/vo${suffix}.json`,
+    captions: `${id}/captions${suffix}.vtt`,
   }
 }

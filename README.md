@@ -169,6 +169,8 @@ pnpm voice demo
 
 Drafts use macOS `say`, FFmpeg and `ffprobe`, with measured sentences and estimated word timings. Set `SAY_VOICE` or `SAY_RATE` to change the draft voice or speed. Draft and paid runs write the same active audio, transcript, and metadata files for the selected beat or variant. Draft mode reuses a complete paid or legacy take for the same line. If the line changed or files are missing, a successful draft becomes the active take. For ElevenLabs, set `ELEVENLABS_API_KEY` and configure `voice.id` and `voice.model` in `brand.json` (`voice.transcribe` is no longer used). Each line is one call to ElevenLabs' `POST /v1/text-to-speech/{voice}/with-timestamps`: word timings come from its character `alignment`, which is keyed to the text as written, so a line with "99" keeps "99" in its timings and captions. `vo.json` records the take's `history` item. If the MP3 is lost, `pnpm voice --restore demo` downloads it again from `GET /v1/history/{id}/audio` for 0 credits and keeps the existing timings. Preflight checks the voice and subscription without spending credits. Speech permission is checked during generation.
 
+For subtitles or an accessible player, `pnpm exec video-vibe captions demo` (or `demo:short`) writes `public/demo/captions.vtt` (`captions.short.vtt`) from the voice timings. The words become `@remotion/captions` `Caption`s, the same type the library uses internally, and are paged with its `createTikTokStyleCaptions`: a new cue after 3 s, at a 0.6 s pause, and at each sentence end. Cue times are seconds of the beat's `vo.mp3`, not of a cut that places the narration later.
+
 ## Work on the library
 
 ```sh

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Word } from './film'
-import type { Caption } from './components/snap-cn/word-captions'
+import type { Caption } from '@remotion/captions'
 
 export type Kind = 'fade' | 'zoom' | 'whip' | 'rise' | 'collapse' | 'drop' | 'cut' | 'none'
 export type Cue = { at: number; say: string; caption?: false }
