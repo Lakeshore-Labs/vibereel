@@ -8,7 +8,9 @@ import { autoCamera } from '../auto-camera'
 import { clipFrames, clipsOf, recordingTime, shotFrame, type Clip } from '../clips'
 import type { Recorded } from '../film'
 import { useFilmStyle } from '../style'
-import { Redact, type Region } from './Redact'
+import { Redact } from './Redact'
+import type { z } from 'zod'
+import type { Mark, bleedSchema, liftSchema } from './schema'
 
 // Full bleed: a recording filling the whole frame, under a camera. Everything is in the recording's coordinates
 // (events.json `size`, divided by `scale`): the page rect, the camera's focus, covers and markers. The page fills
@@ -16,11 +18,7 @@ import { Redact, type Region } from './Redact'
 // the click cursor sit inside the camera's transform, so they stay on their pixels as it moves. Times: `clips` and
 // cover `from`/`to` are recording seconds; camera `at`/`duration` and marker `at`/`to` are frames of the part.
 
-export type Rect = { x: number; y: number; w: number; h: number }
-// snapcn screen-recording's CameraMove, with the focus (x, y) in recording coordinates instead of 0–1.
-export type BleedMove = { at: number; duration?: number; zoom?: number; x?: number; y?: number }
-// A highlight over footage: an accent wash drawn left to right at frame `at`, released at `to`.
-export type Mark = Rect & { at: number; to?: number }
+export type { Rect, BleedMove, Mark, Piece } from './schema'
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 const isStill = (s: string) => /\.(png|jpe?g|webp)$/i.test(s)
@@ -48,21 +46,9 @@ export const Marker = ({ mark, pad = 6 }: { mark: Mark; pad?: number }) => {
   )
 }
 
-export type BleedProps = {
-  src: string // a recording's id (public/<id>/footage.mp4), or a still's path under public/
-  rec?: Recorded
-  clips?: Clip[] // recording seconds, back to back; the last holds its final frame
-  from?: number; to?: number // one clip, when `clips` is not given (default: the first mark to the end)
-  page?: Rect // the part of the recording to show, e.g. without the browser's chrome (default: all of it)
-  scale?: number // footage px per coordinate (2 to author a 3840 px import in 1920 px coordinates); default 1
-  fill?: string // flat colour below a page shorter than the frame (default: the film's paper)
-  camera?: BleedMove[] | 'auto' // opens wide on the page unless the first move is at frame 0; 'auto': autoCamera from the clicks
-  redact?: Region[]
-  marks?: Mark[]
-  cursor?: boolean // the click cursor from events.json (default true)
-  background?: string
-  children?: ReactNode // more layers inside the camera, in recording coordinates
-}
+// The serializable props are bleedSchema's (see schema.ts for each field); `rec` is the recording's events.json and
+// `children` more layers inside the camera, in recording coordinates.
+export type BleedProps = z.infer<typeof bleedSchema> & { rec?: Recorded; children?: ReactNode }
 
 export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale = 1, fill, camera = [], redact, marks = [], cursor = true, background = '#000', children }: BleedProps) => {
   const style = useFilmStyle()
@@ -125,16 +111,8 @@ export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale 
   )
 }
 
-// A piece of one frame of a recording: the region (x, y, w, h), placed at (px, py) on the card.
-export type Piece = Rect & { px?: number; py?: number }
-export type LiftProps = {
-  src: string; t: number // the recording second it is frozen on
-  pieces: Piece | Piece[]
-  box: { x: number; y: number; w: number } // where the card sits in the frame, and its width
-  rec?: Recorded; scale?: number // as for Bleed
-  label?: ReactNode; at?: number // frames: the card arrives
-  ring?: boolean; redact?: Region[]; rise?: [number, number]; background?: string
-}
+// liftSchema's props, with a label that may be any node, and the recording for its size.
+export type LiftProps = Omit<z.infer<typeof liftSchema>, 'label'> & { label?: ReactNode; rec?: Recorded }
 
 // One or several regions of a recording's frame lifted out onto a labelled card: evidence for an end frame.
 export const Lift = ({ src, t, pieces: given, box, rec, scale = 1, label, at = 0, ring = true, redact, rise = [0, 60], background }: LiftProps) => {

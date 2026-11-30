@@ -92,6 +92,8 @@ for (const moduleResolution of ['NodeNext', 'Bundler']) {
       ...['./parts', './style', './composition'].map((s, i) => `import * as o${i} from '${name}/${s.slice(2)}'`),
       `const b: Beat = beat('a', 'A', 'line', () => [])`,
       `const p: Part = { len: 1, el: null }`,
+      `const shot: import('${name}/parts').BleedProps = { src: 'a', clips: [[0, 1]], camera: [{ at: 0, zoom: 2, x: 1, y: 2 }], redact: [{ x: 0, y: 0, w: 1, h: 1, mode: 'blur' }] }`,
+      `void shot; void o2.BleedStudio; void o2.LiftStudio`,
       `const audio: string = voiceFiles('a').audio`,
       `// @ts-expect-error id must be a string`,
       `beat(1, 'A', 'line', () => [])`,
@@ -213,6 +215,31 @@ test('full-bleed parts crop the chrome, fill below the page, cover, follow clips
   near(at(20, 203, 86), [255, 255, 255], 'nor above it')
   near(at(35, 300, 170), [97, 0, 97], 'the end dim darkens the picture')
   near(at(35, 60, 60), [255, 255, 255], 'a lifted piece sits above the dim')
+
+  // The Studio shots: listed with lengths from their props (two clips of 5 frames, plus a 2 s hold), and rendering
+  // the same picture as the part in a beat.
+  const listed = run('pnpm', ['exec', 'remotion', 'compositions', 'bleed.tsx', '--quiet',
+    ...(chrome ? ['--browser-executable=' + chrome] : [])], consumer, { timeout: 180_000 })
+  assert.match(listed, /tune-bleed/)
+  assert.match(listed, /tune-lift/)
+  run('pnpm', ['exec', 'remotion', 'still', 'bleed.tsx', 'tune-bleed', 'tune.png', '--frame=2', '--log=error',
+    ...(chrome ? ['--browser-executable=' + chrome] : [])], consumer, { timeout: 180_000 })
+  const still = run('ffmpeg', ['-v', 'error', '-i', 'tune.png', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], consumer, { encoding: 'buffer' })
+  const px = (x, y) => [...still.subarray((y * 320 + x) * 3, (y * 320 + x) * 3 + 3)]
+  near(px(100, 50), [0, 0, 255], 'the Studio shot crops and fills like the beat')
+  near(px(100, 175), [255, 0, 255], 'with its fill colour')
+})
+
+test('the shot-list schemas validate props for Studio', () => {
+  const script = `
+    import { bleedSchema, liftSchema } from '${name}/parts'
+    console.log(JSON.stringify([
+      bleedSchema.safeParse({ src: 'a', clips: [[0, 1]], camera: 'auto', fill: '#ffffff', marks: [{ x: 0, y: 0, w: 1, h: 1, at: 3 }] }).success,
+      bleedSchema.safeParse({ src: 'a', camera: [{ at: -1 }] }).success,
+      bleedSchema.safeParse({ src: 'a', clips: [[0]] }).success,
+      liftSchema.safeParse({ src: 'a', t: 1, pieces: [{ x: 0, y: 0, w: 1, h: 1 }], box: { x: 0, y: 0, w: 10 } }).success,
+    ]))`
+  assert.deepEqual(JSON.parse(run('node', ['--input-type=module', '-e', script], consumer)), [true, false, false, true])
 })
 
 test('titles never overflow: fitText sets a too-long line small enough for its width', () => {
