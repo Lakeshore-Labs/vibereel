@@ -43,6 +43,8 @@ async function record(beat) {
 
   const out = path.join(root, 'public', beat)
   mkdirSync(out, { recursive: true })
+  // A failed take must not leave the last good one looking current.
+  for (const f of ['footage.mp4', 'events.json']) rmSync(path.join(out, f), { force: true })
   const shots = mkdtempSync(path.join(out, '.record-'))
   try {
     await capture(run, viewport, context, page, shots)

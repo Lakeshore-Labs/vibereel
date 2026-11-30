@@ -158,3 +158,18 @@ test('CDP_URL records in a running Chrome, in its existing tab, and leaves it ru
   assert.deepEqual(after.map((x) => x.id), before.map((x) => x.id))
   assert.equal(chrome.exitCode, null)
 })
+
+test('a failed take removes the previous take instead of leaving it looking current', async (t) => {
+  const { server, origin } = await startServer()
+  t.after(() => server.close())
+  const project = makeProject(t, { videoVibe: { origin } })
+  assert.equal((await record(project, {})).status, 0)
+  const out = path.join(project, 'public/demo')
+  assert.ok(existsSync(path.join(out, 'footage.mp4')))
+
+  writeFileSync(path.join(project, 'beats/demo/record.mjs'), `export default async function run(act) { await act.page.goto(act.origin); throw new Error('boom') }`)
+  const result = await record(project, {})
+  assert.notEqual(result.status, 0)
+  assert.equal(existsSync(path.join(out, 'footage.mp4')), false)
+  assert.equal(existsSync(path.join(out, 'events.json')), false)
+})
