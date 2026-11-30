@@ -6,7 +6,7 @@ description: Use when making or changing a product film with Video Vibe — a ne
 # Make a film with Video Vibe
 
 A film is a library of **beats** (one scene each) mixed into **versions** (an ordered list of beat ids per
-audience). Every beat also renders alone as `beat-<id>`. Create a film in its product repository with `video-vibe new ./film`. The paths below are relative to that film directory.
+audience). Every beat also renders alone as `beat-<id>`. Create a film in its product repository with `video-vibe new ./film [--name "Product"]` (sets the package and brand names). The paths below are relative to that film directory.
 
 ## Workflow
 

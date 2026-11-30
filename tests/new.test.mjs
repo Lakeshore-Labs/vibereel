@@ -23,3 +23,15 @@ test('new creates a named project and preserves an existing project', t => {
   assert.equal(readFileSync(path.join(project, 'brand.json'), 'utf8'), 'my edit')
   assert.equal(JSON.parse(readFileSync(path.join(project, 'package.json'))).dependencies['@lakeshore-labs/video-vibe'].startsWith('workspace:'), false)
 })
+
+test('new --name sets the package and brand names, and the template can import playwright', t => {
+  const cwd = mkdtempSync(path.join(tmpdir(), 'video-vibe-new-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const made = spawnSync(process.execPath, [command, 'film', '--name', 'Acme Cloud'], { cwd, encoding: 'utf8' })
+  assert.equal(made.status, 0, made.stderr)
+  const pkg = JSON.parse(readFileSync(path.join(cwd, 'film/package.json')))
+  assert.equal(pkg.name, 'acme-cloud-film')
+  assert.ok(pkg.dependencies.playwright)
+  assert.equal(JSON.parse(readFileSync(path.join(cwd, 'film/brand.json'))).name, 'Acme Cloud')
+  assert.notEqual(spawnSync(process.execPath, [command, 'film2', '--name'], { cwd }).status, 0)
+})
