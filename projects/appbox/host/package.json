@@ -1,8 +1,0 @@
-{
-  "name": "appbox-recording-host",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@appbox/platform-web": "link:../../../../appbox/platform/web"
-  }
-}

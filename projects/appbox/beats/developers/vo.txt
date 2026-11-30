@@ -1,1 +1,0 @@
-For developers, it's just code: clone it, build it with Go, keep building with Claude Code over MCP.

@@ -102,6 +102,14 @@ for (const moduleResolution of ['NodeNext', 'Bundler']) {
   })
 }
 
+test('the installed CLI creates a film outside the tool repository', () => {
+  const directory = path.join(consumer, 'product/film')
+  run(path.join(consumer, 'node_modules/.bin/video-vibe'), ['new', directory], consumer)
+  const project = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'))
+  assert.ok(project.dependencies[name].startsWith('git+'))
+  assert.ok(existsSync(path.join(directory, 'src/Root.tsx')))
+})
+
 test('the bins start from the installed package and find the voice-files helper', () => {
   for (const bin of ['video-vibe-record', 'video-vibe-voice']) {
     let stderr = ''

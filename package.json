@@ -76,14 +76,18 @@
   },
   "bin": {
     "video-vibe-record": "./scripts/record.mjs",
-    "video-vibe-voice": "./scripts/voice.mjs"
+    "video-vibe-voice": "./scripts/voice.mjs",
+    "video-vibe": "./scripts/cli.mjs"
   },
   "files": [
     "dist",
     "scripts/voice.mjs",
     "scripts/record.mjs",
     "src/voice-files.mjs",
-    "src/voice-files.d.mts"
+    "src/voice-files.d.mts",
+    "scripts/cli.mjs",
+    "scripts/new.mjs",
+    "templates/film"
   ],
   "version": "0.1.0"
 }
