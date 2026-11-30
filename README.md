@@ -153,6 +153,8 @@ return [{
 }]
 ```
 
+`camera="auto"`, or `autoCamera(recorded, { fps: style.FPS, clips, page })` for a track to edit, plans the camera from the clicks in events.json. It uses the planner ported from [OpenScreen](https://github.com/getopenscreen/openscreen) (MIT). The shot opens wide for 2.5 s. Clicks within 3 s of each other that fit in one frame share a zoom of 1.25×, 1.5× or 1.8×, fully in 0.5 s before the first click and held at least 1.8 s. Two zooms always have at least 1.5 s of wide shot between them, and the shot is back to wide a second before it ends.
+
 For an imported 3840 px recording authored in 1920 px coordinates, pass `scale={2}`. `clipsLength`, `recordingTime` and `shotFrame` convert between clips and part frames. For a framed window over the backdrop instead, use `Shot`.
 
 The template passes `brand.json`'s `font.display` and `font.mono` into `createFilmStyle`. Default system fonts work offline. For a named face such as Inter, the composition uses a registered CSS face, an installed face, or Google Fonts and reports a load failure. Register a project-owned `@font-face` for a portable offline film. An explicit CSS font stack uses the browser's fallback order.

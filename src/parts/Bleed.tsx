@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { AbsoluteFill, Easing, Freeze, Img, OffthreadVideo, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
 import { CursorTrack, type CursorWaypoint } from '../components/snap-cn/cursor-track'
 import { cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
+import { autoCamera } from '../auto-camera'
 import { clipFrames, clipsOf, recordingTime, shotFrame, type Clip } from '../clips'
 import type { Recorded } from '../film'
 import { useFilmStyle } from '../style'
@@ -52,7 +53,7 @@ export type BleedProps = {
   page?: Rect // the part of the recording to show, e.g. without the browser's chrome (default: all of it)
   scale?: number // footage px per coordinate (2 to author a 3840 px import in 1920 px coordinates); default 1
   fill?: string // flat colour below a page shorter than the frame (default: the film's paper)
-  camera?: BleedMove[] // opens wide on the page unless the first move is at frame 0
+  camera?: BleedMove[] | 'auto' // opens wide on the page unless the first move is at frame 0; 'auto': autoCamera from the clicks
   redact?: Region[]
   marks?: Mark[]
   cursor?: boolean // the click cursor from events.json (default true)
@@ -73,7 +74,8 @@ export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale 
   // Recording coordinates → 0–1 of the frame, for the camera and the cursor.
   const fx = (x: number) => ((x - page.x) * k) / W
   const fy = (y: number) => ((y - page.y) * k) / H
-  const moves: CameraMove[] = camera.map((m) => ({ at: m.at, duration: m.duration ?? style.motion.cameraMove, zoom: m.zoom, x: m.x === undefined ? undefined : fx(m.x), y: m.y === undefined ? undefined : fy(m.y) }))
+  const track = camera === 'auto' ? autoCamera(rec ?? [], { fps, clips, page, scale, layout: { W, H } }) : camera
+  const moves: CameraMove[] = track.map((m) => ({ at: m.at, duration: m.duration ?? style.motion.cameraMove, zoom: m.zoom, x: m.x === undefined ? undefined : fx(m.x), y: m.y === undefined ? undefined : fy(m.y) }))
   const pose = cameraPoseAt(f, moves)
   const tx = (0.5 - clampFocus(pose.x, pose.zoom) * pose.zoom) * 100
   const ty = (0.5 - clampFocus(pose.y, pose.zoom) * pose.zoom) * 100
