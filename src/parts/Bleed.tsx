@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { AbsoluteFill, Easing, Freeze, Img, OffthreadVideo, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
+import { Video } from '@remotion/media'
+import { AbsoluteFill, Easing, Freeze, Img, Sequence, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
 import { CursorTrack, type CursorWaypoint } from '../components/snap-cn/cursor-track'
 import { cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
 import { autoCamera } from '../auto-camera'
@@ -26,11 +27,12 @@ const fileOf = (src: string) => staticFile(isStill(src) ? src : `${src}/footage.
 const spaceOf = (rec: Recorded | undefined, scale: number, W: number, H: number) =>
   ({ w: (rec?.size.width ?? W) / scale, h: (rec?.size.height ?? H) / scale })
 
-// The recording (or still) drawn at `space`'s size from recording second `from`.
+// The recording (or still) drawn at `space`'s size from recording second `from`. @remotion/media's Video extracts the
+// exact frame with Mediabunny when rendering, and falls back to OffthreadVideo on an error, as its docs describe.
 const Footage = ({ src, from, space }: { src: string; from: number; space: { w: number; h: number } }) => {
   const { sec } = useFilmStyle()
   const style = { position: 'absolute', left: 0, top: 0, width: space.w, height: space.h, maxWidth: 'none', display: 'block', objectFit: 'fill' } as const
-  return isStill(src) ? <Img src={fileOf(src)} style={style} /> : <OffthreadVideo src={fileOf(src)} trimBefore={sec(from)} muted style={style} />
+  return isStill(src) ? <Img src={fileOf(src)} style={style} /> : <Video src={fileOf(src)} trimBefore={sec(from)} muted style={style} />
 }
 
 export const Marker = ({ mark, pad = 6 }: { mark: Mark; pad?: number }) => {

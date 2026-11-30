@@ -202,9 +202,10 @@ test('full-bleed parts crop the chrome, fill below the page, cover, follow clips
   near(at(2, 10, 10), [0, 255, 255], 'a cover in recording coordinates')
   near(at(2, 280, 100), [255, 255, 255], 'the first clip plays before the yellow box')
   near(at(6, 280, 100), [255, 255, 0], 'the second clip skips the dead time to 0.8 s')
-  // The box (260-300, 100-140) lands exactly on the page's px: 1:1, 20 px up for the cropped chrome.
+  // The box (260-300, 100-140) lands exactly on the page's px: 1:1, 20 px up for the cropped chrome. (The probes keep a
+  // pixel inside its corners, where 4:2:0 chroma blends differently in @remotion/media's WebCodecs decode.)
   const yellow = (n, x, y) => { const [r, g, b] = at(n, x, y); return r > 200 && g > 200 && b < 80 }
-  assert.deepEqual([yellow(6, 261, 81), yellow(6, 299, 119), yellow(6, 258, 100), yellow(6, 280, 78), yellow(6, 280, 122)], [true, true, false, false, false])
+  assert.deepEqual([yellow(6, 261, 81), yellow(6, 298, 118), yellow(6, 258, 100), yellow(6, 280, 78), yellow(6, 280, 122)], [true, true, false, false, false])
   near(at(20, 40, 90), [255, 255, 255], 'the camera pushed in on (240, 100)')
   near(at(20, 240, 130), [255, 255, 0], 'the footage zooms about the focus')
   near(at(20, 203, 93), [255, 255, 0], 'the zoomed box starts at the focus (layout 200, 90)')
