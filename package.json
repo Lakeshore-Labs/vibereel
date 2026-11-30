@@ -75,7 +75,8 @@
     "./package.json": "./package.json",
     "./browser": {
       "types": "./scripts/browser.d.mts",
-      "import": "./scripts/browser.mjs"
+      "import": "./scripts/browser.mjs",
+      "default": "./scripts/browser.mjs"
     }
   },
   "bin": {
@@ -85,15 +86,11 @@
   },
   "files": [
     "dist",
-    "scripts/voice.mjs",
-    "scripts/record.mjs",
     "src/voice-files.mjs",
     "src/voice-files.d.mts",
-    "scripts/cli.mjs",
-    "scripts/new.mjs",
     "templates/film",
-    "scripts/browser.mjs",
-    "scripts/browser.d.mts"
+    "scripts/*.mjs",
+    "scripts/*.d.mts"
   ],
   "version": "0.1.0"
 }

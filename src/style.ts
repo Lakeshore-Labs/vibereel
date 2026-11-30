@@ -2,6 +2,7 @@ import { createContext, useContext, type CSSProperties } from 'react'
 import { Easing } from 'remotion'
 import { defaultDarkTheme, defaultLightTheme, type SnapCnTheme } from './lib/snap-cn-ui/theme'
 import { createTimeline } from './timeline'
+import type { Recorded } from './film'
 
 const defaultPace = {
   transition: 0.7, // s: the overlap where one part hands over to the next
@@ -19,7 +20,7 @@ export type FilmStyleOptions = {
   fps?: number
   tempo?: number
   mode?: 'light' | 'dark'
-  font?: { display?: string; mono?: string }
+  font?: string | { display?: string; mono?: string }
   palette?: Partial<Record<'background' | 'surface' | 'text' | 'body' | 'muted' | 'line' | 'accent' | 'primary', string>>
   layout?: { W: number; H: number; margin?: number }
   pace?: Partial<typeof defaultPace>
@@ -35,7 +36,7 @@ export function createFilmStyle(options: FilmStyleOptions = {}) {
   const base = mode === 'dark' ? defaultDarkTheme : defaultLightTheme
   const p = { background: base.background, surface: base.card, text: base.foreground, body: base.foreground,
     muted: base.mutedForeground, line: base.border, accent: base.primary, primary: base.primary, ...options.palette }
-  const font = { display: 'system-ui', mono: 'monospace', ...options.font }
+  const font = { display: 'system-ui', mono: 'monospace', ...(typeof options.font === 'string' ? { display: options.font } : options.font) }
   const pace = { ...defaultPace, ...options.pace }
   const cue = { ...defaultCue, ...options.cue }
   const sound = { ...defaultSound, ...options.sound }
@@ -102,8 +103,17 @@ export function createFilmStyle(options: FilmStyleOptions = {}) {
   const clear: Partial<SnapCnTheme> = { ...snap, background: 'transparent' }
 
   const timing = createTimeline({ fps: FPS, overlap: motion.OV, cue })
-  const shotLen = (from: number, to: number) => sec(to - from) + motion.uiHold
-  const atRec = (from: number) => (t: number) => sec(t - from)
+  const shotLen = (from: number, to: number, holdSeconds = pace.uiHold) => {
+    if (!Number.isFinite(holdSeconds) || holdSeconds < 0) throw new Error('Shot holdSeconds must be a nonnegative number of seconds')
+    return sec(to - from) + hold(holdSeconds)
+  }
+  const atRec = (from: number, recorded?: Recorded) => (time: number | string) => {
+    if (typeof time === 'number') return sec(time - from)
+    const mark = recorded?.events.find(e => e.name === time && (e.type === 'mark' ||
+      (e.type === undefined && e.x === undefined && e.y === undefined && e.cmd === undefined)))
+    if (!mark) throw new Error(`Missing recording mark "${time}". Check events.json or record the beat again.`)
+    return sec(mark.t - from)
+  }
   return { FPS, tempo, mode, font, pace, cue, sound, layout, sec, hold, titleHold, motion,
     color, type, radius, shadow, chrome, caption, snap, clear, timing, shotLen, atRec }
 }

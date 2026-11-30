@@ -41,11 +41,11 @@ export default async function run(act) {
   return project
 }
 
-function record(project, env) {
+function record(project, env, beat = 'demo') {
   const environment = { ...process.env, ...env }
   if (!('HOST_ORIGIN' in env)) delete environment.HOST_ORIGIN
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['scripts/record.mjs', project, 'demo'], { cwd: repo, env: environment })
+    const child = spawn(process.execPath, ['scripts/record.mjs', project, beat], { cwd: repo, env: environment })
     let stdout = ''
     let stderr = ''
     child.stdout.on('data', (chunk) => (stdout += chunk))
@@ -71,10 +71,11 @@ test('record captures a click and a named mark from a local page into a decodabl
   assert.equal(result.status, 0, result.stderr)
 
   const out = path.join(project, 'public/demo')
-  const { duration, size, events } = JSON.parse(readFileSync(path.join(out, 'events.json'), 'utf8'))
+  const { duration, cutIn, size, events } = JSON.parse(readFileSync(path.join(out, 'events.json'), 'utf8'))
   assert.deepEqual(size, viewport)
   assert.deepEqual(events.map((e) => e.name), ['press', 'after-press'])
   const [press, mark] = events
+  assert.equal(cutIn, mark.t)
 
   // Coordinates are the button's centre in CSS pixels; a mark has none.
   assert.equal(press.x, viewport.width / 2)
@@ -249,4 +250,137 @@ export default async function run(act) {
   assert.equal(events[0].cmd, 'echo hello-term; sleep 0.3; echo err-line >&2; exit 3')
   assert.ok(events[0].t > 0.5 && events[1].t > events[0].t + 0.3 && duration > events[1].t)
   assert.ok(existsSync(path.join(out, 'footage.mp4')))
+})
+
+test('a precondition checks the prepared page before running or capturing, with a public-safe failure marker', async (t) => {
+  const project = makeProject(t, { videoVibe: { origin: 'about:blank' } })
+  const out = path.join(project, 'public/demo')
+  const script = path.join(project, 'beats/demo/record.mjs')
+  writeFileSync(script, `
+    import { writeFileSync } from 'node:fs'
+    export const viewport = { width: 160, height: 90 }
+    export const setup = ({page}) => page.setContent('<p>prepared</p>')
+    export async function expect({page}) {
+      if (await page.getByText('prepared').count()) throw new Error('private-fixture-value')
+    }
+    export default function run() { writeFileSync(new URL('../../ran', import.meta.url), 'yes') }
+  `)
+  const result = await record(project, {})
+  assert.notEqual(result.status, 0)
+  assert.equal(existsSync(path.join(project, 'ran')), false)
+  const marker = readFileSync(path.join(out, 'failed.json'), 'utf8')
+  assert.match(JSON.parse(marker).message, /expect|precondition/i)
+  assert.match(marker, /record . demo/)
+  assert.doesNotMatch(marker, /private-fixture-value/)
+  for (const file of ['events.json', 'footage.mp4']) assert.equal(existsSync(path.join(out, file)), false)
+  writeFileSync(script, 'export const viewport = {width:160,height:90}; export const setup = ({page}) => page.setContent("<p>Ready</p>"); export default () => {}')
+  const retry = await record(project, {})
+  assert.equal(retry.status, 0, retry.stderr)
+  assert.equal(existsSync(path.join(out, 'failed.json')), false)
+  assert.equal(JSON.parse(readFileSync(path.join(out, 'events.json'))).cutIn, 0)
+})
+
+test('waitForNew ignores old status matches, handles replacement at the same count, and reports timeouts', async (t) => {
+  const project = makeProject(t, { videoVibe: { origin: 'about:blank' } })
+  writeFileSync(path.join(project, 'beats/demo/record.mjs'), `
+    export const viewport = { width: 160, height: 90 }
+    export const setup = ({page}) => page.setContent('<p role="status" id="old">Sync succeeded</p>')
+    export default async function run({page, waitForNew, mark}) {
+      const status = page.getByRole('status')
+      try {
+        await waitForNew(status, () => status.evaluate(node => node.replaceWith(node.cloneNode(true))), { timeout: 120 })
+        throw new Error('accepted old status')
+      } catch (error) {
+        if (!/waitForNew.*120ms/.test(error.message)) throw error
+      }
+      const fresh = await waitForNew(status, () => page.evaluate(() => {
+        document.querySelector('p').outerHTML = '<p role="status" id="new">Sync succeeded</p>'
+      }), { timeout: 500 })
+      if (await fresh.getAttribute('id') !== 'new') throw new Error('wrong row')
+      const updated = await waitForNew(status, () => status.evaluate(node => node.textContent = 'Next run complete'))
+      if (await updated.textContent() !== 'Next run complete') throw new Error('wrong status')
+      mark('done')
+    }
+  `)
+  const result = await record(project, {})
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('redact covers a locator on every encoded frame, including after the node is replaced', async (t) => {
+  const project = makeProject(t, { videoVibe: { origin: 'about:blank' } })
+  writeFileSync(path.join(project, 'beats/demo/record.mjs'), `
+    export const viewport = { width: 160, height: 90 }
+    export async function setup({page, redact}) {
+      await page.setContent('<style>body{background:white}button{position:absolute;inset:25%;background:red;border:0}</style><button>Secret</button>')
+      await redact(page.getByRole('button'))
+    }
+    export default async function run({page, wait}) {
+      await wait(180)
+      await page.getByRole('button').evaluate(node => node.outerHTML = '<button>Another secret</button>')
+      await wait(180)
+    }
+  `)
+  const result = await record(project, {})
+  assert.equal(result.status, 0, result.stderr)
+  const video = path.join(project, 'public/demo/footage.mp4')
+  const pixels = execFileSync('ffmpeg', ['-v', 'error', '-i', video, '-vf', 'crop=2:2:in_w/2:in_h/2', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+  assert.ok(pixels.length > 12)
+  assert.ok(pixels.every(value => value < 24), 'each frame must cover the red button in black')
+  const background = execFileSync('ffmpeg', ['-v', 'error', '-i', video, '-vf', 'crop=2:2:0:0', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'])
+  assert.ok(background.every(value => value > 230), 'the public page around the mask is still visible')
+})
+
+test('an ambiguous click explains the first three matches and how to narrow the locator', async (t) => {
+  const project = makeProject(t, { videoVibe: { origin: 'about:blank' } })
+  writeFileSync(path.join(project, 'beats/demo/record.mjs'), `
+    export const viewport = { width: 160, height: 90 }
+    export const setup = ({page}) => page.setContent('<button>Alpha</button><button>Beta</button><button>Gamma</button><button>Delta</button>')
+    export default ({page, click}) => click(page.getByRole('button'))
+  `)
+  const result = await record(project, {})
+  assert.notEqual(result.status, 0)
+  for (const label of ['Alpha', 'Beta', 'Gamma', '.first()']) assert.ok(result.stderr.includes(label), result.stderr)
+  assert.doesNotMatch(result.stderr, /Delta/)
+})
+
+test('an overflowing private descendant is hidden past the redacted locator bounds', async (t) => {
+  const project = makeProject(t, { videoVibe: { origin: 'about:blank' } })
+  writeFileSync(path.join(project, 'beats/demo/record.mjs'), `
+    export const viewport = { width: 160, height: 90 }
+    export async function setup({page, redact}) {
+      await page.setContent('<body style="background:white"><div id="private" style="width:10px"><div style="position:fixed;inset:25%;background:red">Secret</div></div>')
+      await redact(page.locator('#private'))
+    }
+    export default async function run() {}
+  `)
+  const result = await record(project, {})
+  // A locator without a box can also be rejected safely before writing any footage.
+  const video = path.join(project, 'public/demo/footage.mp4')
+  if (result.status !== 0) {
+    assert.match(result.stderr, /redact|mask/i)
+    assert.equal(existsSync(video), false)
+  } else {
+    const [red, green] = centrePixel(video, 0.1)
+    assert.ok(Math.abs(red - green) < 20, 'the overflowing red content was visible')
+  }
+})
+
+test('an interrupted take leaves an actionable marker even if the recording process exits abruptly', async (t) => {
+  const project = makeProject(t, { videoVibe: { origin: 'about:blank' } })
+  writeFileSync(path.join(project, 'beats/demo/record.mjs'), 'export const setup = () => process.exit(23); export default () => {}')
+  const result = await record(project, {})
+  assert.equal(result.status, 23, result.stderr)
+  const out = path.join(project, 'public/demo')
+  assert.match(JSON.parse(readFileSync(path.join(out, 'failed.json'))).message, /record . demo/)
+  assert.equal(existsSync(path.join(out, 'events.json')), false)
+})
+
+test('record all validates every beat before starting a mixed terminal and browser batch', async (t) => {
+  const project = makeProject(t, { name: 'without-origin' })
+  mkdirSync(path.join(project, 'beats/a-terminal'))
+  writeFileSync(path.join(project, 'beats/a-terminal/record.mjs'), 'export const terminal = true; export default () => {}')
+  const result = await record(project, { CHROME_PATH: path.join(project, 'no-such-browser') }, 'all')
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /HOST_ORIGIN/)
+  assert.equal(existsSync(path.join(project, 'public')), false)
 })

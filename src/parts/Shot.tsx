@@ -44,22 +44,26 @@ export const AddressBar = ({ url, w }: { url: string; w: number }) => {
 
 export type ShotProps = {
   id: string; rec?: Recorded; from: number; to: number
+  holdSeconds?: number // tempo-scaled seconds after the clip, as passed to style.shotLen
   box: Box; tilt?: [number, number]; tiltTo?: [number, number]
   cam?: Cam[]; cursor?: boolean; glow?: [number, number]; enter?: number; url?: string
   redact?: Region[] // rectangles of the recording to cover or blur, in its CSS px
   park?: { t: number; x: number; y: number } // the cursor moves here at `t` (recording seconds), off what a click revealed
 }
 
-export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], cursor = true, glow, enter = 0, url, park, redact }: ShotProps) => {
+export const Shot = ({ id, rec, from, to, holdSeconds, box, tilt = [0, 0], tiltTo, cam = [], cursor = true, glow, enter = 0, url, park, redact }: ShotProps) => {
   const style = useFilmStyle()
   const { color, chrome, hold, layout, motion, radius, sec, shadow, mode } = style
   const f = useCurrentFrame()
   const { fps } = useVideoConfig()
   const run = sec(to - from)
-  const len = run + motion.uiHold
+  const len = style.shotLen(from, to, holdSeconds)
+  if (holdSeconds !== undefined && f >= len) return null
+  const lastFrame = Math.max(0, run - 1)
+  const sourceFrame = Math.min(f, lastFrame)
   const moves = cameraOf(style, cam, from)
   const clicks = clicksOf(sec, rec, from, to)
-  const pose = cameraPoseAt(Math.min(f, run), moves)
+  const pose = cameraPoseAt(sourceFrame, moves)
   const zoom = pose.zoom
   const tx = (0.5 - clampFocus(pose.x, zoom) * zoom) * 100
   const ty = (0.5 - clampFocus(pose.y, zoom) * zoom) * 100
@@ -69,7 +73,7 @@ export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], 
     : []
 
   const arrive = spring({ frame: f - enter, fps, config: motion.spring })
-  const drift = interpolate(f, [0, len], [0, 1], { ...clamp, easing: Easing.inOut(Easing.sin) })
+  const drift = interpolate(f, [0, Math.max(1, len)], [0, 1], { ...clamp, easing: Easing.inOut(Easing.sin) })
   const [rx, ry] = tiltTo ? [tilt[0] + (tiltTo[0] - tilt[0]) * drift, tilt[1] + (tiltTo[1] - tilt[1]) * drift] : tilt
   const srcW = rec?.size.width ?? layout.W
   const srcH = rec?.size.height ?? layout.H
@@ -90,12 +94,12 @@ export const Shot = ({ id, rec, from, to, box, tilt = [0, 0], tiltTo, cam = [], 
         {url && <AddressBar url={url} w={box.w} />}
         <div style={{ position: 'relative', width: box.w, height: h, overflow: 'hidden' }}>
           <div style={{ position: 'absolute', left: 0, top: 0, width: srcW, height: srcH, transform: `scale(${k})`, transformOrigin: '0 0' }}>
-            <Freeze frame={run} active={(fr) => fr >= run}>
+            <Freeze frame={lastFrame} active={(fr) => fr >= lastFrame}>
               <ScreenRecording src={staticFile(`${id}/footage.mp4`)} camera={moves} trimBefore={sec(from)} fit="contain" backdropColor={color.paper} radius={0} entrance="none" />
             </Freeze>
             {redact && (
               <div style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: `translate(${tx}%, ${ty}%) scale(${zoom})` }}>
-                <Redact regions={redact} t={from + Math.min(f, run) / fps} color={color.ink} />
+                <Redact regions={redact} t={from + sourceFrame / fps} color={color.ink} />
               </div>
             )}
             {cursor && path.length > 0 && (

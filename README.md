@@ -11,7 +11,7 @@ pnpm install --frozen-lockfile
 pnpm new /path/to/your-product/film
 ```
 
-If Video Vibe is already installed as a dependency of your product, run `pnpm exec video-vibe new ./film` from that product instead. The destination must be a new directory. The generator copies the [film template](templates/film), including its Remotion entry point, brand, and an example beat. Its package manifest depends on Video Vibe from private Git. Commit the generated lockfile to pin the resolved revision.
+If Video Vibe is already installed as a dependency of your product, run `pnpm exec video-vibe new ./film --name "Product"` there. The destination must be a new directory. The generator copies the [film template](templates/film), including its Remotion entry point, brand, and an example beat. Its package manifest depends on Video Vibe from private Git. Commit the generated lockfile to pin the resolved revision.
 
 In the generated directory:
 
@@ -21,7 +21,7 @@ pnpm studio
 pnpm render tour out/tour.mp4
 ```
 
-Edit `brand.json`, define scenes in `src/beats.tsx`, and choose their order in `src/versions.ts`. The film’s source, footage, narration and rendered output belong to that product.
+Edit `brand.json`, define scenes in `src/beats.tsx`, and list their IDs in `src/versions.ts`. A version can select an alternate narration with an entry such as `ask:standalone`. The film’s source, footage, narration and rendered output belong to that product.
 
 ## Use the library directly
 
@@ -45,9 +45,91 @@ registerRoot(Compositions)
 
 Run `pnpm exec remotion studio src/index.tsx` to preview or `pnpm exec remotion render src/index.tsx tour out/tour.mp4` to encode the cut. An embedded Remotion Player can use `Video` and `metadata` from the same `createComposition` result. The project owns its media directory, cut IDs, and any additional compositions.
 
-For actual footage, place a default async function in `beats/<id>/record.mjs` and call `pnpm exec video-vibe-record . <id>`. It receives `{ page, origin, click, mark, type, wait }`. Set `HOST_ORIGIN` to the target or configure `"videoVibe": { "origin": "https://your-app.example" }` in the film project's package.json. The environment takes precedence. Supply a Playwright storage state for authenticated screens. Use `Shot` for the recording, `Panel` to crop a region, and `style.atRec` or `style.shotLen` to place a cue or time the shot.
+## Record a beat
 
-For voice, supply `brand.json` with the ElevenLabs `voice` settings, write the script in `beats/<id>/vo.txt`, and run `pnpm exec video-vibe-voice . <id>`. A part's `say` phrase places that audio on the timeline. Set `caption: true` to show the timed words. Once recorded, MP4 rendering and the Player use the saved assets.
+Run these commands in the generated film directory. Install FFmpeg (including `ffprobe`) for recording, importing, and extracting stills. The recorder uses installed Google Chrome when found. Set `CHROME_PATH` for a specific executable or `CHROME_CHANNEL` for a Playwright channel. Set `HEADED=1` to watch a take, or `CDP_URL=http://127.0.0.1:9333` to reuse the first tab of a browser started with remote debugging.
+
+For an authenticated app, save a session, inspect the page's accessible roles and names, then record with that session.
+
+```sh
+pnpm exec video-vibe login https://app.example/login --user editor
+pnpm exec video-vibe explore https://app.example/runs --state auth/editor.json
+HOST_ORIGIN=https://app.example PLAYWRIGHT_STORAGE_STATE=auth/editor.json pnpm record demo
+```
+
+Interactive login opens Chrome. Complete sign-in and press Enter in the terminal to save `auth/editor.json`. Use `--persona editor` for a separate file name when `--user` is an email address. For unattended login, pass `--flow scripts/login.mjs --pw-env DEMO_PASSWORD`. Export an async default function receiving `{ page, context, url, user, password }` from the project-relative module. Return once sign-in succeeds. The password comes from the named environment variable.
+
+A recording lives in `beats/<id>/record.mjs`. Set `HOST_ORIGIN` or configure `videoVibe.origin` in the film's package.json. Here a precondition checks the demo row and the recording waits for the run it triggered.
+
+```js
+export async function setup({ page, origin, redact }) {
+  await page.goto(new URL('/runs', origin).href)
+  await redact(page.getByRole('region', { name: 'Account details' }))
+}
+
+export async function expect({ page }) {
+  await page.getByRole('row', { name: /Demo project/ }).waitFor()
+}
+
+export default async function run({ page, click, waitForNew, settle, mark, wait }) {
+  await settle()
+  mark('ready')
+  const results = page.getByRole('row', { name: /Succeeded/ })
+  await waitForNew(results, () => click(page.getByRole('button', { name: 'Run' }), 'start'))
+  await settle()
+  mark('result')
+  await wait(1000)
+}
+```
+
+`setup` and `expect` run before capture. A thrown error or `false` from `expect` fails the take. Register each `redact(locator)` on a persistent, already present container during either hook. Masking covers the matched region in newly captured frames. Earlier recordings and copies of the same information elsewhere need separate handling. A failed take removes stale footage and events and leaves a retry instruction in `public/<id>/failed.json`.
+
+`waitForNew(locator, trigger, { key, timeout })` snapshots matching rows before running the trigger and returns the first new or changed match. The identity attribute defaults to `id`, and the timeout defaults to 15000 ms. Use a stable row attribute when results share text. `click` reports the first three matches of an ambiguous locator so you can narrow it.
+
+## Import and review footage
+
+```sh
+pnpm exec video-vibe import archived archive.mp4 --mark ready=1.2 --mark result=6.8
+pnpm exec video-vibe contact archived
+pnpm exec video-vibe contact --composition tour
+```
+
+Import takes a fresh beat ID, copies the MP4 to `public/<id>/footage.mp4`, and writes `events.json` with its dimensions, duration, and marks in recording seconds. It refuses to overwrite an existing capture. New recordings and imports expose the first mark as `cutIn` (zero for an unmarked take). Use `recorded.cutIn ?? 0` when reading older recordings.
+
+Open the printed `index.html` to review numbered PNGs at every recording mark, including legacy marks, or at every part start in a composition. Each run creates a new directory under `out/contact/`. Use `--out <parent>` for another output location or `--entry src/index.ts` for a custom composition entry point. Contact, import, and login accept `--project <dir>` when run outside the film.
+
+## Compose and narrate
+
+`Shot` shows a whole recording. `Panel` crops a region in recording coordinates. Inside a beat's parts function with a loaded `recorded`, this part plays from the first mark, changes its caption at another mark, and holds its final picture for two tempo-scaled seconds.
+
+```tsx
+const from = recorded.cutIn ?? 0
+const to = recorded.duration
+const at = style.atRec(from, recorded)
+return [{
+  len: style.shotLen(from, to, 0),
+  endHoldFrames: style.hold(2),
+  caption: [{ at: 0, line: 'Project runs' }, { at: at('result'), line: 'Run completed' }],
+  captionAccent: false,
+  el: <Shot id="demo" rec={recorded} from={from} to={to} holdSeconds={0}
+    box={{ x: 96, y: 120, w: 1500 }}
+    redact={[{ x: 25, y: 35, w: 120, h: 24, color: '#fafafa' }]} />,
+}]
+```
+
+Caption cue positions are part-relative frames. `at(4.2)` converts a recording second, and `style.sec(1.5)` converts seconds from the part start. `Shot.holdSeconds` and the third argument to `shotLen` take tempo-scaled seconds and default to the project's UI hold. `Part.endHoldFrames` adds frames, freezes the last picture, and suppresses its exit. For a comparison, pass two full-stage clips or panels to `<SideBySide left={before} right={after} separator="=" values={[oldValue, newValue]} />`. The separator and highlighted values are optional. For review tooling, read `props.segments` from the resolved composition metadata. Each entry contains the beat ID, optional variant, absolute `startFrame`, and ordered absolute part starts in `parts`.
+
+The template passes `brand.json`'s `font.display` and `font.mono` into `createFilmStyle`. Default system fonts work offline. For a named face such as Inter, the composition uses a registered CSS face, an installed face, or Google Fonts and reports a load failure. Register a project-owned `@font-face` for a portable offline film. An explicit CSS font stack uses the browser's fallback order.
+
+Write narration in `beats/<id>/vo.txt` or `vo.<variant>.txt`. A part's `say` cues align the audio, and `caption: true` shows its spoken words. Generate or check the selected provider from the film directory.
+
+```sh
+pnpm voice demo --draft
+pnpm voice --preflight
+pnpm voice demo
+```
+
+Drafts use macOS `say`, FFmpeg and `ffprobe`, with measured sentences and estimated word timings. Set `SAY_VOICE` or `SAY_RATE` to change the draft voice or speed. Draft and paid runs write the same active audio, transcript, and metadata files for the selected beat or variant. Draft mode reuses a complete paid or legacy take for the same line. If the line changed or files are missing, a successful draft becomes the active take. For ElevenLabs, set `ELEVENLABS_API_KEY` and configure `voice.id`, `voice.model`, and `voice.transcribe` in `brand.json`. Preflight checks the voice and subscription without spending credits. Speech and transcription permissions are checked during generation.
 
 ## Work on the library
 
@@ -58,17 +140,4 @@ pnpm typecheck
 pnpm test
 ```
 
-The integration tests use Chromium and FFmpeg. Recording and the starter’s Remotion CLI use installed Google Chrome when found. Set `CHROME_PATH` for a specific executable or `CHROME_CHANNEL` to select a Playwright channel for recording. Set `HEADED=1` to show the browser window while a take records; the footage is the same. Set `CDP_URL` (for example `http://127.0.0.1:9333`) to record in a Chrome you already started with `--remote-debugging-port`: every take runs in its first tab, using its sign-ins, and no new window opens. To distribute a build directly, run `pnpm pack` and install the resulting tarball in the consuming repository.
-
-## Inputs and outputs
-
-| Operation | Project supplies | Video Vibe produces |
-| --- | --- | --- |
-| Record a scene | Target URL, Playwright actions, optional saved session | `public/<id>/footage.mp4` and `events.json` with times and click positions |
-| Narrate a scene | Text, voice settings, and an API key for new takes | MP3, word-timed transcript, and cache metadata per scene and line variant |
-| Assemble a cut | Named scenes with React visuals and phrase cues, ordered scene IDs, frame rate and timing settings | Resolved footage events, narration, music and duration for a Remotion composition |
-| Deliver the film | A project composition and its assets | An MP4 via Remotion, or a project-specific module and media for a web player |
-
-A beat names its footage sources and returns its visual parts. A cut is an ordered list of beat IDs, optionally selecting a narration variant such as `ask:standalone`. The [external consumer test](tests/fixtures/film.tsx) shows a recording-backed composition.
-
-The application owns login and demo data. The film project owns its branding, camera choices, media and cuts. The website owns playback controls and deployment.
+The integration tests use Chromium and FFmpeg. To distribute a build directly, run `pnpm pack` and install the resulting tarball in the consuming repository. The [external consumer test](tests/fixtures/film.tsx) shows a recording-backed composition.

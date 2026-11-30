@@ -1,5 +1,6 @@
 "use client";
 
+import { brandFontLoaded } from "../../brand-font-loader";
 import { loadFont as loadGeist } from "@remotion/google-fonts/Geist";
 import { loadFont as loadInstrumentSerif } from "@remotion/google-fonts/InstrumentSerif";
 import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
@@ -61,5 +62,8 @@ export const FONT_NAMES = [DEFAULT_FONT, ...Object.keys(FONTS)];
  * a caller's own stack is never swallowed. `undefined` in, `undefined` out —
  * that is the signal for "keep the component's own face".
  */
-export const resolveFont = (name?: string): string | undefined =>
-  !name || name === DEFAULT_FONT ? undefined : (FONTS[name] ?? name);
+export const resolveFont = (name?: string): string | undefined => {
+  if (!name || name === DEFAULT_FONT) return undefined;
+  if (brandFontLoaded(name) || !Object.hasOwn(FONTS, name)) return name;
+  return FONTS[name];
+};

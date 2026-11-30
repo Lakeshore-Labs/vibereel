@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { AbsoluteFill, Html5Audio, Sequence, interpolate, useCurrentFrame } from 'remotion'
+import { AbsoluteFill, Freeze, Html5Audio, Sequence, interpolate, useCurrentFrame } from 'remotion'
 import { WordCaptions, type Caption } from './components/snap-cn/word-captions'
-import type { Kind, Part, Slice } from './timeline'
+import { captionIntervals, type Kind, type ResolvedPart, type Slice } from './timeline'
 import { useFilmStyle } from './style'
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
@@ -50,20 +50,17 @@ export const Transit = ({ len, enter = 'fade', exit = 'fade', origin, children }
 // `voice`: public/<beat>/vo.mp3 and its slices. Captions run only over captioned parts: a phrase on an uncaptioned
 // part (a title card already showing its words) is not captioned; each phrase holds until the next one, or the end
 // of its run of captioned parts.
-export const Parts = ({ parts, line, slices = [], voice }: { parts: Part[]; line: string; slices?: Slice[]; voice?: string }) => {
+export const Parts = ({ parts, line, slices = [], voice }: { parts: ResolvedPart[]; line: string; slices?: Slice[]; voice?: string }) => {
   const { FPS, motion: { OV }, timing: { starts }, cue, sec, sound } = useFilmStyle()
   const at = starts(parts)
-  const cap = parts.map((x, i) => (x.caption ? i : -1)).filter((i) => i >= 0)
-  const capFrom = cap.length ? at[cap[0]] + OV : 0
-  const capTo = cap.length ? at[cap[cap.length - 1]] + parts[cap[cap.length - 1]].len - OV : 0
   const runEnd = (i: number) => {
     let j = i
-    while (j + 1 < parts.length && parts[j + 1].caption) j++
+    while (j + 1 < parts.length && parts[j + 1].caption === true) j++
     // The beat's last part: its caption goes with the picture, over the exit.
     return at[j] + parts[j].len - (j === parts.length - 1 ? 0 : OV)
   }
   const voiced = !!voice && slices.some((s) => !s.est)
-  const pieces = cap.some((i) => typeof parts[i].caption === 'string')
+  const pieces = parts.some(p => typeof p.caption === 'string' && p.caption.length > 0)
   const shown = slices.filter((s) => parts[s.part].caption === true && s.caption !== false)
   const timed = shown.map((s, i) => {
     const from = Math.max(s.from, at[s.part] + OV)
@@ -72,9 +69,11 @@ export const Parts = ({ parts, line, slices = [], voice }: { parts: Part[]; line
   })
   return (
     <AbsoluteFill>
-      {parts.map((x, i) => (
-        <Sequence key={i} from={at[i]} durationInFrames={x.len}>
-          <Transit len={x.len} enter={x.enter} exit={x.exit} origin={x.origin}>{x.el}</Transit>
+      {parts.map(({ len, el, enter, exit, origin, freezeAt }, i) => (
+        <Sequence key={i} from={at[i]} durationInFrames={len}>
+          <Transit len={len} enter={enter} exit={exit} origin={origin}>
+            {freezeAt === undefined ? el : <Freeze frame={freezeAt} active={frame => frame >= freezeAt}>{el}</Freeze>}
+          </Transit>
         </Sequence>
       ))}
       {voiced && slices.map((s, i) => (
@@ -84,19 +83,37 @@ export const Parts = ({ parts, line, slices = [], voice }: { parts: Part[]; line
       ))}
       {!pieces && timed.map((p, i) => (
         <Sequence key={`ph-${i}`} from={p.from} durationInFrames={p.to - p.from}>
-          <Captions line={p.say} words={voiced ? p.words.map((w) => ({ ...w, startMs: w.startMs - p.late, endMs: w.endMs - p.late })) : undefined} len={p.to - p.from} phrase />
+          <Captions line={p.say} words={voiced ? p.words.map((w) => ({ ...w, startMs: w.startMs - p.late, endMs: w.endMs - p.late })) : undefined} len={p.to - p.from} accent={parts[p.part].captionAccent} phrase />
         </Sequence>
       ))}
-      {!pieces && !slices.length && line && cap.length > 0 && (
-        <Sequence from={capFrom} durationInFrames={capTo - capFrom}>
-          <Captions line={line} len={capTo - capFrom} />
-        </Sequence>
-      )}
-      {cap.map((i) => {
-        const piece = parts[i].caption
-        return typeof piece === 'string' && (
-          <Sequence key={`cap-${i}`} from={at[i] + OV} durationInFrames={parts[i].len - 2 * OV}>
-            <Captions line={piece} len={parts[i].len - 2 * OV} />
+      {parts.map((p, i) => {
+        if (Array.isArray(p.caption)) {
+          // Hand the caption to the incoming part at its start, even while their pictures overlap.
+          const end = parts[i + 1]?.caption ? p.len - OV : p.len
+          return captionIntervals(p.caption, end).map(({ from, to, line: text }, j) => (
+            <Sequence key={`cap-${i}-${j}`} from={at[i] + from} durationInFrames={to - from}>
+              <Captions line={text} len={to - from} accent={p.captionAccent} phrase />
+            </Sequence>
+          ))
+        }
+        let text: string, end: number
+        if (typeof p.caption === 'string') {
+          text = p.caption
+          end = at[i] + p.len - OV
+        } else {
+          if (p.caption !== true || pieces || slices.length || !line) return null
+          // A run of adjacent parts shares the full-line caption if there are no narration cues.
+          const sameRun = (other?: ResolvedPart) => other?.caption === true && other.captionAccent === p.captionAccent
+          if (sameRun(parts[i - 1])) return null
+          let j = i
+          while (sameRun(parts[j + 1])) j++
+          text = line
+          end = at[j] + parts[j].len - OV
+        }
+        const from = at[i] + OV
+        return text && end > from && (
+          <Sequence key={`cap-${i}`} from={from} durationInFrames={end - from}>
+            <Captions line={text} len={end - from} accent={p.captionAccent} />
           </Sequence>
         )
       })}
@@ -107,12 +124,12 @@ export const Parts = ({ parts, line, slices = [], voice }: { parts: Part[]; line
 // The beat's line, word by word, in one look everywhere: an ink pill, the spoken word lit in the accent (by colour
 // only, never scaled, so it keeps the spaces around it). With `words` (a voiced phrase's timings) the lit word
 // follows the voice; without, it is paced over `len`. `phrase`: the line is one phrase, kept on one page.
-export const Captions = ({ line, words, len, phrase }: { line: string; words?: Caption[]; len: number; phrase?: boolean }) => {
+export const Captions = ({ line, words, len, phrase, accent = true }: { line: string; words?: Caption[]; len: number; phrase?: boolean; accent?: boolean }) => {
   const f = useCurrentFrame()
   const { FPS, font, hold, caption } = useFilmStyle()
   const fade = interpolate(f, [len - Math.max(1, hold(0.25)), len], [1, 0], clamp)
   const said = line.split(/\s+/).filter(Boolean)
-  const per = Math.min(hold(caption.maxWordSec), (len - hold(0.5)) / said.length)
+  const per = Math.max(0, Math.min(hold(caption.maxWordSec), (len - hold(0.5)) / said.length))
   // Each word lit on its own frame (the voice's, or paced over `len`); the last stays up until the caption goes.
   const timed = words?.length
     ? words.map((w) => ({ text: w.text.trim(), startFrame: Math.round((w.startMs / 1000) * FPS), endFrame: Math.round((w.endMs / 1000) * FPS) }))
@@ -121,7 +138,7 @@ export const Captions = ({ line, words, len, phrase }: { line: string; words?: C
   timed[timed.length - 1].endFrame = Math.max(timed[timed.length - 1].endFrame, len)
   return (
     <AbsoluteFill style={{ opacity: fade, pointerEvents: 'none' }}>
-      <WordCaptions words={timed} preset={caption.preset} fontFamily={font.display} accentColor={caption.accent} textColor={caption.text} fontSize={caption.fontSize} maxWords={phrase ? timed.length : caption.maxWords} maxChars={phrase ? line.length + 1 : undefined} pageBreakMs={phrase ? 60000 : undefined} activeStyle="color" pillColor={caption.pill} />
+      <WordCaptions words={timed} preset={caption.preset} fontFamily={font.display} accentColor={accent ? caption.accent : caption.text} textColor={caption.text} fontSize={caption.fontSize} maxWords={phrase ? timed.length : caption.maxWords} maxChars={phrase ? line.length + 1 : undefined} pageBreakMs={phrase ? 60000 : undefined} activeStyle="color" pillColor={caption.pill} />
     </AbsoluteFill>
   )
 }

@@ -2,7 +2,12 @@ import { getStaticFiles, staticFile } from 'remotion'
 import type { Part } from './timeline'
 import { voiceFiles } from './voice-files.mjs'
 
-export type Recorded = { duration: number; size: { width: number; height: number }; events: { t: number; name: string; x?: number; y?: number }[] }
+export type Recorded = {
+  duration: number
+  cutIn?: number // recording seconds of the first mark
+  size: { width: number; height: number }
+  events: { t: number; name: string; type?: string; x?: number; y?: number; cmd?: string }[]
+}
 // A word of a voice-over, as public/<beat>/transcript.json gives it (seconds into vo.mp3).
 export type Word = { text: string; start: number; end: number; type: string }
 export type BeatProps = { beat: Beat; recs: Record<string, Recorded>; recorded?: Recorded }
@@ -13,9 +18,11 @@ export const beat = (id: string, title: string, line: string, parts: Beat['parts
   ({ id, title, line: line.trim(), sources, parts, variants: Object.fromEntries(Object.entries(variants).map(([k, v]) => [k, v.trim()])) })
 
 export type Recs = Record<string, Recorded>
+// Both the beat start and its ordered part starts are absolute frames of the composition.
+export type Segment = { beat: string; variant?: string; startFrame: number; parts: number[] }
 // voices: each beat's voice-over words (public/<id>/transcript.json) when public/<id>/vo.mp3 speaks the line it
 // plays now (vo.json `text`); music: each beat's cue, public/<id>/music.mp3, when music.json says it fits the beat.
-export type Props = { version: string; recs: Recs; voices: (Word[] | null)[]; music: (string | null)[] }
+export type Props = { version: string; recs: Recs; voices: (Word[] | null)[]; music: (string | null)[]; segments?: Segment[] }
 
 // Whether public/ has a file: the Studio lists them; a Player, which cannot, passes its own `has`.
 export type Has = (file: string) => boolean
@@ -36,7 +43,12 @@ export async function readAsset<T>(file: string): Promise<T> {
   return response.json()
 }
 
-export function createFilm({ beats, versions, fps, overlap, musicTail, length }: FilmConfig) {
+type MeasuredFilmConfig = Omit<FilmConfig, 'length'> & {
+  measure: (beat: Beat, words: Word[] | null, recs: Recs) => { len: number; partStarts: number[] }
+}
+
+export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
+  const { beats, versions, fps, overlap, musicTail } = config
   // A version's entry, `<id>` or `<id>:<variant>`, as the beat it plays; an unknown id throws.
   const pick = (entry: string): Beat => {
     const [id, variant] = entry.split(':')
@@ -63,6 +75,8 @@ export function createFilm({ beats, versions, fps, overlap, musicTail, length }:
     const ids = [...new Set(list.flatMap(b => b.sources))]
     const recs: Recs = {}
     await Promise.all(ids.map(async id => {
+      const failed = await load<{ message?: string }>(`${id}/failed.json`)
+      if (failed) throw new Error(failed.message || `Recording "${id}" failed. Run video-vibe record . ${id} again.`)
       const recording = await load<Recorded>(`${id}/events.json`)
       if (recording) recs[id] = recording
     }))
@@ -73,15 +87,22 @@ export function createFilm({ beats, versions, fps, overlap, musicTail, length }:
       if (made?.rejected || made?.text?.trim() !== b.line) return null
       return (await load<{words: Word[]}>(files.transcript))?.words ?? null
     }))
-    const lens = list.map((b, i) => length(b, voices[i], recs))
+    const measures = list.map((b, i) => 'measure' in config ? config.measure(b, voices[i], recs)
+      : { len: config.length(b, voices[i], recs), partStarts: [] })
+    let nextStart = 0
+    const segments: Segment[] = list.map((b, i) => {
+      const startFrame = nextStart
+      const { len, partStarts } = measures[i]
+      nextStart += len - overlap
+      return { beat: b.id, ...(b.variant && { variant: b.variant }), startFrame, parts: partStarts.map(at => startFrame + at) }
+    })
     const music = await Promise.all(list.map(async (b, i) => {
       const file = `${b.id}/music.mp3`
       if (!has(file)) return null
       const made = await load<{seconds: number}>(`${b.id}/music.json`)
-      return made && Math.abs(made.seconds - lens[i] / fps) <= musicTail ? file : null
+      return made && Math.abs(made.seconds - measures[i].len / fps) <= musicTail ? file : null
     }))
-    const durationInFrames = lens.reduce((n, l) => n + l, 0) - (list.length - 1) * overlap
-    return { durationInFrames, props: { ...props, recs, voices, music } }
+    return { durationInFrames: nextStart + overlap, props: { ...props, recs, voices, music, segments } }
   }
   return { lists, pick, metadata }
 }
