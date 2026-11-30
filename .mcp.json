@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "remocn": { "type": "http", "url": "https://remocn.dev/mcp" },
+    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest", "--caps=devtools"] }
+  }
+}

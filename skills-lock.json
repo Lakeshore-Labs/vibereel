@@ -1,6 +1,13 @@
 {
   "version": 2,
   "skills": {
+    "music": {
+      "source": "elevenlabs/skills",
+      "commit": "f828f8ee766036225b64c618fac1202337f5b486",
+      "sourceType": "github",
+      "skillPath": "music/SKILL.md",
+      "computedHash": "526c5156d1c711c459c6ad8688a8bee245a6605545a59c0c46decc948337a701"
+    },
     "remotion-best-practices": {
       "source": "remotion-dev/skills",
       "commit": "10b5cd071dbddba63e0cf14f651a0dea529eae53",
@@ -99,12 +106,33 @@
       "skillPath": "skills/remotion-upgrade/SKILL.md",
       "computedHash": "66fa41fe8d56f3ebf5bd0edc5933e87f73df19d09d12d063bd35193bc4336fa7"
     },
+    "setup-api-key": {
+      "source": "elevenlabs/skills",
+      "commit": "f828f8ee766036225b64c618fac1202337f5b486",
+      "sourceType": "github",
+      "skillPath": "setup-api-key/SKILL.md",
+      "computedHash": "a2ba053366a4c07c6f845c3673f6d2aea97a8a9a45f91806c80405f8bf429af8"
+    },
     "snapcn": {
       "source": "shadcn-labs/snapcn",
       "commit": "24cc06ff2156d2ce11504cd21a8ae20cf1695590",
       "sourceType": "github",
       "skillPath": "skills/snapcn/SKILL.md",
       "computedHash": "c3c676d18374eacb63bf0b0db6fc030fe687ac715502e38f5254d75925e854fc"
+    },
+    "sound-effects": {
+      "source": "elevenlabs/skills",
+      "commit": "f828f8ee766036225b64c618fac1202337f5b486",
+      "sourceType": "github",
+      "skillPath": "sound-effects/SKILL.md",
+      "computedHash": "5c0a1d653194633986f9887c599f3f98c595bce0fcb0e16dc5d90935ec65a6df"
+    },
+    "text-to-speech": {
+      "source": "elevenlabs/skills",
+      "commit": "f828f8ee766036225b64c618fac1202337f5b486",
+      "sourceType": "github",
+      "skillPath": "text-to-speech/SKILL.md",
+      "computedHash": "fec523d1f12af3c06c94783129f2d556fafc9309ee3f13578170f7ef33c5f97e"
     }
   }
 }
