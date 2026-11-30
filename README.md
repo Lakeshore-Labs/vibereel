@@ -58,7 +58,7 @@ pnpm typecheck
 pnpm test
 ```
 
-The integration tests use Chromium and FFmpeg. Recording and the starter’s Remotion CLI use installed Google Chrome when found. Set `CHROME_PATH` for a specific executable or `CHROME_CHANNEL` to select a Playwright channel for recording. Set `HEADED=1` to show the browser window while a take records; the footage is the same. To distribute a build directly, run `pnpm pack` and install the resulting tarball in the consuming repository.
+The integration tests use Chromium and FFmpeg. Recording and the starter’s Remotion CLI use installed Google Chrome when found. Set `CHROME_PATH` for a specific executable or `CHROME_CHANNEL` to select a Playwright channel for recording. Set `HEADED=1` to show the browser window while a take records; the footage is the same. Set `CDP_URL` (for example `http://127.0.0.1:9333`) to record in a Chrome you already started with `--remote-debugging-port`: every take runs in its first tab, using its sign-ins, and no new window opens. To distribute a build directly, run `pnpm pack` and install the resulting tarball in the consuming repository.
 
 ## Inputs and outputs
 

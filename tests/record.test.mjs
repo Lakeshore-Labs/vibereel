@@ -125,3 +125,36 @@ test('HOST_ORIGIN overrides the origin in the project package.json', async (t) =
   assert.equal(readFileSync(path.join(project, 'seen-origin.txt'), 'utf8'), origin)
   assert.ok(existsSync(path.join(project, 'public/demo/footage.mp4')))
 })
+
+test('CDP_URL records in a running Chrome, in its existing tab, and leaves it running', async (t) => {
+  const { getChromeExecutable } = await import('../scripts/browser.mjs')
+  const executable = getChromeExecutable()
+  if (!executable) return t.skip('no installed Chrome')
+  const { server, origin } = await startServer()
+  t.after(() => server.close())
+  const profile = mkdtempSync(path.join(tmpdir(), 'record-cdp-'))
+  const port = 9300 + Math.floor(Math.random() * 600)
+  const chrome = spawn(executable, [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--headless=new', '--no-first-run', 'about:blank'], { stdio: 'ignore' })
+  t.after(async () => {
+    const exited = new Promise((resolve) => chrome.once('exit', resolve))
+    chrome.kill()
+    await exited
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
+  })
+  const cdp = `http://127.0.0.1:${port}`
+  const tabs = async () => (await (await fetch(`${cdp}/json/list`)).json()).filter((x) => x.type === 'page')
+  for (let i = 0; i < 50; i++) { try { await tabs(); break } catch { await new Promise((r) => setTimeout(r, 100)) } }
+  const before = await tabs()
+
+  const project = makeProject(t, { videoVibe: { origin } })
+  const result = await record(project, { CDP_URL: cdp })
+  assert.equal(result.status, 0, result.stderr)
+  const { events } = JSON.parse(readFileSync(path.join(project, 'public/demo/events.json'), 'utf8'))
+  assert.deepEqual(events.map((e) => e.name), ['press', 'after-press'])
+  assert.ok(existsSync(path.join(project, 'public/demo/footage.mp4')))
+
+  // Still running, with the same tab: the take opened no window of its own and closed nothing.
+  const after = await tabs()
+  assert.deepEqual(after.map((x) => x.id), before.map((x) => x.id))
+  assert.equal(chrome.exitCode, null)
+})

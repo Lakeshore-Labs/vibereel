@@ -18,7 +18,12 @@ const fps = 60
 const beats = which === 'all' ? readdirSync(path.join(root, 'beats')).filter((b) => existsSync(path.join(root, 'beats', b, 'record.mjs'))) : [which]
 // Forced 2x density: the screencast then sends device pixels, so the page lays out at 1920x1080 and records at 4K.
 // HEADED=1 shows the window to watch a take; the footage comes from Chrome's screencast either way.
-const browser = await chromium.launch({ ...getPlaywrightBrowserOptions(), headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
+// CDP_URL records in a Chrome that is already running (started with --remote-debugging-port): every take reuses
+// its first window and tab, with that browser's own sign-ins, instead of launching a browser per run.
+const attached = Boolean(process.env.CDP_URL)
+const browser = attached
+  ? await chromium.connectOverCDP(process.env.CDP_URL)
+  : await chromium.launch({ ...getPlaywrightBrowserOptions(), headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
 try {
   for (const beat of beats) await record(beat)
 } finally {
@@ -34,8 +39,7 @@ function projectOrigin(dir) {
 async function record(beat) {
   const { default: run, viewport = size } = await import(path.join(root, 'beats', beat, 'record.mjs'))
   const phone = viewport.width < 600 // a beat recorded as the phone form: touch, the phone's density
-  const context = await browser.newContext({ storageState: process.env.PLAYWRIGHT_STORAGE_STATE, viewport, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone })
-  const page = await context.newPage()
+  const { context, page, release } = attached ? await existingTab(viewport, phone) : await freshContext(viewport, phone)
 
   const out = path.join(root, 'public', beat)
   mkdirSync(out, { recursive: true })
@@ -45,8 +49,31 @@ async function record(beat) {
     renameSync(path.join(shots, 'footage.mp4'), path.join(out, 'footage.mp4'))
     renameSync(path.join(shots, 'events.json'), path.join(out, 'events.json'))
   } finally {
-    await context.close()
+    await release()
     rmSync(shots, { recursive: true, force: true })
+  }
+}
+
+async function freshContext(viewport, phone) {
+  const context = await browser.newContext({ storageState: process.env.PLAYWRIGHT_STORAGE_STATE, viewport, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone })
+  return { context, page: await context.newPage(), release: () => context.close() }
+}
+
+// The running browser's first tab, sized like a fresh context for the take and given back as it was. Its window and
+// sign-ins stay; PLAYWRIGHT_STORAGE_STATE, if set, adds its cookies.
+async function existingTab(viewport, phone) {
+  const context = browser.contexts()[0]
+  const page = context.pages()[0] ?? await context.newPage()
+  if (process.env.PLAYWRIGHT_STORAGE_STATE) await context.addCookies(JSON.parse(readFileSync(process.env.PLAYWRIGHT_STORAGE_STATE, 'utf8')).cookies ?? [])
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 2, mobile: phone })
+  if (phone) await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  return {
+    context, page, release: async () => {
+      await cdp.send('Emulation.clearDeviceMetricsOverride').catch(() => {})
+      if (phone) await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {})
+      await cdp.detach().catch(() => {})
+    },
   }
 }
 
