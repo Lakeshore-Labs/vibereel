@@ -58,7 +58,7 @@ pnpm typecheck
 pnpm test
 ```
 
-The integration tests use Chromium and FFmpeg. Set `CHROME_PATH` to use an installed Chromium executable. To distribute a build directly, run `pnpm pack` and install the resulting tarball in the consuming repository.
+The integration tests use Chromium and FFmpeg. Recording and the starter’s Remotion CLI use installed Google Chrome when found. Set `CHROME_PATH` for a specific executable or `CHROME_CHANNEL` to select a Playwright channel for recording. To distribute a build directly, run `pnpm pack` and install the resulting tarball in the consuming repository.
 
 ## Inputs and outputs
 
