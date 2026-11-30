@@ -21,7 +21,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
   output = { width: style.layout.W, height: style.layout.H }, Background, Wrapper = Fragment }: CompositionOptions) {
   const { FPS, layout, motion: { OV }, sec, hold, sound, timing } = style
   const resolve = (beat: Beat, recs: Recs, words?: Word[] | null) =>
-    timing.timeline(beat.parts({ beat, recs, recorded: recs[beat.id] }), beat.line, words)
+    timing.timeline(beat.parts({ beat, recs, recorded: recs[beat.id] }), beat.line, words, beat.variant ? `${beat.id}:${beat.variant}` : beat.id)
   const measure = (beat: Beat, words: Word[] | null, recs: Recs) => {
     const { parts } = resolve(beat, recs, words)
     return { len: timing.partsLength(parts), partStarts: timing.starts(parts) }

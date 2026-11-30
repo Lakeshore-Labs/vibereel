@@ -131,7 +131,7 @@ Caption cue positions are part-relative frames. `at(4.2)` converts a recording s
 
 The template passes `brand.json`'s `font.display` and `font.mono` into `createFilmStyle`. Default system fonts work offline. For a named face such as Inter, the composition uses a registered CSS face, an installed face, or Google Fonts and reports a load failure. Register a project-owned `@font-face` for a portable offline film. An explicit CSS font stack uses the browser's fallback order.
 
-Write narration in `beats/<id>/vo.txt` or `vo.<variant>.txt`. A part's `say` cues align the audio, and `caption: true` shows its spoken words. Generate or check the selected provider from the film directory.
+Write narration in `beats/<id>/vo.txt` or `vo.<variant>.txt`. A part's `say` cues align the audio, and `caption: true` shows its spoken words. The cues must cover the line in order. They are matched to the voice's word timings ignoring case, punctuation and how numbers are written, and a phrase that is not found fails the render with the beat and phrase named rather than dropping the beat's audio. Generate or check the selected provider from the film directory.
 
 ```sh
 pnpm voice demo --draft
