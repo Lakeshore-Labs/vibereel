@@ -5,7 +5,7 @@ import { defineConfig } from 'tsup'
 const entry = {
   film: 'src/film.ts',
   timeline: 'src/timeline.ts',
-  theme: 'src/lib/snap-cn-ui/index.ts',
+  theme: 'src/theme.ts',
   composition: 'src/composition.tsx',
   parts: 'src/parts/index.ts',
   style: 'src/style.ts',

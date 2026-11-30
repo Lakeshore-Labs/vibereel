@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Word } from './film'
-import type { Caption } from './components/snap-cn/word-captions'
+import type { Caption } from '@remotion/captions'
 
 export type Kind = 'fade' | 'zoom' | 'whip' | 'rise' | 'collapse' | 'drop' | 'cut' | 'none'
 export type Cue = { at: number; say: string; caption?: false }
@@ -30,6 +30,31 @@ export function captionIntervals(cues: CaptionCue[], len: number) {
 // length estimated from the line (cue.wordSec a word), so it times the part and its caption but plays no audio.
 export type Slice = { from: number; a: number; b: number; words: Caption[]; say: string; part: number; est?: boolean; caption?: false }
 
+// Words for numbers, so a line written "99" matches a voice heard as "ninety-nine" and the other way round.
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+const SCALES: [number, string][] = [[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand'], [100, 'hundred']]
+const spell = (n: number): string => {
+  if (n < 20) return ONES[n]
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '')
+  for (const [size, name] of SCALES) {
+    if (n >= size) return `${spell(Math.floor(n / size))} ${name}${n % size ? ' ' + spell(n % size) : ''}`
+  }
+  return String(n)
+}
+const ORDINAL: Record<string, string> = { one: 'first', two: 'second', three: 'third', five: 'fifth', eight: 'eighth', nine: 'ninth', twelve: 'twelfth' }
+const ordinal = (words: string) => words.replace(/(\w+)$/, (w) => ORDINAL[w] ?? (w.endsWith('y') ? w.slice(0, -1) + 'ieth' : w + 'th'))
+const numbers = (s: string) => s
+  .replace(/(\d),(?=\d{3}\b)/g, '$1')
+  .replace(/(\d+)(st|nd|rd|th)\b/gi, (_, d) => ` ${ordinal(spell(Number(d)))} `)
+  .replace(/(\d+)\.(\d+)/g, (_, i, f) => ` ${spell(Number(i))} point ${[...f].map((d) => ONES[Number(d)]).join(' ')} `)
+  .replace(/\d+/g, (d) => d.length > 13 ? d : ` ${spell(Number(d))} `)
+  .replace(/%/g, ' percent ').replace(/&/g, ' and ')
+// A phrase as comparable words: case, punctuation, apostrophes and how numbers are written aside.
+export const tokens = (s: string) =>
+  numbers(s.toLowerCase()).replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+
 type Timing = {
   fps: number
   overlap: number
@@ -48,21 +73,23 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
     })
   }
 
-  const tokens = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
 
-  // Each phrase's words in the transcript, in order, matched by their letters (case, punctuation and how words
-  // are split aside: "sign-in" heard as one word, "sign in to" heard as "sign into").
+  // Each phrase's words in the transcript, in order, matched by their letters (case, punctuation, numbers and how
+  // words are split aside: "sign-in" heard as one word, "99" heard as "ninety-nine"). A phrase the voice-over does
+  // not say, word for word, fails the render: it names the beat and the phrase rather than dropping the audio.
   const letters = (s: string) => tokens(s).join('')
-  const phrases = (words: Word[], says: string[]) => {
+  const phrases = (words: Word[], says: string[], beat: string) => {
     const ws = words.filter((w) => w.type === 'word')
     let k = 0
     const found = says.map((say) => {
       const want = letters(say)
       const got: Word[] = []
-      while (letters(got.map((w) => w.text).join(' ')).length < want.length && k < ws.length) got.push(ws[k++])
-      if (!got.length || letters(got.map((w) => w.text).join(' ')).length < want.length) throw new Error(`voice-over ran out of words at "${say}"; re-voice the beat`)
-      const heard = letters(got.map((w) => w.text).join(' '))
-      if (heard !== want) console.warn(`cue "${say}" heard as "${got.map((w) => w.text).join(' ')}"`)
+      const heard = () => letters(got.map((w) => w.text).join(' '))
+      while (heard().length < want.length && k < ws.length) got.push(ws[k++])
+      if (heard() !== want) {
+        const where = got.length ? `heard "${got.map((w) => w.text).join(' ')}"` : 'the voice-over ran out of words'
+        throw new Error(`${beat}: the say phrase "${say}" is not in the voice-over (${where}). Split the line's say phrases at word boundaries, or re-voice the beat.`)
+      }
       return got
     })
     return found.map((got, i) => {
@@ -78,7 +105,8 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
   // The beat as voiced (or, unvoiced, as its phrases would be spoken at cue.wordSec a word): each phrase plays when
   // its cue comes (never over the last); a part with a phrase holds it plus a breath and ends `afterPhrase` after its
   // last one, unless it `keep`s (true: as designed; a number: at least that many frames, where footage finishes an action).
-  const timeline = (input: Part[], line: string, words?: Word[] | null): { parts: ResolvedPart[]; slices: Slice[] } => {
+  // `beat` names the beat in errors.
+  const timeline = (input: Part[], line: string, words?: Word[] | null, beat = 'beat'): { parts: ResolvedPart[]; slices: Slice[] } => {
     const parts: ResolvedPart[] = input.map(part => {
       if (part.endHoldFrames === undefined) return part
       const { endHoldFrames, ...body } = part
@@ -88,20 +116,22 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
     })
     const cues = parts.map((p) => (typeof p.say === 'string' ? [{ at: 0, say: p.say }] : p.say ?? []))
     const says = cues.flat().map((c) => c.say)
-    // A line edited past its cues never stops the render: the beat runs unvoiced, the whole line captioned.
-    if (line && says.length && tokens(says.join(' ')).join(' ') !== tokens(line).join(' ')) {
-      console.warn(`cues do not cover the line "${line}": ${JSON.stringify(says)}; captioned whole, unvoiced`)
-      return { parts: parts.map((p) => ({ ...p, say: undefined })), slices: [] }
+    // The say phrases must be the line, in order: a phrase the line does not have is named, never skipped.
+    if (line && says.length) {
+      const want = tokens(line).join(' ')
+      let covered = ''
+      for (const say of says) {
+        const next = [covered, ...tokens(say)].filter(Boolean).join(' ')
+        if (!(want === next || want.startsWith(next + ' '))) {
+          throw new Error(`${beat}: the say phrase "${say}" does not continue the line "${line}"${covered ? ` after "${covered}"` : ''}. Make the say phrases cover the line in order.`)
+        }
+        covered = next
+      }
+      if (covered !== want) throw new Error(`${beat}: the say phrases stop at "${covered}" and miss the rest of the line "${line}".`)
     }
     if (!says.length) return { parts, slices: [] }
     const estimate = () => says.map((say) => ({ a: 0, b: tokens(say).length * cue.wordSec, words: [] as Caption[], est: true }))
-    let ph: { a: number; b: number; words: Caption[]; est?: boolean }[]
-    try {
-      ph = words ? phrases(words, says) : estimate()
-    } catch (e) {
-      console.warn(`${(e as Error).message}; unvoiced`)
-      ph = estimate()
-    }
+    const ph: { a: number; b: number; words: Caption[]; est?: boolean }[] = words ? phrases(words, says, beat) : estimate()
     const slices: Slice[] = []
     let start = 0, end = 0, k = 0
     const out = parts.map((p, i) => {

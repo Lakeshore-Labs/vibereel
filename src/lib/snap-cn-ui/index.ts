@@ -1,3 +1,6 @@
+// The part of snapcn's lib/snap-cn-ui core that the five components Video Vibe ships (screen-recording,
+// cursor-track, word-captions, phone-frame, pulsing-border) paint from. `npx shadcn add @snapcn/<name>` copies the
+// full core into a consumer project.
 export {
   mixOklch,
   oklchToRgb,
@@ -7,10 +10,6 @@ export {
   withAlpha,
 } from "./color";
 export { FONT_NAMES, FONTS, resolveFont } from "./fonts";
-export type { ItemHost } from "./item";
-export { Item, ItemHostProvider } from "./item";
-export type { EasingName, SpringName } from "./motion";
-export { easings, springs } from "./motion";
 export type { SnapCnTheme, SnapCnUIProviderProps } from "./theme";
 export {
   defaultDarkTheme,
@@ -18,14 +17,3 @@ export {
   SnapCnUIProvider,
   useSnapCnTheme,
 } from "./theme";
-export type { TypewriterOptions, TypewriterState } from "./timeline";
-export {
-  clamp01,
-  framesFor,
-  revealCount,
-  revealedText,
-  useCurrentState,
-  useStateTransition,
-  useTypewriter,
-} from "./timeline";
-export type { Step } from "./types";

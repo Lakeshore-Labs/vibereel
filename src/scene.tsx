@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { AbsoluteFill, Freeze, Html5Audio, Sequence, interpolate, useCurrentFrame } from 'remotion'
-import { WordCaptions, type Caption } from './components/snap-cn/word-captions'
+import type { Caption } from '@remotion/captions'
+import { WordCaptions } from './components/snap-cn/word-captions'
 import { captionIntervals, type Kind, type ResolvedPart, type Slice } from './timeline'
 import { useFilmStyle } from './style'
 
