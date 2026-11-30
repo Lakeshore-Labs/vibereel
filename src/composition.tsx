@@ -2,6 +2,7 @@ import { Fragment, useMemo, type ComponentType, type ReactNode } from 'react'
 import { AbsoluteFill, Composition, Sequence, staticFile } from 'remotion'
 import { createFilm, type Beat, type Props, type Recs, type Word } from './film'
 import { SnapCnUIProvider } from './lib/snap-cn-ui/theme'
+import { BrandFonts } from './brand-fonts'
 import { Music } from './music'
 import { Parts } from './scene'
 import { defaultFilmStyle, FilmStyleContext, type FilmStyle } from './style'
@@ -21,8 +22,11 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
   const { FPS, layout, motion: { OV }, sec, hold, sound, timing } = style
   const resolve = (beat: Beat, recs: Recs, words?: Word[] | null) =>
     timing.timeline(beat.parts({ beat, recs, recorded: recs[beat.id] }), beat.line, words)
-  const length = (beat: Beat, words?: Word[] | null, recs: Recs = {}) => timing.partsLength(resolve(beat, recs, words).parts)
-  const film = createFilm({ beats, versions, fps: FPS, overlap: OV, musicTail: sound.tail, length })
+  const measure = (beat: Beat, words: Word[] | null, recs: Recs) => {
+    const { parts } = resolve(beat, recs, words)
+    return { len: timing.partsLength(parts), partStarts: timing.starts(parts) }
+  }
+  const film = createFilm({ beats, versions, fps: FPS, overlap: OV, musicTail: sound.tail, measure })
   const scale = Math.min(output.width / layout.W, output.height / layout.H)
 
   const Video = ({ version, recs, voices, music }: Props) => {
@@ -36,7 +40,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
     }))
     return (
       <FilmStyleContext.Provider value={style}>
-        <SnapCnUIProvider theme={style.snap} mode={style.mode}>
+        <BrandFonts font={style.font}><SnapCnUIProvider theme={style.snap} mode={style.mode}>
           <AbsoluteFill style={{ background: style.color.paper }} />
           <Sequence width={layout.W} height={layout.H} style={{ width: layout.W, height: layout.H,
             left: (output.width - layout.W * scale) / 2, top: (output.height - layout.H * scale) / 2,
@@ -57,7 +61,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
                 fadeIn={i ? OV : 0} fadeOut={i < list.length - 1 ? OV : hold(sound.fadeOut)} />
             </Sequence>
           ))}
-        </SnapCnUIProvider>
+        </SnapCnUIProvider></BrandFonts>
       </FilmStyleContext.Provider>
     )
   }

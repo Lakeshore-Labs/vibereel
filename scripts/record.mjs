@@ -3,10 +3,15 @@
 // writes public/<beat>/footage.mp4 and events.json from Chrome's screencast.
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:http'
+import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { getPlaywrightBrowserOptions } from './browser.mjs'
+
+// These diagnostics use only recorder-defined text and are safe to display on a redacted take.
+class RecordingHint extends Error {}
 
 const [project, which = 'all'] = process.argv.slice(2)
 if (!project) throw new Error('Usage: record <project directory> [beat|all]')
@@ -21,22 +26,57 @@ const terminalPage = `<!doctype html><meta charset="utf-8"><body style="margin:0
 <pre id="t" style="margin:0;white-space:pre-wrap;word-break:break-all"><span id="c" style="background:#e6edf3"> </span></pre>
 <script>window.term = { write(s) { document.getElementById('c').before(s); scrollTo(0, document.body.scrollHeight) } }</script>`
 
+if (which === '.' || which === '..' || !which || /[\\/]/.test(which)) throw new Error('Choose a single beat directory name.')
 const beats = which === 'all' ? readdirSync(path.join(root, 'beats')).filter((b) => existsSync(path.join(root, 'beats', b, 'record.mjs'))) : [which]
-const modules = await Promise.all(beats.map((beat) => import(path.join(root, 'beats', beat, 'record.mjs'))))
-// A beat exporting `terminal = true` records a terminal page served here instead of the product, so it needs no origin.
-if (!origin && modules.some((m) => !m.terminal)) throw new Error(`No host origin: set videoVibe.origin in ${path.join(root, 'package.json')} or HOST_ORIGIN in the environment`)
-// Forced 2x density: the screencast then sends device pixels, so the page lays out at 1920x1080 and records at 4K.
-// HEADED=1 shows the window to watch a take; the footage comes from Chrome's screencast either way.
-// CDP_URL records in a Chrome that is already running (started with --remote-debugging-port): every take reuses
-// its first window and tab, with that browser's own sign-ins, instead of launching a browser per run.
+// An attached browser keeps its tab and sign-ins. Launch lazily so a startup failure is associated with its beat.
 const attached = Boolean(process.env.CDP_URL)
-const browser = attached
-  ? await chromium.connectOverCDP(process.env.CDP_URL)
-  : await chromium.launch({ ...getPlaywrightBrowserOptions(), headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
+let browser
+let attempt
 try {
-  for (const [i, beat] of beats.entries()) await record(beat, modules[i])
+  const takes = []
+  for (const beat of beats) {
+    attempt = { beat, out: path.join(root, 'public', beat), stage: 'finding the beat', redacted: false }
+    const script = path.join(root, 'beats', beat, 'record.mjs')
+    if (!existsSync(script)) throw new Error(`Beat "${beat}" has no beats/${beat}/record.mjs to record.`)
+    attempt.stage = 'loading the beat'
+    attempt.scene = await import(pathToFileURL(script))
+    if (!origin && !attempt.scene.terminal) {
+      attempt.stage = 'checking the origin'
+      throw new Error(`No host origin: set videoVibe.origin in ${path.join(root, 'package.json')} or HOST_ORIGIN in the environment`)
+    }
+    takes.push(attempt)
+  }
+  for (attempt of takes) {
+    attempt.stage = 'starting Chrome'
+    browser ??= attached
+      ? await chromium.connectOverCDP(process.env.CDP_URL)
+      : await chromium.launch({ ...getPlaywrightBrowserOptions(), headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
+    await record(attempt)
+    rmSync(path.join(attempt.out, 'failed.json'), { force: true })
+  }
+} catch (error) {
+  const { beat, out, stage, redacted } = attempt
+  // A configuration error before a first attempt leaves public/ alone. Invalidate any existing recording.
+  if (stage !== 'finding the beat' && (stage !== 'checking the origin' || existsSync(out))) {
+    mkdirSync(out, { recursive: true })
+    for (const f of ['footage.mp4', 'events.json']) rmSync(path.join(out, f), { force: true })
+    writeTakeMarker(out, `failed while ${stage}`)
+  }
+  const detail = redacted && !(error instanceof RecordingHint)
+    ? 'Check the redaction targets and beat actions. Sensitive page details were omitted.'
+    : error?.message ?? String(error)
+  console.error(`${beat}: ${stage}: ${detail}`)
+  process.exitCode = 1
 } finally {
-  await browser.close()
+  await browser?.close()
+}
+
+// public/ may be served: keep selectors, command lines and application data out of the marker.
+function writeTakeMarker(out, detail) {
+  const beat = path.basename(out)
+  const arg = /^[\w.-]+$/.test(beat) ? beat : "'" + beat.replaceAll("'", "'\\''") + "'"
+  const message = `Recording "${beat}" ${detail}. Check the recorder output and rerun video-vibe record . ${arg}.`
+  writeFileSync(path.join(out, 'failed.json'), JSON.stringify({ message }, null, 2))
 }
 
 function projectOrigin(dir) {
@@ -45,26 +85,31 @@ function projectOrigin(dir) {
   return JSON.parse(readFileSync(file, 'utf8')).videoVibe?.origin
 }
 
-async function record(beat, { default: run, setup, terminal, viewport = size }) {
+async function record(attempt) {
+  const { scene, out } = attempt
+  const { terminal, viewport = size } = scene
   const server = terminal ? createServer((_, response) => response.writeHead(200, { 'content-type': 'text/html' }).end(terminalPage)) : null
-  if (server) await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const home = server && `http://127.0.0.1:${server.address().port}`
-  const phone = viewport.width < 600 // a beat recorded as the phone form: touch, the phone's density
-  const { context, page, release } = attached ? await existingTab(viewport, phone) : await freshContext(viewport, phone)
-
-  const out = path.join(root, 'public', beat)
   mkdirSync(out, { recursive: true })
-  // A failed take must not leave the last good one looking current.
+  writeTakeMarker(out, 'has not completed')
   for (const f of ['footage.mp4', 'events.json']) rmSync(path.join(out, f), { force: true })
-  const shots = mkdtempSync(path.join(out, '.record-'))
+  // Staging frames can include private application content and must never be served from public/.
+  const shots = mkdtempSync(path.join(root, '.record-'))
+  let tab
   try {
-    await capture(run, setup, viewport, context, page, shots, home)
+    if (server) await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const home = server && `http://127.0.0.1:${server.address().port}`
+    const phone = viewport.width < 600
+    attempt.stage = 'opening the recording page'
+    tab = attached ? await existingTab(viewport, phone) : await freshContext(viewport, phone)
+    const summary = await capture(scene, viewport, tab, shots, home, attempt)
     renameSync(path.join(shots, 'footage.mp4'), path.join(out, 'footage.mp4'))
     renameSync(path.join(shots, 'events.json'), path.join(out, 'events.json'))
+    console.log(`${path.basename(out)}: ${summary}`)
   } finally {
-    await release()
-    server?.close()
-    rmSync(shots, { recursive: true, force: true })
+    try { await tab?.release() } finally {
+      server?.close()
+      rmSync(shots, { recursive: true, force: true })
+    }
   }
 }
 
@@ -91,29 +136,84 @@ async function existingTab(viewport, phone) {
   }
 }
 
-async function capture(run, setup, viewport, context, page, shots, home) {
-  const cdp = await context.newCDPSession(page)
-  const frames = [] // [file, seconds]
-  cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
-    const file = path.join(shots, `${String(frames.length).padStart(6, '0')}.jpg`)
-    writeFileSync(file, Buffer.from(data, 'base64'))
-    frames.push([file, metadata.timestamp])
-    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
-  })
+// Keep row text and identity inside the page. A re-render of the same rows must not satisfy a wait.
+async function waitForNew(locator, triggerOrOptions, options = {}) {
+  const trigger = typeof triggerOrOptions === 'function' ? triggerOrOptions : undefined
+  const { timeout = 15000, key = 'id' } = trigger ? options : triggerOrOptions ?? options
+  if (!Number.isFinite(timeout) || timeout < 0) throw new RecordingHint('waitForNew: timeout must be a nonnegative number of milliseconds')
+  if (typeof key !== 'string' || !key) throw new RecordingHint('waitForNew: key must name the attribute identifying a row')
+  const token = `video-vibe-${randomUUID()}`
+  const check = previous => locator.evaluateAll((nodes, { token, key, previous }) => {
+    const signatures = nodes.map(node => JSON.stringify([node.getAttribute(key), node.textContent]))
+    const counts = new Map()
+    for (const value of signatures) counts.set(value, (counts.get(value) ?? 0) + 1)
+    if (!previous) {
+      window[token] = new WeakMap(nodes.map((node, i) => [node, signatures[i]]))
+      return [...counts]
+    }
+    const prior = new Map(previous)
+    return signatures.findIndex((value, i) =>
+      counts.get(value) > (prior.get(value) ?? 0) && window[token]?.get(nodes[i]) !== value)
+  }, { token, key, previous })
+  const baseline = await check(null)
+  try {
+    await trigger?.()
+    const deadline = Date.now() + timeout
+    do {
+      const index = await check(baseline)
+      if (index >= 0) return locator.nth(index)
+      await new Promise(resolve => setTimeout(resolve, Math.min(50, Math.max(0, deadline - Date.now()))))
+    } while (Date.now() < deadline)
+    throw new RecordingHint(`waitForNew: no new or changed match after ${timeout}ms. Check the triggering action or use a stable row ID attribute as key.`)
+  } finally {
+    await locator.evaluateAll((_, token) => { delete window[token] }, token).catch(() => {})
+  }
+}
 
+async function capture({ default: run, setup, expect }, viewport, { context, page }, shots, home, attempt) {
+  const frames = [] // [file, seconds]
+  const saveFrame = (data, at) => {
+    const file = path.join(shots, `${String(frames.length).padStart(6, '0')}.jpg`)
+    writeFileSync(file, data)
+    frames.push([file, at])
+  }
   const events = []
   const t = () => Date.now() / 1000
+  const masks = []
+  let recording = false
+  let firstMark
   const pending = new Set() // requests in flight, for settle()
   page.on('request', (r) => pending.add(r))
   for (const done of ['requestfinished', 'requestfailed']) page.on(done, (r) => pending.delete(r))
   const act = {
     page,
     origin: home ?? origin,
-    mark: (name) => events.push({ t: t(), name }),
+    mark(name) {
+      const at = t()
+      if (recording) firstMark ??= at
+      events.push({ t: at, type: 'mark', name })
+    },
+    waitForNew,
+    async redact(locator) {
+      attempt.redacted = true
+      if (recording) throw new RecordingHint('Declare redact(locator) in setup or expect before capture begins.')
+      if (locator.page() !== page) throw new RecordingHint('redact: choose a locator on the recording page')
+      masks.push(locator)
+      if (!await locator.count()) throw new RecordingHint('redact: the locator matched nothing; prepare the page in setup first')
+    },
     async click(locator, name) {
-      const box = await locator.boundingBox()
-      events.push({ t: t(), name: name ?? 'click', x: box.x + box.width / 2, y: box.y + box.height / 2 })
-      await locator.click()
+      try {
+        const box = await locator.boundingBox()
+        if (!box) throw new Error('click: the target is hidden; wait for it to become visible')
+        events.push({ t: t(), name: name ?? 'click', x: box.x + box.width / 2, y: box.y + box.height / 2 })
+        await locator.click()
+      } catch (error) {
+        if (!error.message.includes('strict mode violation')) throw error
+        const matches = masks.length
+          ? await locator.evaluateAll(nodes => nodes.slice(0, 3).map((node, index) => `${index + 1}) <${node.localName}> (redacted take)`))
+          : error.message.split('\n').filter(line => /^\s*\d+\)/.test(line)).slice(0, 3)
+        throw new RecordingHint(['click matched multiple elements.', ...matches, 'Narrow the locator, or use locator.first() when the first match is intended.'].join('\n'))
+      }
     },
     async type(locator, text, name) {
       await act.click(locator, name ?? 'type')
@@ -129,7 +229,7 @@ async function capture(run, setup, viewport, context, page, shots, home) {
       await write('$ ')
       for (const ch of cmd) { await write(ch); await page.waitForTimeout(45) }
       await page.waitForTimeout(300)
-      events.push({ t: t(), name: name ?? 'sh', cmd })
+      events.push({ t: t(), type: 'sh', name: name ?? 'sh', ...(masks.length ? {} : { cmd }) })
       await write('\n')
       let output = ''
       let queue = Promise.resolve()
@@ -162,22 +262,57 @@ async function capture(run, setup, viewport, context, page, shots, home) {
     },
   }
 
-  // A beat's setup(act) (sign-in, navigation, dismissing dialogs) runs before the screencast and the clock: it is not in the footage.
+  attempt.stage = 'preparing the page in setup'
   if (home) await page.goto(home)
   if (setup) await setup(act)
+  attempt.stage = 'checking the precondition in expect'
+  if (expect && await expect(act) === false) throw new Error('expect returned false; check that the storyboard data is present')
   events.length = 0
-  // The clock starts half a second after the first page loads: what came before is a blank page. After a setup, it starts now.
-  let painted = setup || home ? t() : null
-  page.once('load', () => { painted = t() + 0.5 })
-  await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: viewport.width * 2, maxHeight: viewport.height * 2 })
-  await run(act)
-  await page.waitForTimeout(500)
-  const end = Date.now() / 1000
-  await cdp.send('Page.stopScreencast')
-
+  attempt.stage = 'capturing the beat'
+  recording = true
+  let painted = setup || expect || home ? t() : null
+  // A later navigation during a prepared take must not reset its clock.
+  let end
+  const actions = async () => {
+    await run(act)
+    await page.waitForTimeout(500)
+    end = t()
+  }
+  if (masks.length) {
+    await captureMasked(page, masks, actions, saveFrame)
+  } else {
+    const cdp = await context.newCDPSession(page)
+    let initialFrame
+    // Chrome may coalesce a navigation's first paint into a later interaction under load.
+    // Anchor static pages with one compositor snapshot after load as well as the live screencast.
+    const onLoad = () => {
+      const at = t()
+      painted = at + 0.5
+      initialFrame = cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 92 })
+        .then(({ data }) => saveFrame(Buffer.from(data, 'base64'), at))
+        .catch(() => {}) // A navigation may replace the frame. The screencast still owns the take.
+    }
+    if (painted === null) page.once('load', onLoad)
+    cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+      saveFrame(Buffer.from(data, 'base64'), metadata.timestamp)
+      cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
+    })
+    try {
+      await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 92, maxWidth: viewport.width * 2, maxHeight: viewport.height * 2 })
+      await actions()
+    } finally {
+      page.off('load', onLoad)
+      await initialFrame
+      await cdp.send('Page.stopScreencast').catch(() => {})
+      await cdp.detach().catch(() => {})
+    }
+  }
+  attempt.stage = 'encoding the footage'
+  frames.sort((a, b) => a[1] - b[1])
+  while (frames.length > 1 && frames.at(-1)[1] >= end) frames.pop()
   if (!frames.length) throw new Error('Chrome returned no frames')
   // Frames from the one on screen as the clock starts; event times from the clock's start.
-  const start = painted ?? frames[0][1]
+  const start = Math.min(painted ?? frames[0][1], events[0]?.t ?? end, end - 1 / fps)
   const first = Math.max(0, frames.findLastIndex(([, at]) => at <= start))
   frames.splice(0, first)
   frames[0][1] = start
@@ -188,6 +323,63 @@ async function capture(run, setup, viewport, context, page, shots, home) {
   writeFileSync(path.join(shots, 'frames.txt'), list.join('\n') + `\nfile '${path.basename(frames.at(-1)[0])}'\n`)
   execFileSync('ffmpeg', ['-v', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(shots, 'frames.txt'),
     '-r', String(fps), '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '14', '-preset', 'slow', path.join(shots, 'footage.mp4')], { cwd: root, stdio: 'inherit' })
-  writeFileSync(path.join(shots, 'events.json'), JSON.stringify({ duration: end - start, size: viewport, events }, null, 2))
-  console.log(`${path.basename(path.dirname(shots))}: ${frames.length} frames, ${(end - start).toFixed(1)}s, ${events.length} events`)
+  writeFileSync(path.join(shots, 'events.json'), JSON.stringify({ duration: end - start, cutIn: firstMark === undefined ? 0 : Math.max(0, firstMark - start), size: viewport, events }, null, 2))
+  return `${frames.length} frames, ${(end - start).toFixed(1)}s, ${events.length} events`
+}
+
+async function captureMasked(page, masks, actions, saveFrame) {
+  // Playwright applies each locator mask inside Chrome for each snapshot, including re-rendered elements.
+  // Never subscribe to the raw screencast for these takes. A changed/missing mask discards the snapshot.
+  const attribute = `data-video-vibe-${randomUUID()}`
+  const positions = mark => Promise.all(masks.map(locator => locator.evaluateAll((nodes, { mark, attribute }) => {
+    // Ignore temporary screenshot styles outside the app body. If app DOM changes mid-snapshot, even a match
+    // which appears and disappears before the second read must invalidate that frame.
+    let state = window[attribute]
+    if (!state) {
+      const invalidate = records => {
+        if (records.some(record => record.attributeName !== attribute)) state.revision++
+      }
+      state = { revision: 0, invalidate, observer: new MutationObserver(invalidate) }
+      window[attribute] = state
+      if (document.body) state.observer.observe(document.body, { subtree: true, attributes: true, childList: true, characterData: true })
+    }
+    for (const node of nodes) {
+      if (mark && !node.hasAttribute(attribute)) node.setAttribute(attribute, '')
+    }
+    state.invalidate(state.observer.takeRecords())
+    return nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect()
+      return [state.revision, node.hasAttribute(attribute), performance.timeOrigin, x, y, width, height]
+    })
+  }, { mark, attribute })))
+  const snapshot = async () => {
+    const before = await positions(true)
+    if (before.some(boxes => !boxes.length)) throw new RecordingHint('A redaction target disappeared; mask a persistent container.')
+    const at = Date.now() / 1000
+    // Also suppress the source subtree: overflowing descendants and top-layer content can paint outside a box.
+    const style = `[${attribute}], [${attribute}] * { opacity: 0 !important; transition: none !important; }`
+    const data = await page.screenshot({ type: 'jpeg', quality: 92, mask: masks, maskColor: '#000000', style, caret: 'initial', timeout: 15000 })
+    if (JSON.stringify(before) === JSON.stringify(await positions(false))) saveFrame(data, at)
+  }
+  try {
+    await snapshot()
+    let stopped = false
+    const captureFrames = async () => {
+      while (!stopped) await snapshot()
+    }
+    const loop = captureFrames().then(() => null, error => error)
+    try {
+      await actions()
+    } finally {
+      stopped = true
+      const error = await loop
+      if (error) throw error
+    }
+  } finally {
+    await Promise.all(page.frames().map(frame => frame.locator(`[${attribute}]`).evaluateAll((nodes, attr) => {
+      window[attr]?.observer.disconnect()
+      delete window[attr]
+      for (const node of nodes) node.removeAttribute(attr)
+    }, attribute).catch(() => {})))
+  }
 }

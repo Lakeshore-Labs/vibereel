@@ -26,3 +26,16 @@ test('narration follows the project frame rate and the phrase cue within its sho
   assert.equal(scene.slices[0].from, 10)
   assert.equal(timing.partsLength(scene.parts), 25)
 })
+
+test('the evidence hold freezes the final picture without an exit across voice durations', () => {
+  const timing = createTimeline({fps: 20, overlap: 4, cue: {lead: 0, breath: 0, afterPhrase: 0, pad: 0, wordSec: 0.3}})
+  const part = { len: 24, endHoldFrames: 12, say: 'Proof', el: null }
+  for (const [duration, expected] of [[0.5, 36], [3, 60]]) {
+    const { parts } = timing.timeline([part], 'Proof', [{ text: 'Proof', type: 'word', start: 0, end: duration }])
+    assert.equal(parts[0].len, expected)
+    assert.equal(parts[0].freezeAt, 23)
+    assert.equal(parts[0].exit, 'none')
+  }
+  assert.equal(timing.timeline([{ ...part, endHoldFrames: 0 }], '').parts[0].len, 24)
+  assert.throws(() => timing.timeline([{ ...part, endHoldFrames: -1 }], ''), /endHoldFrames/)
+})

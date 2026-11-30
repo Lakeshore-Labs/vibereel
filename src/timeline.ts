@@ -4,7 +4,26 @@ import type { Caption } from './components/snap-cn/word-captions'
 
 export type Kind = 'fade' | 'zoom' | 'whip' | 'rise' | 'collapse' | 'drop' | 'cut' | 'none'
 export type Cue = { at: number; say: string; caption?: false }
-export type Part = { len: number; el: ReactNode; enter?: Kind; exit?: Kind; origin?: string; caption?: boolean | string; say?: string | Cue[]; keep?: boolean | number; settle?: boolean }
+// Part-relative frames. A caption lasts until the next one or the end of the part.
+export type CaptionCue = { at: number; line: string }
+export type Part = {
+  len: number; el: ReactNode; enter?: Kind; exit?: Kind; origin?: string
+  caption?: boolean | string | CaptionCue[]; captionAccent?: boolean
+  say?: string | Cue[]; keep?: boolean | number; settle?: boolean
+  endHoldFrames?: number // additional frames on the final picture, without an exit
+}
+export type ResolvedPart = Part & { freezeAt?: number }
+
+export function captionIntervals(cues: CaptionCue[], len: number) {
+  return cues.flatMap(({ at, line }, i) => {
+    if (!Number.isInteger(at) || (i > 0 && at < cues[i - 1].at)) {
+      throw new Error('Caption cues must use increasing part-relative frame numbers')
+    }
+    const from = Math.max(0, at)
+    const to = Math.min(len, cues[i + 1]?.at ?? len)
+    return to > from ? [{ from, to, line }] : []
+  })
+}
 
 // A phrase of the voice-over placed in the beat: frames `from` (beat-relative), the audio [a, b] seconds of vo.mp3,
 // its words as captions timed from the slice's start, its text, and the part it plays over. `est`: no voice, its
@@ -20,7 +39,14 @@ type Timing = {
 export function createTimeline({ fps, overlap: OV, cue }: Timing) {
   const sec = (seconds: number) => Math.round(seconds * fps)
   const partsLength = (parts: { len: number }[]) => parts.reduce((n, x) => n + x.len, 0) - (parts.length - 1) * OV
-  const starts = (parts: { len: number }[]) => parts.map((_, i) => parts.slice(0, i).reduce((n, x) => n + x.len - OV, 0))
+  const starts = (parts: { len: number }[]) => {
+    let nextStart = 0
+    return parts.map(({ len }) => {
+      const start = nextStart
+      nextStart += len - OV
+      return start
+    })
+  }
 
   const tokens = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
 
@@ -52,7 +78,14 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
   // The beat as voiced (or, unvoiced, as its phrases would be spoken at cue.wordSec a word): each phrase plays when
   // its cue comes (never over the last); a part with a phrase holds it plus a breath and ends `afterPhrase` after its
   // last one, unless it `keep`s (true: as designed; a number: at least that many frames, where footage finishes an action).
-  const timeline = (parts: Part[], line: string, words?: Word[] | null): { parts: Part[]; slices: Slice[] } => {
+  const timeline = (input: Part[], line: string, words?: Word[] | null): { parts: ResolvedPart[]; slices: Slice[] } => {
+    const parts: ResolvedPart[] = input.map(part => {
+      if (part.endHoldFrames === undefined) return part
+      const { endHoldFrames, ...body } = part
+      if (!Number.isInteger(endHoldFrames) || endHoldFrames < 0) throw new Error('Part endHoldFrames must be a nonnegative frame count')
+      if (!Number.isInteger(part.len) || part.len < 1) throw new Error('A held part needs at least one picture frame')
+      return { ...body, len: part.len + endHoldFrames, freezeAt: part.len - 1, exit: 'none', keep: true }
+    })
     const cues = parts.map((p) => (typeof p.say === 'string' ? [{ at: 0, say: p.say }] : p.say ?? []))
     const says = cues.flat().map((c) => c.say)
     // A line edited past its cues never stops the render: the beat runs unvoiced, the whole line captioned.

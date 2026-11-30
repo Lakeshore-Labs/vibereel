@@ -54,6 +54,10 @@ test('the tarball is installed as a copy and ships the build, not sources or pro
   assert.equal(existsSync(path.join(installed, 'tests')), false)
   for (const bin of ['scripts/record.mjs', 'scripts/voice.mjs']) assert.ok(statSync(path.join(installed, bin)).mode & 0o111, `${bin} is executable`)
   assert.ok(existsSync(path.join(installed, 'src/voice-files.mjs')))
+  for (const file of ['draft-voice', 'contact', 'import-footage', 'browser-tools', 'project-paths']) {
+    assert.ok(existsSync(path.join(installed, 'scripts', file + '.mjs')), file)
+  }
+  run('node', ['-e', `require('${name}/browser').getChromeExecutable()`], consumer)
 })
 
 test('Node imports every public subpath from node_modules', () => {
@@ -117,6 +121,31 @@ test('the bins start from the installed package and find the voice-files helper'
     try { run(path.join(consumer, 'node_modules/.bin', bin), [], consumer) } catch (error) { stderr = error.stderr }
     assert.match(stderr, /Usage: (record|voice) /)
   }
+})
+
+test('composition contact uses the installed film config and resolved part starts', () => {
+  const directory = path.join(consumer, 'review-film')
+  const cli = path.join(consumer, 'node_modules/.bin/video-vibe')
+  run(cli, ['new', directory], consumer)
+  // Use the real bundler, installed Chrome and selectComposition. Capture the still requests
+  // at the renderer boundary so this checks review orchestration without encoding images.
+  const preload = path.join(consumer, 'observe-stills.cjs')
+  writeFileSync(preload, `
+    const { createRequire } = require('node:module')
+    const requireCli = createRequire(require.resolve('@remotion/cli/package.json'))
+    const renderer = requireCli('@remotion/renderer')
+    require.cache[requireCli.resolve('@remotion/renderer')].exports = {
+      ...renderer,
+      renderStill: async ({frame, composition, output}) => {
+        require('node:fs').writeFileSync(output, JSON.stringify({frame, id: composition.id}))
+      },
+    }
+  `)
+  const sheet = run(cli, ['contact', '--composition', 'tour', '--project', directory], consumer, {
+    env: { ...env, NODE_OPTIONS: '--require=' + JSON.stringify(preload) },
+  }).trim()
+  assert.match(readFileSync(sheet, 'utf8'), /demo · part 1 · frame 0/)
+  assert.deepEqual(JSON.parse(readFileSync(path.join(path.dirname(sheet), '001.png'), 'utf8')), { frame: 0, id: 'tour' })
 })
 
 test('a separate Remotion project renders its own shot, theme and voice', () => {
