@@ -39,8 +39,8 @@ The tools generate the rest:
 
 ```
 .video-vibe/captures/<recording>/raw.mp4, events.json   from video-vibe record
-.video-vibe/tts/<video>/<key>-<hash8>.mp3, .json, .vtt  from video-vibe voice and captions
-.video-vibe/tts/<video>/takes.json                       each line's current take, from video-vibe voice
+.video-vibe/tts/<hash8>.mp3, .json, .vtt                 voice takes, shared by every video, from video-vibe voice and captions
+.video-vibe/tts/<video>/takes.json                       each of the video's lines' current take, from video-vibe voice
 .auth/<name>.json                                       Playwright sign-ins (storageState)
 out/                                                    renders
 ```
@@ -100,9 +100,10 @@ expect:
 intro: Every gold table traces back to the raw files it came from.
 ```
 
-`video-vibe voice [video ...]` voices every line, or only the named videos' lines. Each line becomes `.video-vibe/tts/<video>/<key>-<hash8>.mp3` and `.json`. The JSON holds the text, word timings, provider, voice, model and ElevenLabs history item. `tts/<video>/takes.json` names each line's take for the current config; the video plays that take and no other.
+`video-vibe voice [video ...]` voices every line, or only the named videos' lines. It first reports every line, `unchanged` or `to voice` (once, however many videos say it), with the characters it will cost; without `ELEVENLABS_API_KEY` it stops there, having spent nothing. Each line becomes `.video-vibe/tts/<hash8>.mp3` and `.json`. The JSON holds the text, word timings, provider, voice, model and ElevenLabs history item. `tts/<video>/takes.json` names each of the video's lines' take for the current config; the video plays that take and no other.
 
-- `<hash8>` is from sha256 of the line after pronunciations, plus the provider, voice, model and settings. An unchanged line is never voiced again, and reverting the config names the earlier take again for free.
+- `<hash8>` is from sha256 of the line after pronunciations, plus the provider, voice, model and settings (`takeName` in `/node`). Takes are shared across the project: a line several videos say (an intro in every audience cut) is voiced and paid once. An unchanged line is never voiced again, and reverting the config names the earlier take again for free.
+- Takes from before they were shared, `tts/<video>/<key>-<hash8>.*`, have the same hash: `voice` moves them to `tts/<hash8>.*` and renames them in `takes.json`, for free.
 - `--draft` uses macOS `say` (`SAY_VOICE`, `SAY_RATE`) for free. A draft is not made for a line whose named take is a paid take of the same text.
 - `--preflight` checks the voice and plan without spending credits.
 - `--restore <video>/<key>` downloads the current paid take's audio again from its history item, for 0 credits.
@@ -151,14 +152,14 @@ const example = beat('example', 'Example', narration.example, ({ recs }) => {
   ]
 }, ['example'])
 
-// `video` is this directory's name: its voice takes are .video-vibe/tts/example/.
+// `video` is this directory's name: .video-vibe/tts/example/takes.json names its current voice takes.
 export const { Compositions } = createComposition({ video: 'example', beats: { example }, versions: { example: ['example'] }, style, output: size })
 ```
 
 - `beat(id, title, line, parts, recordings, variants?)`: `parts` returns the beat's parts. `recs` holds each named recording's `events.json` once it is recorded.
 - A part's `say` phrases are the line, in order. Each plays from the take where it is said, and the part lasts as long as its words. A phrase the take does not say fails the render, naming the beat and the phrase.
 - The beat plays the take `tts/<video>/takes.json` names for its line, while that take says it.
-- `createComposition({ video, beats, versions, style, output })` registers one composition per version and one per beat (`beat-<id>`). `video` is the video's directory name, whose takes are in `tts/<video>/`.
+- `createComposition({ video, beats, versions, style, output })` registers one composition per version and one per beat (`beat-<id>`). `video` is the video's directory name, whose current takes `tts/<video>/takes.json` names.
 
 The parts:
 

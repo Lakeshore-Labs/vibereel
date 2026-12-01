@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createTikTokStyleCaptions, type Caption } from '@remotion/captions'
-import { generatedDir, takeSchema, takesSchema, ttsFiles, type Word } from '../artifacts'
+import { generatedDir, takeFiles, takeSchema, takesSchema, ttsFiles, type Word } from '../artifacts'
 import { parseFile } from './load'
 
 const sentenceEnd = /[.!?]["”’)]?$/u
@@ -40,18 +40,17 @@ export function toWebVtt(captions: Caption[], { combineMs = 3000, silenceMs = 60
 }
 
 // `video-vibe captions [video ...]` in a project: a .vtt beside each current take (as tts/<video>/takes.json names it)
-// of the videos given, or of all.
+// of the videos given, or of all. A take several videos share is written once.
 export function captions(videos: string[]) {
   const tts = path.join(generatedDir, 'tts')
   const voiced = existsSync(tts) ? readdirSync(tts).filter((v) => existsSync(path.join(generatedDir, ttsFiles(v).takes))) : []
   for (const v of videos) if (!voiced.includes(v)) throw new Error(`No voice takes for ${v} in ${tts}. Run video-vibe voice ${v} first.`)
   if (!voiced.length) throw new Error(`No voice takes in ${tts}. Run video-vibe voice first.`)
-  for (const video of videos.length ? videos : voiced) {
-    for (const name of Object.values(parseFile(takesSchema, path.join(generatedDir, ttsFiles(video).takes)))) {
-      const files = ttsFiles(video).take(name)
-      const out = path.join(generatedDir, files.captions)
-      writeFileSync(out, toWebVtt(wordsToCaptions(parseFile(takeSchema, path.join(generatedDir, files.take)).words)))
-      console.log(out)
-    }
+  const names = new Set((videos.length ? videos : voiced).flatMap((video) => Object.values(parseFile(takesSchema, path.join(generatedDir, ttsFiles(video).takes)))))
+  for (const name of names) {
+    const files = takeFiles(name)
+    const out = path.join(generatedDir, files.captions)
+    writeFileSync(out, toWebVtt(wordsToCaptions(parseFile(takeSchema, path.join(generatedDir, files.take)).words)))
+    console.log(out)
   }
 }

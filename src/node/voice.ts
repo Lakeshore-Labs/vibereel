@@ -11,7 +11,7 @@ import { ElevenLabsClient, ElevenLabsError, ElevenLabsTimeoutError } from '@elev
 import { VoiceSettings } from '@elevenlabs/elevenlabs-js/serialization/index.js'
 import { z } from 'zod'
 import { parse } from 'yaml'
-import { generatedDir, takeSchema, takesSchema, ttsFiles, type Take, type Word } from '../artifacts'
+import { generatedDir, takeFiles, takeSchema, takesSchema, ttsFiles, type Take, type Word } from '../artifacts'
 import { narrationSchema, type Voice } from '../config'
 import { messageOf, parseFile, readConfig } from './load'
 
@@ -222,12 +222,39 @@ function publish(dir: string, name: string, files: [string, string | Buffer][]) 
 // What a line sounds like to the voice: its pronunciation aliases applied, so a rule changes only the lines it touches.
 const spoken = (text: string, rules: Rule[]) => rules.reduce((t, r) => t.replace(new RegExp(r.string_to_replace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), r.alias), text)
 
+// A take's name: sha256 of what makes its audio, the line after pronunciations and the provider, voice, model and
+// settings (a draft's: say's voice and rate). The same line in any video of the project names the same take.
+export function takeName(text: string, voice: Voice | undefined, say?: { voice: string; rate: string }) {
+  const signature = say ? { text, provider: 'say', voice: say.voice, rate: say.rate } : { text: spoken(text, voice?.pronunciations ?? []), provider: 'elevenlabs', voice: voice?.id, model: voice?.model, settings: voice?.settings }
+  return createHash('sha256').update(JSON.stringify(signature)).digest('hex').slice(0, 8)
+}
+
+// Takes made before they were shared, tts/<video>/<key>-<hash8>.mp3, .json and .vtt, have the same hash: they move to
+// tts/<hash8>.* (unless that take is there already) and each video's takes.json names them by hash, so none is voiced
+// again. Every video's, before any line is planned, as one video's old take may be another's line.
+function adoptVideoTakes() {
+  const tts = path.join(generatedDir, 'tts')
+  for (const video of existsSync(tts) ? readdirSync(tts, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name) : []) adoptTakesOf(video)
+}
+function adoptTakesOf(video: string) {
+  const dir = path.join(generatedDir, ttsFiles(video).dir)
+  for (const file of readdirSync(dir)) {
+    const [, hash, ext] = /^[\w-][\w.-]*-([0-9a-f]{8})\.(mp3|json|vtt)$/u.exec(file) ?? []
+    const to = hash && path.join(generatedDir, 'tts', `${hash}.${ext}`)
+    if (to && !existsSync(to)) renameSync(path.join(dir, file), to)
+  }
+  const takes = path.join(generatedDir, ttsFiles(video).takes)
+  if (!existsSync(takes)) return
+  const named = parseFile(z.record(z.string(), z.string()), takes)
+  if (takesSchema.safeParse(named).success) return
+  writeFileSync(takes, JSON.stringify(Object.fromEntries(Object.entries(named).map(([key, name]) => [key, name.slice(-8)])), null, 2) + '\n')
+}
+
 // `video-vibe voice [video ...] [--draft | --preflight | --restore video/key]`, in a project: each line of
-// videos/<video>/narration.yaml, voiced into .video-vibe/tts/<video>/<key>-<hash8>.mp3 and .json. The hash is sha256 of
-// the line after pronunciations and the provider, voice, model and settings (a draft's: say's voice and rate), so a
-// take is made once and reused while they stay the same. tts/<video>/takes.json names each line's take for the
-// current config, which is what the video plays: it is written before anything is voiced (for the lines whose take
-// exists) and after each new take, so it never names a take of another config. A draft is not made for a line whose
+// videos/<video>/narration.yaml, voiced into .video-vibe/tts/<hash8>.mp3 and .json (takeName), so a take is made once,
+// for every video that says the line, and reused while the line and voice stay the same. tts/<video>/takes.json names
+// each line's take for the current config, which is what the video plays: it is written before anything is voiced
+// (for the lines whose take exists) and after each new take, so it never names a take of another config. A draft is not made for a line whose
 // named take is a paid take of the same text; that take stays named.
 export async function voice(argv: string[]) {
   const usage = 'Usage: video-vibe voice [video ...] [--draft | --preflight | --restore video/key], in a project (where video-vibe.config.yaml is)'
@@ -239,20 +266,21 @@ export async function voice(argv: string[]) {
   const config = draft ? undefined : readConfig().voice
   if (!draft && !config) throw new Error('Configure voice.id in video-vibe.config.yaml, or use --draft.')
   const at = (file: string) => path.join(generatedDir, file)
-  const current = (video: string) => existsSync(at(ttsFiles(video).takes)) ? parseFile(takesSchema, at(ttsFiles(video).takes)) : {}
   if (preflight && config) return preflightVoice(config)
+  adoptVideoTakes()
+  const current = (video: string) => existsSync(at(ttsFiles(video).takes)) ? parseFile(takesSchema, at(ttsFiles(video).takes)) : {}
   if (restore.length && config) {
     // The current take's audio, downloaded again from its ElevenLabs history item (0 credits); its timings are on disk.
     for (const name of restore) {
       const [video = '', key = ''] = name.split('/')
       const take = current(video)[key]
-      const files = take === undefined ? undefined : ttsFiles(video).take(take)
+      const files = take === undefined ? undefined : takeFiles(take)
       const history = files && existsSync(at(files.take)) ? parseFile(takeSchema, at(files.take)).history : undefined
       if (!files || !history) throw new Error(`${name}: no current paid take names an ElevenLabs history item (use video/key, as in tts/<video>/takes.json). Run voice to generate it.`)
       const stream = await request(config, 'history read', (c) => c.history.getAudio(history))
       const audio = Buffer.from(await new Response(stream).arrayBuffer())
       if (!audio.length) throw new Error(`${name}: ElevenLabs history item ${history} returned no audio.`)
-      publish(at(ttsFiles(video).dir), take ?? key, [[path.basename(files.audio), audio]])
+      publish(at('tts'), take ?? key, [[path.basename(files.audio), audio]])
       console.log(`${name}: restored from history item ${history}`)
     }
     console.log('0 credits (history download)')
@@ -264,48 +292,65 @@ export async function voice(argv: string[]) {
   const say = draft ? { voice: process.env.SAY_VOICE || 'Samantha', rate: process.env.SAY_RATE || '175' } : undefined
   if (say && !/^[1-9]\d*$/.test(say.rate)) throw new Error('Set SAY_RATE to a positive number of words per minute.')
   const rules: Rule[] = config?.pronunciations ?? []
+  const made = (name: string) => existsSync(at(takeFiles(name).audio)) && existsSync(at(takeFiles(name).take))
   const settings = config && voiceSettings(config)
   let locators: Awaited<ReturnType<typeof pronunciationLocators>> | undefined // created on the first line that needs a paid take
   let spent = 0
-  for (const video of videos.filter((v) => !selected.length || selected.includes(v))) {
-    const tts = ttsFiles(video)
+  // The plan, before anything is voiced: each selected video's lines and their takes for this config, made or not.
+  const plans = videos.filter((v) => !selected.length || selected.includes(v)).map((video) => {
     const lines = Object.entries(parseFile(narrationSchema, path.join('videos', video, 'narration.yaml'), (f) => parse(readFileSync(f, 'utf8'))))
     const previous = current(video)
-    // Each line's take for this config: its name, and whether it is already made.
     const takes = lines.map(([key, text]) => {
-      const signature = say ? { text, provider: 'say', voice: say.voice, rate: say.rate } : { text: spoken(text, rules), provider: 'elevenlabs', voice: config?.id, model: config?.model, settings: config?.settings }
-      const name = `${key}-${createHash('sha256').update(JSON.stringify(signature)).digest('hex').slice(0, 8)}`
-      const made = (n: string) => existsSync(at(tts.take(n).audio)) && existsSync(at(tts.take(n).take))
+      const name = takeName(text, config, say)
       if (made(name)) return { key, text, name, made: true }
       // A draft pass keeps the paid take of this line that is named now.
       const named = previous[key]
       if (say && named !== undefined && made(named)) {
-        const take = parseFile(takeSchema, at(tts.take(named).take))
+        const take = parseFile(takeSchema, at(takeFiles(named).take))
         if (take.provider === 'elevenlabs' && take.text === text) return { key, text, name: named, made: true }
       }
       return { key, text, name, made: false }
     })
-    const index: Record<string, string> = Object.fromEntries(takes.filter((t) => t.made).map((t) => [t.key, t.name]))
-    const writeIndex = () => { publish(at(tts.dir), 'takes', [['takes.json', JSON.stringify(index, null, 2) + '\n']]) }
-    writeIndex()
+    return { video, takes, index: Object.fromEntries(takes.filter((t) => t.made).map((t) => [t.key, t.name])) }
+  })
+  // Each line is reported, unchanged or to voice (once, however many videos say it), and each video's takes.json
+  // names the takes that are made; a paid pass with no key stops here, having spent nothing.
+  const todo = new Map<string, number>()
+  for (const { video, takes } of plans) {
     for (const { key, text, name, made: exists } of takes) {
-      if (exists) {
-        console.log(`${video}/${key}: unchanged`)
+      if (exists) console.log(`${video}/${key}: unchanged`)
+      else console.log(`${video}/${key}: ${todo.has(name) ? `shares ${name}` : `to voice, ${text.length} characters`}`)
+      if (!exists) todo.set(name, text.length)
+    }
+  }
+  const writeIndex = (video: string, index: Record<string, string>) => { publish(at(ttsFiles(video).dir), 'takes', [['takes.json', JSON.stringify(index, null, 2) + '\n']]) }
+  for (const { video, index } of plans) writeIndex(video, index)
+  if (todo.size && !say && !process.env.ELEVENLABS_API_KEY) {
+    const credits = [...todo.values()].reduce((n, c) => n + c, 0)
+    throw new Error(`${todo.size} line${todo.size > 1 ? 's' : ''} to voice (~${credits} credits). Set ELEVENLABS_API_KEY to use ElevenLabs voice ${config?.id ?? ''}, or use --draft.`)
+  }
+  for (const { video, takes, index } of plans) {
+    for (const { key, text, name, made: exists } of takes) {
+      if (exists) continue
+      // Made since the plan, for another key with the same line.
+      if (made(name)) {
+        index[key] = name
+        writeIndex(video, index)
         continue
       }
-      const files = tts.take(name)
+      const files = takeFiles(name)
       try {
-        const made = say ? draftVoice(text, say.voice, say.rate) : config && await paidVoice(text, config, settings, locators ??= await pronunciationLocators(at('tts/pronunciation.json'), path.basename(process.cwd()), config, rules))
-        if (!made) continue
-        const seconds = made.transcript.words.reduce((end, w) => Math.max(end, w.end), 0)
-        if (!made.audio.length || !(seconds > 0 && Number.isFinite(seconds))) throw new Error('Missing audio or timed words. Check the narration and try again.')
+        const voiced = say ? draftVoice(text, say.voice, say.rate) : config && await paidVoice(text, config, settings, locators ??= await pronunciationLocators(at('tts/pronunciation.json'), path.basename(process.cwd()), config, rules))
+        if (!voiced) continue
+        const seconds = voiced.transcript.words.reduce((end, w) => Math.max(end, w.end), 0)
+        if (!voiced.audio.length || !(seconds > 0 && Number.isFinite(seconds))) throw new Error('Missing audio or timed words. Check the narration and try again.')
         const take: Take = {
-          text, words: made.transcript.words, seconds, provider: say ? 'say' : 'elevenlabs', voice: say ? `say ${say.voice}` : config?.name ?? config?.id ?? '',
-          ...(config?.model && !say ? { model: config.model } : {}), ...(made.history ? { history: made.history } : {}), made: new Date().toISOString(),
+          text, words: voiced.transcript.words, seconds, provider: say ? 'say' : 'elevenlabs', voice: say ? `say ${say.voice}` : config?.name ?? config?.id ?? '',
+          ...(config?.model && !say ? { model: config.model } : {}), ...(voiced.history ? { history: voiced.history } : {}), made: new Date().toISOString(),
         }
-        publish(at(tts.dir), name, [[path.basename(files.audio), made.audio], [path.basename(files.take), JSON.stringify(takeSchema.parse(take), null, 2)]])
+        publish(at('tts'), name, [[path.basename(files.audio), voiced.audio], [path.basename(files.take), JSON.stringify(takeSchema.parse(take), null, 2)]])
         index[key] = name
-        writeIndex()
+        writeIndex(video, index)
         if (!say) spent += text.length
         console.log(`${files.audio}: ${seconds.toFixed(1)}s, ${text.length} characters`)
       } catch (error) {
