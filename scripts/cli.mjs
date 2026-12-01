@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// video-vibe: the CLI, built from src/cli.ts.
+// reelvibe: the CLI, built from src/cli.ts.
 import { runCli } from '../dist/node.js'
 
 await runCli(process.argv.slice(2))

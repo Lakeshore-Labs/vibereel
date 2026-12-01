@@ -1,4 +1,4 @@
-# Video Vibe design
+# reelvibe design
 
 Status: proposal for review. Replaces the YAML-video direction of PR #9. Section 13 is the current scope; the rest records direction.
 
@@ -33,18 +33,18 @@ A TypeScript library and CLI for narrated product videos of real web apps: scrip
 ```
 recordings/*.yaml ──record (Playwright)──▶ capture: raw.mp4 + events.json ─┐
 narration.yaml ──voice (provider)──▶ take: mp3 + words ──────────────────────┼─▶ video.tsx (Remotion composition) ──render──▶ mp4 ──master──▶ final mp4
-video-vibe.config.yaml (theme, voice, defaults) ───────────────────────────┘
+reelvibe.config.yaml (theme, voice, defaults) ─────────────────────────────┘
 ```
 
 Entry points (one package, subpath exports):
-- `@lakeshore-labs/video-vibe`: browser-safe core. Parts (Bleed, Lift, Marker, EndDim, Title, captions, cursor), the `Video`/`Beat` composition helpers, cue timing, autoCamera, the config and narration schemas (zod/mini). No fs/process/Playwright/TTS SDK; enforced by an esbuild browser-bundle test.
-- `@lakeshore-labs/video-vibe/node`: recorder, voice providers and cache, captions writer, master, file loader, the schemas of the files the tools write and of recordings
-- `@lakeshore-labs/video-vibe/studio`: BleedStudio and LiftStudio, Studio-only shots with zod schemas for the props panel
-- `video-vibe` CLI: thin wrapper over node: `record`, `voice`, `captions`, `master`.
+- `@lakeshore-labs/reelvibe`: browser-safe core. Parts (Bleed, Lift, Marker, EndDim, Title, captions, cursor), the `Video`/`Beat` composition helpers, cue timing, autoCamera, the config and narration schemas (zod/mini). No fs/process/Playwright/TTS SDK; enforced by an esbuild browser-bundle test.
+- `@lakeshore-labs/reelvibe/node`: recorder, voice providers and cache, captions writer, master, sign-in, render, file loader, the schemas of the files the tools write and of recordings
+- `@lakeshore-labs/reelvibe/studio`: BleedStudio and LiftStudio, Studio-only shots with zod schemas for the props panel
+- `reelvibe` CLI, the one entry point of a project: `init`, `login`, `record`, `voice`, `captions`, `render`, `master`. Each command calls the upstream tool directly (Playwright, Remotion's CLI and renderer, ElevenLabs, FFmpeg) and adds a project convention (paths, defaults, which compositions are videos); a command that would only forward to an upstream CLI is left out (Studio is `remotion studio`, whose entry and public dir come from `remotion.config.ts`).
 
 ## 5. Data formats (zod, JSON Schema emitted for editor autocomplete)
 
-**Project config** `video-vibe.config.yaml`: theme (snapcn theme tokens + fonts), voice (provider, voice id, model, settings, pronunciations), defaults (fps, size, baseUrl). `$VAR` from env.
+**Project config** `reelvibe.config.yaml`: theme (snapcn theme tokens + fonts), voice (provider, voice id, model, settings, pronunciations), defaults (fps, size, baseUrl). `$VAR` from env.
 
 **Recording** `recordings/<name>.yaml`: webreel's step vocabulary (vercel-labs/webreel, Apache-2.0): `url`, `steps` (click, type, key, scroll, hover, drag, select, wait, moveTo, navigate, pause; targets by text/selector/within; `label`; `include`), plus `redact` (selectors) and `expect` (assertions). webreel's `screenshot` is left out: a still taken by the page would bypass the take's redaction (stills come from the footage, with `remotion still`). Our extensions go through `defineStep({ action, schema, run })`, the same API as the built-ins (two implementations exist: webreel actions and ours, e.g. wait-with-reload).
 
@@ -58,7 +58,7 @@ A video is a Remotion composition built from library parts and any component (sn
 
 ```tsx
 // videos/raw-to-gold/video.tsx
-import { Video, Beat, Bleed, Title, EndCard } from '@lakeshore-labs/video-vibe'
+import { Video, Beat, Bleed, Title, EndCard } from '@lakeshore-labs/reelvibe'
 import { TextHighlight } from '../../components/snapcn/text-highlight'
 
 export default (
@@ -81,7 +81,7 @@ export default (
 - Playwright runs the webreel steps; capture with `page.screencast` (Playwright 1.65, already on PR #8).
 - **Record at the output size** (device scale factor 1, 1920x1080 viewport or the configured size). Removes the `sized()` hi-DPI helper.
 - **Redact while recording** (R7, fix at source): `redact` selectors hidden via an injected style rule before frames are captured (or Playwright's `mask` where screenshots are used). Render-time covers remain only for imported footage. Removes `LiveCovers` for recorded footage.
-- Sign-in: Playwright `storageState` (saved by `playwright codegen --save-storage` or a shared `include` step); no custom login command.
+- Sign-in: Playwright `storageState`, saved by `reelvibe login <name> [url]` (Playwright's `codegen --save-storage` in Chrome, to `.auth/<name>.json`, at `$APP_ORIGIN` by default) or a shared `include` step.
 - Later, if needed: `import` brings external footage in as a capture (with `redact` boxes applied at render, since it was not recorded by us).
 
 ## 8. Voice
@@ -93,21 +93,21 @@ export default (
 
 ## 9. Rendering, captions, theme, review
 
-- Render: Remotion CLI/renderer with the project's entry; master: two-pass ffmpeg `loudnorm`.
+- Render: `reelvibe render [video ...] [--master]`: `remotion bundle` once, `@remotion/renderer`'s `getCompositions` to find the video versions when none is named, `remotion render` each to `out/<video>.mp4`; master: two-pass ffmpeg `loudnorm`, to `out/<video>.mastered.mp4`.
 - Captions: `@remotion/captions` from the take's words; WebVTT export.
 - Theme: the config's tokens go straight to snapcn's theme (`SnapCnTheme`) plus fonts; our own style system shrinks to what snapcn's theme lacks.
 - Review stills: Remotion Studio and `remotion still`; the custom contact-sheet scripts go.
 
 ## 10. Project layout (researched; each piece follows a named convention)
 
-`video-vibe init [dir]` writes the authored files; the tools write `.video-vibe/` and `out/`.
+`reelvibe init [dir]` writes the authored files; the tools write `.reelvibe/` and `out/`.
 
 ```
 <project>/
-  video-vibe.config.yaml          # theme, voice, defaults (fps, size, baseUrl: $APP_ORIGIN); $VAR from the environment
+  reelvibe.config.yaml            # theme, voice, defaults (fps, size, baseUrl: $APP_ORIGIN); $VAR from the environment
                                   # or .env                                         (webreel.config.json, manim.cfg)
   remotion.ts                     # Remotion entry registering each video's Compositions (Remotion's own entry)
-  remotion.config.ts              # entry, public dir .video-vibe/, YAML imported as data, the @/ alias (Remotion config)
+  remotion.config.ts              # entry, public dir .reelvibe/, YAML imported as data, the @/ alias (Remotion config)
   modules.d.ts                    # types for *.yaml and asset (png, svg, mp3) imports
   package.json, tsconfig.json, pnpm-workspace.yaml
   components.json  components/    # shadcn/snapcn and project components (shadcn convention)
@@ -117,9 +117,9 @@ export default (
                                   #                                                   (Hugo leaf bundle)
   videos/<video>/narration.yaml   # each beat's line by narration key (<beat> or <beat>.<variant>); voiced by
                                   # `voice`, imported by video.tsx
-  .auth/<name>.json               # Playwright storageState sign-ins, gitignored; outside .video-vibe/, so never
+  .auth/<name>.json               # Playwright storageState sign-ins, gitignored; outside .reelvibe/, so never
                                   # bundled or served                                   (Playwright .auth)
-  .video-vibe/                    # generated, gitignored; Remotion's public dir      (webreel .webreel/)
+  .reelvibe/                      # generated, gitignored; Remotion's public dir      (webreel .webreel/)
     captures/<recording>/raw.mp4, events.json   (failed.json while a take is incomplete or failed)
     tts/<hash8>.mp3, .json, .vtt  # voice takes, shared by every video              (manim-voiceover)
     tts/<video>/takes.json        # each key's take for the current config: the one the video plays
@@ -150,13 +150,13 @@ Ours, because nothing provides it: the step runner (webreel format on Playwright
 
 ## 12. Removed
 
-json-render; the YAML video spec, `compile` and the shot/overlay registry; the phrase matcher and number normalisation; `sized()`; render-time covers for recorded footage; estimated draft word timings; the custom login and contact-sheet scripts; brand.json/pronunciation.json as separate files; the old `beats/<id>/record.mjs` project mode.
+json-render; the YAML video spec, `compile` and the shot/overlay registry; the phrase matcher and number normalisation; `sized()`; render-time covers for recorded footage; estimated draft word timings; the old custom login and contact-sheet scripts; brand.json/pronunciation.json as separate files; the old `beats/<id>/record.mjs` project mode.
 
 ## 13. Scope now: minimal extendable core
 
 Now (two units of work):
 0. **PR #8** (ecosystem adoption): code review, then merge.
-1. **core** (reworks PR #9): remove json-render, the YAML video spec, `compile` and the shot/overlay registry. Keep: the recording schema (webreel steps) and the Playwright step runner, the sidecar schemas, the browser-safe core boundary. Videos stay TSX with the existing parts. The project layout (section 10) and `video-vibe init` are in scope now: the layout is a contract every project builds on, so it is not deferred. Proof: r10 as TSX renders the same frames as the approved render (SSIM ≥ 0.99, identical audio).
+1. **core** (reworks PR #9): remove json-render, the YAML video spec, `compile` and the shot/overlay registry. Keep: the recording schema (webreel steps) and the Playwright step runner, the sidecar schemas, the browser-safe core boundary. Videos stay TSX with the existing parts. The project layout (section 10) and `reelvibe init` are in scope now: the layout is a contract every project builds on, so it is not deferred. Proof: r10 as TSX renders the same frames as the approved render (SSIM ≥ 0.99, identical audio).
 
 It is extendable because a video is plain Remotion (any component or library), recordings use a standard step format, and every file has a schema.
 

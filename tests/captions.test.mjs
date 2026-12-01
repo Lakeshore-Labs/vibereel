@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { toWebVtt, wordsFromAlignment, wordsToCaptions } from '@lakeshore-labs/video-vibe/node'
+import { toWebVtt, wordsFromAlignment, wordsToCaptions } from '@lakeshore-labs/reelvibe/node'
 import * as serializers from '@elevenlabs/elevenlabs-js/serialization/index.js'
 
 // The raw API response, as the SDK hands it to the voice script.

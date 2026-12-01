@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { autoCamera, zoomTransitionMs } from '@lakeshore-labs/video-vibe/parts'
+import { autoCamera, zoomTransitionMs } from '@lakeshore-labs/reelvibe/parts'
 
 const fps = 30
 const size = { width: 1920, height: 1080 }

@@ -86,7 +86,7 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
       if (recording) recs[id] = recording
     }))
     // Each beat plays the take tts/<video>/takes.json names for its narration key (its id, or `<id>.<variant>`): the
-    // take of the current narration and voice config, written by `video-vibe voice`. One that says another line (the
+    // take of the current narration and voice config, written by `reelvibe voice`. One that says another line (the
     // narration changed since) is not played.
     const current = await load<Takes>(tts.takes) ?? {}
     const scenes = await Promise.all(list.map(async b => {

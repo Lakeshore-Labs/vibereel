@@ -1,4 +1,4 @@
-// video-vibe master <in.mp4> <out.mp4>: normalise a render's loudness to -16 LUFS integrated, -1.5 dBTP true peak and
+// reelvibe master <in.mp4> <out.mp4>: normalise a render's loudness to -16 LUFS integrated, -1.5 dBTP true peak and
 // LRA 11 with FFmpeg's loudnorm in two passes: measure, then apply one linear gain from those measurements so the mix
 // (voice over ducked music) keeps its dynamics. The picture is copied untouched; the audio is re-encoded as AAC.
 import { spawnSync } from 'node:child_process'
@@ -24,7 +24,7 @@ const measurement = z.object({
 const loudnorm = (stderr: string) => measurement.parse(JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1)))
 
 export function master(args: string[]) {
-  if (args.length !== 2) throw new Error('Usage: video-vibe master <in.mp4> <out.mp4>')
+  if (args.length !== 2) throw new Error('Usage: reelvibe master <in.mp4> <out.mp4>')
   const [input = '', output = ''] = args
   if (!existsSync(input)) throw new Error(`No such file: ${input}`)
   if (path.resolve(input) === path.resolve(output)) throw new Error('Write the mastered film to a new file.')

@@ -1,6 +1,6 @@
-# A standalone Video Vibe film library
+# A standalone reelvibe film library
 
-A team installs Video Vibe in its own repository, records its application, and authors a narrated film using React and Remotion. A project can also use recording or narration on its own. Appbox is the first production consumer. Its existing cuts and player define the compatibility checks for this extraction.
+A team installs reelvibe in its own repository, records its application, and authors a narrated film using React and Remotion. A project can also use recording or narration on its own. Appbox is the first production consumer. Its existing cuts and player define the compatibility checks for this extraction.
 
 ## What a project supplies
 
