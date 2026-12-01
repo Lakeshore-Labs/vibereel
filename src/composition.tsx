@@ -4,8 +4,8 @@ import { createFilm, type Beat, type Props, type Recs, type Word } from './film'
 import { Music } from './music'
 import { FilmProviders } from './studio'
 import { Parts } from './scene'
-import { defaultFilmStyle, type FilmStyle } from './style'
 import { voiceFiles } from './voice-files.mjs'
+import { defaultFilmStyle, type FilmStyle } from './style'
 
 export type CompositionOptions = {
   beats: Record<string, Beat>
@@ -28,13 +28,13 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
   const film = createFilm({ beats, versions, fps: FPS, overlap: OV, musicTail: sound.tail, measure })
   const scale = Math.min(output.width / layout.W, output.height / layout.H)
 
-  const Video = ({ version, recs, voices, music }: Props) => {
+  const Video = ({ version, recs, voices, audio = [], music }: Props) => {
     const list = film.lists[version]
     if (!list) throw new Error(`no version "${version}"`)
     const scenes = useMemo(() => timing.place(list.map((beat, i) => {
       const scene = resolve(beat, recs, voices[i])
-      return { beat, ...scene, len: timing.partsLength(scene.parts), music: music[i] ?? null, voiced: Boolean(voices[i]) }
-    })), [list, recs, voices, music])
+      return { beat, ...scene, len: timing.partsLength(scene.parts), music: music[i] ?? null, voice: voices[i] ? audio[i] ?? voiceFiles(beat.id, beat.variant).audio : null }
+    })), [list, recs, voices, audio, music])
     // Every spoken word, in frames of the film: a music cue ducks under the narration across its beat's edges too.
     const words = scenes.flatMap((scene) => timing.wordSpans(scene.slices).map(([a, b]): [number, number] => [scene.at + a, scene.at + b]))
     return (
@@ -44,10 +44,10 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
           transform: `scale(${scale})`, transformOrigin: '0 0' }}>
           {Background && <Background />}
           <Wrapper>
-            {scenes.map(({ beat, at, len, parts, slices, voiced }, i) => (
+            {scenes.map(({ beat, at, len, parts, slices, voice }, i) => (
               <Sequence key={i} from={at} durationInFrames={len}>
                 <Parts parts={parts} line={beat.line} slices={slices}
-                  voice={voiced ? staticFile(voiceFiles(beat.id, beat.variant).audio) : undefined} />
+                  voice={voice ? staticFile(voice) : undefined} />
               </Sequence>
             ))}
           </Wrapper>

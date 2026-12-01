@@ -14,8 +14,9 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 import { z } from 'zod'
 import { getPlaywrightBrowserOptions } from '../../scripts/browser.mjs'
 import type { ExpectResult, RecordedEvent as Event } from '../artifacts'
-import { captureFiles, generatedDir } from '../artifacts'
-import { messageOf, projectId } from './load'
+import { authDir, captureFiles, generatedDir } from '../artifacts'
+import { configSchema } from '../config'
+import { messageOf, projectId, readConfig } from './load'
 import { readRecording, stepsScene } from './steps'
 
 // These diagnostics use only recorder-defined text and are safe to display on a redacted take.
@@ -62,8 +63,8 @@ export type Scene = {
 }
 
 // `out`: the directory for `video` (the footage's file name), events.json and, if the take fails, failed.json.
-// `retry`: the command that records it again.
-type Take = { id: string; out: string; video: string; retry: string; scene: Scene }
+// `retry`: the command that records it again. `storageState`: the Playwright sign-in it starts with, if not the run's.
+type Take = { id: string; out: string; video: string; retry: string; scene: Scene; storageState?: string | undefined }
 type Attempt = { take: Take; stage: string; redacted: boolean }
 type RecordOptions = { root: string; origin: string | undefined; cdpUrl?: string | undefined; headed?: boolean | undefined; storageState?: string | undefined }
 
@@ -129,7 +130,8 @@ async function record(take: Take, browser: Browser, attached: boolean, options: 
     }
     const phone = viewport.width < 600
     attempt.stage = 'opening the recording page'
-    tab = attached ? await existingTab(browser, viewport, phone, options.storageState) : await freshContext(browser, viewport, phone, options.storageState)
+    const storageState = take.storageState ?? options.storageState
+    tab = attached ? await existingTab(browser, viewport, phone, storageState) : await freshContext(browser, viewport, phone, storageState)
     const summary = await capture(scene, viewport, tab.page, shots, home, attempt, options)
     renameSync(path.join(shots, 'footage.mp4'), path.join(out, take.video))
     renameSync(path.join(shots, 'events.json'), path.join(out, 'events.json'))
@@ -482,22 +484,28 @@ function projectOrigin(dir: string) {
   return parsed.success ? parsed.data.videoVibe?.origin : undefined
 }
 
-// `video-vibe record <project> [beat|all]`: the legacy recorder, for beats/<id>/record.mjs.
 const shellArg = (s: string) => (/^[\w./-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\\''") + "'")
 const env = () => ({ cdpUrl: process.env.CDP_URL, headed: Boolean(process.env.HEADED), storageState: process.env.PLAYWRIGHT_STORAGE_STATE })
 
-// `video-vibe record <recordings/name.yaml> ...`: each file's steps, into .video-vibe/captures/<name>/ of the project
-// (the current directory). Relative urls resolve against the file's baseUrl, then HOST_ORIGIN, then `baseUrl`.
-export async function recordFiles(files: string[], baseUrl: string | undefined): Promise<boolean> {
+// `video-vibe record <recordings/name.yaml> ...`, in a project (the current directory): each file's steps, into
+// .video-vibe/captures/<name>/. Relative urls resolve against the file's baseUrl, then HOST_ORIGIN, then the config's
+// defaults.baseUrl; the viewport defaults to the config's defaults.size; `auth: <name>` signs in with .auth/<name>.json.
+export async function recordFiles(files: string[]): Promise<boolean> {
   const root = process.cwd()
+  const { defaults } = existsSync(path.join(root, 'video-vibe.config.yaml')) ? readConfig() : configSchema.parse({})
   const takes = files.map((file): Take => {
-    const id = projectId(path.basename(file).replace(/\.ya?ml$/i, ''), 'recording')
+    const id = projectId(path.basename(file).replace(/\.ya?ml$/iu, ''), 'recording')
     const recording = readRecording(path.resolve(file))
-    const base = recording.baseUrl ?? (process.env.HOST_ORIGIN || baseUrl)
-    const files = captureFiles(id)
-    return { id, out: path.join(root, generatedDir, files.dir), video: path.basename(files.video), retry: `video-vibe record ${shellArg(file)}`, scene: stepsScene(id, recording, base, path.dirname(path.resolve(file))) }
+    const base = recording.baseUrl ?? (process.env.HOST_ORIGIN || defaults.baseUrl)
+    const paths = captureFiles(id)
+    const storageState = recording.auth === undefined ? undefined : path.join(root, authDir, `${recording.auth}.json`)
+    if (storageState && !existsSync(storageState)) throw new Error(`${file}: no sign-in at ${path.relative(root, storageState)}. Save one with: npx playwright codegen --save-storage=${path.relative(root, storageState)} <url>`)
+    return {
+      id, out: path.join(root, generatedDir, paths.dir), video: path.basename(paths.video), retry: `video-vibe record ${shellArg(file)}`, storageState,
+      scene: stepsScene(id, { ...recording, viewport: recording.viewport ?? defaults.size }, base, path.dirname(path.resolve(file))),
+    }
   })
-  return recordTakes(takes, { root, origin: process.env.HOST_ORIGIN || baseUrl, ...env() })
+  return recordTakes(takes, { root, origin: process.env.HOST_ORIGIN || defaults.baseUrl, ...env() })
 }
 
 // `video-vibe record <project> [beat|all]`: an older film's beats/<id>/record.mjs, into public/<id>/footage.mp4.

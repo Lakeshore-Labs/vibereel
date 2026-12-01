@@ -38,6 +38,8 @@ before(() => {
       [name]: `file:${tarball}`,
       react: dev.react, 'react-dom': dev['react-dom'], remotion: dev.remotion,
       '@types/react': dev['@types/react'], typescript: dev.typescript, '@remotion/cli': dev.remotion,
+      // What an init project imports besides the library.
+      yaml: manifest.dependencies.yaml,
     },
   }))
   run('pnpm', ['install', '--prefer-offline', '--no-frozen-lockfile'], consumer, { timeout: 300_000 })
@@ -113,12 +115,43 @@ for (const moduleResolution of ['NodeNext', 'Bundler']) {
   })
 }
 
-test('the installed CLI creates a film outside the tool repository', () => {
-  const directory = path.join(consumer, 'product/film')
-  run(path.join(consumer, 'node_modules/.bin/video-vibe'), ['new', directory], consumer)
-  const project = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'))
-  assert.ok(project.dependencies[name].startsWith('git+'))
-  assert.ok(existsSync(path.join(directory, 'src/Root.tsx')))
+// An init project inside the consumer, so its imports resolve from the consumer's node_modules.
+const initProject = (dir) => {
+  const directory = path.join(consumer, dir)
+  run(path.join(consumer, 'node_modules/.bin/video-vibe'), ['init', directory], consumer)
+  return directory
+}
+
+test('the installed CLI writes a project whose video typechecks against the package', () => {
+  const directory = initProject('typed-project')
+  assert.ok(JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')).dependencies[name].startsWith('git+'))
+  run(path.join(consumer, 'node_modules/.bin/tsc'), ['-p', directory], consumer)
+})
+
+test('an init project renders its recording from .video-vibe/captures and its voice take from .video-vibe/tts', () => {
+  const directory = initProject('rendered-project')
+  const capture = path.join(directory, '.video-vibe/captures/example')
+  mkdirSync(capture, { recursive: true })
+  run('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=red:s=320x180:r=30:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', 'raw.mp4'], capture)
+  writeFileSync(path.join(capture, 'events.json'), JSON.stringify({ duration: 2, cutIn: 0, size: { width: 320, height: 180 }, events: [] }))
+  const tts = path.join(directory, '.video-vibe/tts')
+  mkdirSync(tts)
+  run('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', 'example-0123abcd.mp3'], tts)
+  const line = 'This is the example page, recorded with Playwright and narrated over its link.'
+  const words = line.split(' ').map((text, i) => ({ text, start: i * 0.07, end: (i + 1) * 0.07, type: 'word' }))
+  writeFileSync(path.join(tts, 'example-0123abcd.json'), JSON.stringify({ text: line, words, seconds: 1, provider: 'say', voice: 'say test', made: '2026-01-01T00:00:00.000Z' }))
+  const chrome = getChromeExecutable()
+  // The project's remotion.config.ts gives the entry, the public dir and the YAML import.
+  run(path.join(consumer, 'node_modules/.bin/remotion'), ['render', 'example', 'out/example.mp4', '--log=error', '--scale=0.25',
+    ...(chrome ? ['--browser-executable=' + chrome] : [])], directory, { timeout: 180_000 })
+  const out = path.join(directory, 'out/example.mp4')
+  const { streams } = JSON.parse(run('ffprobe', ['-v', 'error', '-show_streams', '-of', 'json', out], consumer))
+  const audio = run('ffmpeg', ['-v', 'error', '-i', out, '-vn', '-ac', '1', '-f', 's16le', '-'], consumer, { encoding: 'buffer' })
+  assert.ok(new Int16Array(audio.buffer, audio.byteOffset, audio.length / 2).some((sample) => Math.abs(sample) > 500), 'the voice take is audible')
+  const duration = Number(streams.find((s) => s.codec_type === 'video').duration)
+  // The title is 2.5 s; the recording follows it to the end.
+  const frame = run('ffmpeg', ['-v', 'error', '-ss', String(duration - 0.8), '-i', out, '-frames:v', '1', '-vf', 'crop=2:2:240:135', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], consumer, { encoding: 'buffer' })
+  assert.ok(frame[0] > 200 && frame[1] < 60, `the capture is on screen at the end (${duration}s)`)
 })
 
 test('the bins start from the installed package and find the voice-files helper', () => {
@@ -129,10 +162,9 @@ test('the bins start from the installed package and find the voice-files helper'
   }
 })
 
-test('composition contact uses the installed film config and resolved part starts', () => {
-  const directory = path.join(consumer, 'review-film')
+test('composition contact uses the project config and resolved part starts', () => {
+  const directory = initProject('review-project')
   const cli = path.join(consumer, 'node_modules/.bin/video-vibe')
-  run(cli, ['new', directory], consumer)
   // Use the real bundler, installed Chrome and selectComposition. Capture the still requests
   // at the renderer boundary so this checks review orchestration without encoding images.
   const preload = path.join(consumer, 'observe-stills.cjs')
@@ -147,11 +179,11 @@ test('composition contact uses the installed film config and resolved part start
       },
     }
   `)
-  const sheet = run(cli, ['contact', '--composition', 'tour', '--project', directory], consumer, {
+  const sheet = run(cli, ['contact', '--composition', 'example', '--project', directory], consumer, {
     env: { ...env, NODE_OPTIONS: '--require=' + JSON.stringify(preload) },
   }).trim()
-  assert.match(readFileSync(sheet, 'utf8'), /demo · part 1 · frame 0/)
-  assert.deepEqual(JSON.parse(readFileSync(path.join(path.dirname(sheet), '001.png'), 'utf8')), { frame: 0, id: 'tour' })
+  assert.match(readFileSync(sheet, 'utf8'), /example · part 1 · frame 0/)
+  assert.deepEqual(JSON.parse(readFileSync(path.join(path.dirname(sheet), '001.png'), 'utf8')), { frame: 0, id: 'example' })
 })
 
 test('a separate Remotion project renders its own shot, theme and voice', () => {

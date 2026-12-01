@@ -1,7 +1,0 @@
-node_modules/
-out/
-dist/
-auth/
-.env
-.env.local
-.record-*/

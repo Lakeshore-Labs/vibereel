@@ -64,6 +64,7 @@ export const recordingSchema = z.object({
   $schema: z.string().exactOptional(),
   url: z.string().min(1).describe('First page, absolute or relative to baseUrl'),
   baseUrl: z.string().exactOptional().describe('Default: the project config defaults.baseUrl, or HOST_ORIGIN'),
+  auth: z.string().regex(/^[\w-][\w.-]*$/u).exactOptional().describe('Start signed in with the Playwright storageState .auth/<auth>.json'),
   viewport: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).exactOptional().describe('CSS px, default 1920x1080'),
   waitFor: z.union([z.string(), targetObject]).exactOptional().describe('A selector, or a target, to wait for before the steps'),
   include: z.array(z.string()).exactOptional().describe('Files of shared steps ({ steps: [...] }), relative to this file, run first (webreel include)'),

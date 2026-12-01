@@ -1,6 +1,9 @@
 // Reading files from disk: every file is parsed with its schema, and a bad one is named with its issues.
 import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { parse } from 'yaml'
 import type { z } from 'zod'
+import { configSchema, type Config } from '../config'
 
 // A beat, recording or composition name, safe as a directory name.
 export const projectId = (value: string | undefined, label = 'beat') => {
@@ -19,3 +22,19 @@ export function parseFile<S extends z.ZodType>(schema: S, file: string, read: (f
   if (!parsed.success) throw new Error(`${file} is not valid: ${parsed.error.issues.map((i) => `${i.path.join('.') || '(top)'}: ${i.message}`).join('; ')}`)
   return parsed.data
 }
+
+// `$VAR` and `${VAR}` in every string of `value`, from the environment.
+const substitute = (value: unknown): unknown => {
+  if (typeof value === 'string') return value.replace(/\$(?:\{(\w+)\}|(\w+))/gu, (_, braced?: string, bare?: string) => {
+    const name = braced ?? bare ?? ''
+    const set = process.env[name]
+    if (set === undefined) throw new Error(`video-vibe.config.yaml uses $${name}, which is not set. Add it to .env (see .env.example).`)
+    return set
+  })
+  if (Array.isArray(value)) return value.map(substitute)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, substitute(v)]))
+  return value
+}
+
+// The project's video-vibe.config.yaml (in the current directory), with `$VAR` from the environment.
+export const readConfig = (): Config => parseFile(configSchema, path.resolve('video-vibe.config.yaml'), (f) => substitute(parse(readFileSync(f, 'utf8'))))

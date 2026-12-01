@@ -3,16 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsup",
-    "prepare": "tsup",
+    "build": "tsup && node scripts/schemas.mjs",
+    "prepare": "tsup && node scripts/schemas.mjs",
     "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
     "test": "pnpm run build && node --test",
     "lint": "eslint .",
     "knip": "knip",
     "dup": "jscpd",
     "record": "node scripts/record.mjs",
-    "voice": "node scripts/voice.mjs",
-    "new": "node scripts/new.mjs"
+    "voice": "node scripts/voice.mjs"
   },
   "dependencies": {
     "@elevenlabs/elevenlabs-js": "^2.80.0",
@@ -114,7 +113,7 @@
     "dist",
     "src/voice-files.mjs",
     "src/voice-files.d.mts",
-    "templates/film",
+    "templates/project",
     "scripts/*.mjs",
     "scripts/*.d.mts"
   ],

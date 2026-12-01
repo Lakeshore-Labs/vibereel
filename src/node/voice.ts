@@ -11,14 +11,15 @@ import { parseArgs } from 'node:util'
 import { ElevenLabsClient, ElevenLabsError, ElevenLabsTimeoutError } from '@elevenlabs/elevenlabs-js'
 import { VoiceSettings } from '@elevenlabs/elevenlabs-js/serialization/index.js'
 import { z } from 'zod'
-import { transcriptSchema, voiceMetaSchema, type TranscriptWord as Word } from '../artifacts'
-import { voiceSchema, type Voice } from '../config'
+import { parse } from 'yaml'
+import { generatedDir, takeFilePattern, takeSchema, transcriptSchema, ttsFiles, voiceMetaSchema, type Take, type TranscriptWord as Word } from '../artifacts'
+import { narrationSchema, voiceSchema, type Voice } from '../config'
 import { voiceFiles } from '../voice-files.mjs'
-import { messageOf } from './load'
+import { messageOf, parseFile, readConfig } from './load'
 
 type Rule = NonNullable<Voice['pronunciations']>[number]
 
-const chooseVoice = 'Set voice.id in brand.json to a voice available to this account, or use --draft.'
+const chooseVoice = 'Set voice.id in video-vibe.config.yaml (brand.json in an older film) to a voice available to this account, or use --draft.'
 const planFix = 'Use a plan that includes this voice. ' + chooseVoice
 
 // ---- word timings ------------------------------------------------------------------------------------------------
@@ -130,7 +131,7 @@ async function request<T>(voice: Voice, action: string, call: (sdk: ElevenLabsCl
     if (/quota|character_limit|credit/.test(code)) fix = 'Check the credit balance and limits for this key, or use --draft.'
     else if (status === 402 || /paid|payment|subscription/.test(code)) fix = planFix
     // A dictionary belongs to one workspace: a key from another sees a committed pronunciation.json's id as missing.
-    else if (status === 404 && action.includes('pronunciation')) fix = 'pronunciation.json names a dictionary this key’s workspace cannot see. Delete pronunciation.json to create one for this workspace.'
+    else if (status === 404 && action.includes('pronunciation')) fix = 'pronunciation.json names a dictionary this key’s workspace cannot see. Delete it to create one for this workspace.'
     else if (status === 404 || code === 'voice_not_found') fix = chooseVoice
     else if (status === 403 || code === 'missing_permissions') fix = `Check this key’s ${action} permission and workspace access.`
     else if (status === 401) fix = 'Check ELEVENLABS_API_KEY and the workspace that issued it.'
@@ -158,18 +159,17 @@ async function preflightVoice(voice: Voice) {
 const dictionaryFile = z.object({ id: z.string(), versionId: z.string(), rules: z.array(z.object({ string_to_replace: z.string(), alias: z.string() })) }).partial()
 
 // voice.pronunciations, [{string_to_replace, alias}], as an ElevenLabs pronunciation dictionary. Its id and version are
-// cached in pronunciation.json beside the voice config with the rules they hold; changed rules replace the
-// dictionary's rules (a new version) instead of creating another dictionary.
-async function pronunciationLocators(root: string, voice: Voice, rules: Rule[]) {
+// cached in `file` (an older film's pronunciation.json, a project's .video-vibe/tts/pronunciation.json) with the rules
+// they hold; changed rules replace the dictionary's rules (a new version) instead of creating another dictionary.
+async function pronunciationLocators(file: string, name: string, voice: Voice, rules: Rule[]) {
   if (!rules.length) return []
-  const file = path.join(root, 'pronunciation.json')
   let dictionary = existsSync(file) ? dictionaryFile.parse(JSON.parse(readFileSync(file, 'utf8'))) : {}
   if (JSON.stringify(dictionary.rules) !== JSON.stringify(rules)) {
     const sdkRules = rules.map((r) => ({ type: 'alias' as const, stringToReplace: r.string_to_replace, alias: r.alias }))
     const existing = dictionary.id
     const { id, versionId } = await request(voice, 'pronunciation dictionary write', (c) => existing
       ? c.pronunciationDictionaries.rules.set(existing, { rules: sdkRules })
-      : c.pronunciationDictionaries.createFromRules({ name: `video-vibe ${path.basename(root)}`, rules: sdkRules }))
+      : c.pronunciationDictionaries.createFromRules({ name: `video-vibe ${name}`, rules: sdkRules }))
     dictionary = { id, versionId, rules }
     writeFileSync(file, JSON.stringify(dictionary, null, 2) + '\n')
   }
@@ -203,6 +203,24 @@ async function paidVoice(text: string, voice: Voice, settings: ReturnType<typeof
 
 type Line = { name: string; id: string; variant?: string | undefined; text: string; source: string }
 
+// A take's audio from its ElevenLabs history item (0 credits).
+async function historyAudio(voice: Voice, name: string, history: string) {
+  const stream = await request(voice, 'history read', (c) => c.history.getAudio(history))
+  const audio = Buffer.from(await new Response(stream).arrayBuffer())
+  if (!audio.length) throw new Error(`${name}: ElevenLabs history item ${history} returned no audio.`)
+  return audio
+}
+
+// The voice command's options; at most one of --draft, --preflight and --restore.
+function voiceArgs(argv: string[], usage: string) {
+  const { values, positionals } = parseArgs({
+    args: argv, options: { draft: { type: 'boolean' }, preflight: { type: 'boolean' }, restore: { type: 'string', multiple: true } }, allowPositionals: true,
+  })
+  const { draft = false, preflight = false, restore = [] } = values
+  if ([draft, preflight, restore.length].filter(Boolean).length > 1) throw new Error(usage)
+  return { draft, preflight, restore, positionals }
+}
+
 // Download a take's audio again from its ElevenLabs history item (0 credits); its timings are already on disk.
 async function restoreVoice(publicDir: string, voice: Voice, names: string[]) {
   for (const name of names) {
@@ -213,9 +231,7 @@ async function restoreVoice(publicDir: string, voice: Voice, names: string[]) {
     const history = made?.history
     if (!history) throw new Error(`${name}: public/${files.metadata} names no ElevenLabs history item. Run voice ${name} to generate it.`)
     if (!existsSync(path.join(publicDir, files.transcript))) throw new Error(`${name}: public/${files.transcript} is missing. Run voice ${name} to generate it.`)
-    const stream = await request(voice, 'history read', (c) => c.history.getAudio(history))
-    const audio = Buffer.from(await new Response(stream).arrayBuffer())
-    if (!audio.length) throw new Error(`${name}: ElevenLabs history item ${history} returned no audio.`)
+    const audio = await historyAudio(voice, name, history)
     const audioPath = path.join(publicDir, files.audio)
     writeFileSync(audioPath + '.pending', audio)
     renameSync(audioPath + '.pending', audioPath)
@@ -226,14 +242,110 @@ async function restoreVoice(publicDir: string, voice: Voice, names: string[]) {
 
 const brandFile = z.object({ voice: voiceSchema.loose().optional() }).loose()
 
+// The macOS say voice and rate of a draft, from SAY_VOICE and SAY_RATE.
+function sayVoice() {
+  const say = process.env.SAY_VOICE || 'Samantha'
+  const rate = process.env.SAY_RATE || '175'
+  if (!/^[1-9]\d*$/.test(rate)) throw new Error('Set SAY_RATE to a positive number of words per minute.')
+  return { say, rate }
+}
+
+// Writes `files` (name → content) into `dir` all or nothing: staged in a .pending directory (which also keeps two
+// writers of one take apart), renamed in order, the last one last.
+function publish(dir: string, name: string, files: [string, string | Buffer][]) {
+  mkdirSync(dir, { recursive: true })
+  const stage = path.join(dir, `${name}.pending`)
+  try {
+    mkdirSync(stage)
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') throw new Error(`${name}: a voice take is already in progress. If the previous process stopped, remove ${stage} and retry.`, { cause: error })
+    throw error
+  }
+  try {
+    for (const [file, data] of files) writeFileSync(path.join(stage, file), data)
+    for (const [file] of files) renameSync(path.join(stage, file), path.join(dir, file))
+  } finally {
+    rmSync(stage, { recursive: true, force: true })
+  }
+}
+
+// The words of a take, checked: audio, and words that end after the start.
+function checked(audio: Buffer, words: Word[]) {
+  const seconds = words.reduce((end, w) => Math.max(end, w.end), 0)
+  if (!audio.length || !(seconds > 0 && Number.isFinite(seconds))) throw new Error('Missing audio or timed words. Check the narration and try again.')
+  return seconds
+}
+
+// What a line sounds like to the voice: its pronunciation aliases applied, so a rule changes only the lines it touches.
+const spoken = (text: string, rules: Rule[]) => rules.reduce((t, r) => t.replace(new RegExp(r.string_to_replace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), r.alias), text)
+
+// `video-vibe voice [video ...] [--draft | --preflight | --restore key]`, in a project: each line of
+// videos/<slug>/narration.yaml, voiced into .video-vibe/tts/<key>-<hash8>.mp3 and .json. The hash is sha256 of the line
+// after pronunciations and the provider, voice, model and settings (a draft's: say's voice and rate), so a take is made
+// once and reused while they stay the same. A draft is not made for a line a paid take already says.
+export async function voiceProject(argv: string[]) {
+  const usage = 'Usage: voice [video ...] [--draft | --preflight | --restore key], in a project (where video-vibe.config.yaml is); in an older film: voice <film directory> [beat ...]'
+  const { draft, preflight, restore, positionals: selected } = voiceArgs(argv, usage)
+  if (!existsSync('video-vibe.config.yaml')) throw new Error(usage)
+  const voice = draft ? undefined : readConfig().voice
+  if (!draft && !voice) throw new Error('Configure voice.id in video-vibe.config.yaml, or use --draft.')
+  const dir = path.resolve(generatedDir, 'tts')
+  const takes = () => (existsSync(dir) ? readdirSync(dir) : []).flatMap((f) => {
+    const key = takeFilePattern.exec(`tts/${f}`)?.groups?.key
+    return key ? [{ key, file: path.join(dir, f), take: parseFile(takeSchema, path.join(dir, f)) }] : []
+  })
+  if (preflight && voice) return preflightVoice(voice)
+  if (restore.length && voice) {
+    for (const key of restore) {
+      const paid = takes().filter((t) => t.key === key && t.take.history).sort((a, b) => b.take.made.localeCompare(a.take.made))
+      const history = paid[0]?.take.history
+      if (!paid[0] || !history) throw new Error(`${key}: no paid take in ${dir} names an ElevenLabs history item. Run voice to generate it.`)
+      publish(dir, key, [[path.basename(paid[0].file).replace(/\.json$/u, '.mp3'), await historyAudio(voice, key, history)]])
+      console.log(`${key}: restored from history item ${history}`)
+    }
+    console.log('0 credits (history download)')
+    return
+  }
+  const videos = existsSync('videos') ? readdirSync('videos').filter((v) => existsSync(path.join('videos', v, 'narration.yaml'))) : []
+  for (const v of selected) if (!videos.includes(v)) throw new Error(`No videos/${v}/narration.yaml`)
+  const lines = videos.filter((v) => !selected.length || selected.includes(v))
+    .flatMap((v) => Object.entries(parseFile(narrationSchema, path.join('videos', v, 'narration.yaml'), (f) => parse(readFileSync(f, 'utf8')))))
+  const say = draft ? sayVoice() : undefined
+  const rules: Rule[] = voice?.pronunciations ?? []
+  const settings = voice && voiceSettings(voice)
+  let locators: Awaited<ReturnType<typeof pronunciationLocators>> | undefined // created on the first line that needs a paid take
+  let spent = 0
+  for (const [key, text] of lines) {
+    const signature = say ? { text, provider: 'say', voice: say.say, rate: say.rate } : { text: spoken(text, rules), provider: 'elevenlabs', voice: voice?.id, model: voice?.model, settings: voice?.settings }
+    const files = ttsFiles(key, createHash('sha256').update(JSON.stringify(signature)).digest('hex').slice(0, 8))
+    const done = (f: string) => existsSync(path.join(generatedDir, f))
+    if ((done(files.audio) && done(files.take)) || (say && takes().some((t) => t.key === key && t.take.provider === 'elevenlabs' && t.take.text === text))) {
+      console.log(`${key}: unchanged`)
+      continue
+    }
+    try {
+      const made = say ? draftVoice(text, say.say, say.rate) : voice && await paidVoice(text, voice, settings, locators ??= await pronunciationLocators(path.join(dir, 'pronunciation.json'), path.basename(process.cwd()), voice, rules))
+      if (!made) continue
+      const seconds = checked(made.audio, made.transcript.words)
+      const take: Take = {
+        text, words: made.transcript.words, seconds, provider: say ? 'say' : 'elevenlabs', voice: say ? `say ${say.say}` : voice?.name ?? voice?.id ?? '',
+        ...(voice?.model && !say ? { model: voice.model } : {}), ...(made.history ? { history: made.history } : {}), made: new Date().toISOString(),
+      }
+      publish(dir, key, [[path.basename(files.audio), made.audio], [path.basename(files.take), JSON.stringify(takeSchema.parse(take), null, 2)]])
+      if (!say) spent += text.length
+      console.log(`${files.audio}: ${seconds.toFixed(1)}s, ${text.length} characters`)
+    } catch (error) {
+      throw new Error(`${key}: ${messageOf(error)}`, { cause: error })
+    }
+  }
+  console.log(say ? '0 credits (offline draft)' : `~${spent} credits`)
+}
+
 // `video-vibe voice <film directory> [beat[:variant] ...] [--draft | --preflight | --restore beat[:variant]]`
 export async function voiceCommand(argv: string[]) {
-  const { values: { draft, preflight, restore = [] }, positionals: [target, ...selected] } = parseArgs({
-    args: argv, options: { draft: { type: 'boolean' }, preflight: { type: 'boolean' }, restore: { type: 'string', multiple: true } }, allowPositionals: true,
-  })
-  if (!target || [draft, preflight, restore.length].filter(Boolean).length > 1) {
-    throw new Error('Usage: voice <film directory> [beat[:variant] ...] [--draft | --preflight | --restore beat[:variant]]')
-  }
+  const usage = 'Usage: voice <film directory> [beat[:variant] ...] [--draft | --preflight | --restore beat[:variant]]'
+  const { draft, preflight, restore, positionals: [target, ...selected] } = voiceArgs(argv, usage)
+  if (!target) throw new Error(usage)
   const root = path.resolve(target)
   const voice = draft ? undefined : brandFile.parse(JSON.parse(readFileSync(path.join(root, 'brand.json'), 'utf8'))).voice
   if (!draft && !voice?.id) throw new Error('Configure the ElevenLabs voice.id in brand.json, or use --draft.')
@@ -248,9 +360,7 @@ export async function voiceCommand(argv: string[]) {
   const publicDir = path.join(root, 'public')
   if (preflight && voice) return preflightVoice(voice)
   if (restore.length && voice) return restoreVoice(publicDir, voice, [...restore, ...selected])
-  const say = process.env.SAY_VOICE || 'Samantha'
-  const rate = process.env.SAY_RATE || '175'
-  if (draft && !/^[1-9]\d*$/.test(rate)) throw new Error('Set SAY_RATE to a positive number of words per minute.')
+  const { say, rate } = draft || !voice ? sayVoice() : { say: '', rate: '' }
   for (const name of selected) if (!lines.some((e) => e.name === name)) throw new Error(`Unknown narration: ${name}`)
   const rules: Rule[] = draft || !voice ? [] : (voice.pronunciations ?? [])
   const settings = draft || !voice ? undefined : voiceSettings(voice)
@@ -274,33 +384,17 @@ export async function voiceCommand(argv: string[]) {
       console.log(`${beat}: unchanged`)
       continue
     }
-    // Serialize writers for this variant. Stage complete files, then publish the metadata last.
-    mkdirSync(path.dirname(meta), { recursive: true })
-    const stage = meta + '.pending'
     try {
-      mkdirSync(stage)
-    } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === 'EEXIST') throw new Error(`${beat}: a voice take is already in progress. If the previous process stopped, remove ${stage} and retry.`, { cause: error })
-      throw error
-    }
-    try {
-      const { audio, transcript, history } = draft || !voice ? draftVoice(text, say, rate) : await paidVoice(text, voice, settings, locators ??= await pronunciationLocators(root, voice, rules))
-      transcriptSchema.parse(transcript)
-      const seconds = transcript.words.reduce((end, w) => Math.max(end, w.end), 0)
-      if (!audio.length || !(seconds > 0 && Number.isFinite(seconds))) throw new Error('Missing audio or timed words. Check the narration and try again.')
-      writeFileSync(path.join(stage, 'audio'), audio)
-      writeFileSync(path.join(stage, 'transcript'), JSON.stringify(transcript, null, 2))
-      writeFileSync(path.join(stage, 'meta'), JSON.stringify({ made, text, provider: draft ? 'say' : 'elevenlabs', voice: draft || !voice ? `say ${say}` : voice.name, seconds, ...(history && { history }) }, null, 2))
+      const { audio, transcript, history } = draft || !voice ? draftVoice(text, say, rate) : await paidVoice(text, voice, settings, locators ??= await pronunciationLocators(path.join(root, 'pronunciation.json'), path.basename(root), voice, rules))
+      const seconds = checked(audio, transcriptSchema.parse(transcript).words)
+      // The metadata goes first and comes back last, so a take is never half old and half new.
       rmSync(meta, { force: true })
-      renameSync(path.join(stage, 'audio'), audioPath)
-      renameSync(path.join(stage, 'transcript'), transcriptPath)
-      renameSync(path.join(stage, 'meta'), meta)
+      publish(path.dirname(meta), path.basename(meta), [[path.basename(audioPath), audio], [path.basename(transcriptPath), JSON.stringify(transcript, null, 2)],
+        [path.basename(meta), JSON.stringify({ made, text, provider: draft ? 'say' : 'elevenlabs', voice: draft || !voice ? `say ${say}` : voice.name, seconds, ...(history && { history }) }, null, 2)]])
       if (!draft) spent += text.length
       console.log(`${beat}: ${seconds.toFixed(1)}s, ${text.length} characters`)
     } catch (error) {
       throw new Error(`${beat}: ${messageOf(error)}`, { cause: error })
-    } finally {
-      rmSync(stage, { recursive: true, force: true })
     }
   }
   console.log(draft ? '0 credits (offline draft)' : `~${spent} credits`)

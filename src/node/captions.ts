@@ -1,13 +1,13 @@
-// WebVTT captions from a beat's voice timings: public/<id>/transcript.json → public/<id>/captions.vtt. Words become
-// @remotion/captions Captions, paged with its createTikTokStyleCaptions (a new cue after 3 s or a 0.6 s pause, and
-// at each sentence end). Times are seconds of the beat's voice-over (vo.mp3), not of a cut.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+// WebVTT captions from a voice take's word timings. Words become @remotion/captions Captions, paged with its
+// createTikTokStyleCaptions (a new cue after 3 s or a 0.6 s pause, and at each sentence end). Times are seconds of
+// the take's audio, not of a cut.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { createTikTokStyleCaptions, type Caption } from '@remotion/captions'
-import { transcriptSchema, type TranscriptWord } from '../artifacts'
+import { generatedDir, takeFilePattern, takeSchema, transcriptSchema, type TranscriptWord } from '../artifacts'
 import { voiceFiles } from '../voice-files.mjs'
-import { projectId } from './load'
+import { parseFile, projectId } from './load'
 
 const sentenceEnd = /[.!?]["”’)]?$/u
 
@@ -56,9 +56,24 @@ function writeCaptions(publicDir: string, name: string) {
   return out
 }
 
-// `video-vibe captions <beat[:variant]> ... [--project dir]`
+// `video-vibe captions [key ...]` in a project: .video-vibe/tts/<key>-<hash8>.vtt beside each take (of the keys
+// given, or all). `video-vibe captions <beat[:variant]> ... [--project dir]` in an older film: public/<id>/captions.vtt.
 export function captions(argv: string[]) {
-  const { positionals, values } = parseArgs({ args: argv, allowPositionals: true, options: { project: { type: 'string', default: '.' } } })
-  if (!positionals.length) throw new Error('Usage: video-vibe captions <beat[:variant]> ... [--project dir]')
-  for (const name of positionals) console.log(writeCaptions(path.resolve(values.project, 'public'), name))
+  const { positionals, values } = parseArgs({ args: argv, allowPositionals: true, options: { project: { type: 'string' } } })
+  if (values.project === undefined && existsSync('video-vibe.config.yaml')) {
+    const dir = path.join(generatedDir, 'tts')
+    const takes = (existsSync(dir) ? readdirSync(dir) : []).flatMap((f) => {
+      const key = takeFilePattern.exec(`tts/${f}`)?.groups?.key
+      return key && (!positionals.length || positionals.includes(key)) ? [path.join(dir, f)] : []
+    })
+    if (!takes.length) throw new Error(`No voice takes${positionals.length ? ` for ${positionals.join(', ')}` : ''} in ${dir}. Run video-vibe voice first.`)
+    for (const take of takes) {
+      const out = take.replace(/\.json$/u, '.vtt')
+      writeFileSync(out, toWebVtt(wordsToCaptions(parseFile(takeSchema, take).words)))
+      console.log(out)
+    }
+    return
+  }
+  if (!positionals.length) throw new Error('Usage: video-vibe captions [key ...]  or, in an older film,  captions <beat[:variant]> ... [--project dir]')
+  for (const name of positionals) console.log(writeCaptions(path.resolve(values.project ?? '.', 'public'), name))
 }

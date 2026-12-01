@@ -1,19 +1,20 @@
 {
-  "name": "video-vibe-template",
+  "name": "video-vibe-project",
   "private": true,
   "type": "module",
   "scripts": {
     "studio": "remotion studio",
     "render": "remotion render",
-    "record": "video-vibe-record .",
-    "voice": "video-vibe-voice ."
+    "record": "video-vibe record",
+    "voice": "video-vibe voice"
   },
   "dependencies": {
     "@lakeshore-labs/video-vibe": "git+https://github.com/Lakeshore-Labs/video-vibe.git#main",
-    "playwright": "~1.58.2",
+    "playwright": "~1.65.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "remotion": "4.0.535"
+    "remotion": "4.0.535",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@remotion/cli": "4.0.535",
