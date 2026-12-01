@@ -1,5 +1,5 @@
 import { createContext, useContext, type CSSProperties } from 'react'
-import { Easing } from 'remotion'
+import { Easing, staticFile } from 'remotion'
 import { defaultDarkTheme, defaultLightTheme, type SnapCnTheme } from './lib/snap-cn-ui/theme'
 import { createTimeline } from './timeline'
 import type { Recorded } from './artifacts'
@@ -7,8 +7,10 @@ import { z } from 'zod'
 
 // interpolate() held at its ends, as every part animates.
 export const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
-// A still image under public/, rather than a recording's id.
+// A still image, rather than a recording's id: a path in the public dir, or the URL of an image imported from assets/.
 export const isStill = (s: string) => /\.(png|jpe?g|webp)$/i.test(s)
+// Where a still loads from: an imported image's URL as it is, a path in the public dir with staticFile().
+export const stillSrc = (s: string) => /^(\/|[a-z][\w+.-]*:)/i.test(s) ? s : staticFile(s)
 
 const defaultPace = {
   transition: 0.7, // s: the overlap where one part hands over to the next

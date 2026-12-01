@@ -163,6 +163,7 @@ export const { Compositions } = createComposition({ video: 'example', beats: { e
 
 The parts:
 
+- `Bleed`, `Lift` and `Panel` take a recording's name as `src`, or a still: an image imported from `assets/` (`import catalog from '../../assets/catalog.png'`), or a path in `.video-vibe/`.
 - `Bleed` fills the frame with a recording under a camera:
   - `clips` are recording seconds played back to back.
   - `page` crops to part of the recording, and `fill` continues a short page.
