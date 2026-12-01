@@ -253,8 +253,8 @@ function adoptTakesOf(video: string) {
 // `video-vibe voice [video ...] [--draft | --preflight | --restore video/key]`, in a project: each line of
 // videos/<video>/narration.yaml, voiced into .video-vibe/tts/<hash8>.mp3 and .json (takeName), so a take is made once,
 // for every video that says the line, and reused while the line and voice stay the same. tts/<video>/takes.json names
-// each line's take for the current config, which is what the video plays: it is written before anything is voiced (for the lines whose take
-// exists) and after each new take, so it never names a take of another config. A draft is not made for a line whose
+// each line's take for the current config, which is what the video plays: it is written before anything is voiced
+// (for the lines whose take exists) and after each new take, so it never names a take of another config. A draft is not made for a line whose
 // named take is a paid take of the same text; that take stays named.
 export async function voice(argv: string[]) {
   const usage = 'Usage: video-vibe voice [video ...] [--draft | --preflight | --restore video/key], in a project (where video-vibe.config.yaml is)'
@@ -266,9 +266,9 @@ export async function voice(argv: string[]) {
   const config = draft ? undefined : readConfig().voice
   if (!draft && !config) throw new Error('Configure voice.id in video-vibe.config.yaml, or use --draft.')
   const at = (file: string) => path.join(generatedDir, file)
+  if (preflight && config) return preflightVoice(config)
   adoptVideoTakes()
   const current = (video: string) => existsSync(at(ttsFiles(video).takes)) ? parseFile(takesSchema, at(ttsFiles(video).takes)) : {}
-  if (preflight && config) return preflightVoice(config)
   if (restore.length && config) {
     // The current take's audio, downloaded again from its ElevenLabs history item (0 credits); its timings are on disk.
     for (const name of restore) {
