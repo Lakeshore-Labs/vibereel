@@ -190,6 +190,7 @@ The parts:
 - `Title` and `Headline` set *accented* titles that never overflow (`fitText`). With `wrap`, a `Headline`'s (or `Title`'s) lines wrap within its width at its size instead, for copy laid out for a column.
 - `Captions` lights the spoken word.
 - `Cursor` adds an optional click sound (`theme.sound.click`).
+- `Live` films the product's own React components instead of a recording: import them from its source, fake its data layer in memory, and drive them with acts at frames (`click`, `dblclick`, `typeText`, `point`, `run`). Every act up to a frame has run, and the components have settled (`idle`, `ready`), before the frame is taken; a seek backwards mounts them again and replays, so every frame is the same however it is reached. The cursor travels to each act's element and clicks as it runs. Freeze the components' CSS animations and transitions in the project's CSS.
 - `Shot`, `Panel` and `SideBySide` frame a recording as a window or a card.
 
 `BleedStudio` and `LiftStudio` (from `/studio`, Studio only) register one shot with its zod schema, so Studio's props panel edits its clips, camera, covers and marks live.
