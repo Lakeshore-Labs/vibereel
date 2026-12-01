@@ -1,5 +1,5 @@
 import { Fragment, useMemo, type ComponentType, type ReactNode } from 'react'
-import { Composition, Sequence, staticFile } from 'remotion'
+import { Composition, Folder, Sequence, staticFile } from 'remotion'
 import type { Word } from './artifacts'
 import { createFilm, type Beat, type Props, type Recs } from './film'
 import { Music } from './music'
@@ -64,12 +64,15 @@ export function createComposition({ video, beats, versions, style = defaultFilmS
     )
   }
 
-  const Compositions = () => <>{Object.keys(film.lists).map(version => (
-    <Composition key={version} id={version} component={Video}
+  // Each version is the composition of its name. Each beat alone (`beat-<id>`, `beat-<id>-<variant>`) is
+  // `<video>-beat-<id>…`, so videos that share a beat do not register the same id. A video's compositions are in a
+  // Studio folder of its name.
+  const Compositions = () => <Folder name={video}>{Object.keys(film.lists).map(version => (
+    <Composition key={version} id={Object.hasOwn(versions, version) ? version : `${video}-${version}`} component={Video}
       defaultProps={{ version, recs: {}, voices: [], music: [] } satisfies Props}
       calculateMetadata={({ props }: { props: Props }) => film.metadata(props)}
       durationInFrames={1} fps={FPS} width={output.width} height={output.height} />
-  ))}</>
+  ))}</Folder>
   return { ...film, Video, Compositions }
 }
 

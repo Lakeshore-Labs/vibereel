@@ -158,7 +158,7 @@ export const { Compositions } = createComposition({ video: 'example', beats: { e
 - `beat(id, title, line, parts, recordings, variants?)`: `parts` returns the beat's parts. `recs` holds each named recording's `events.json` once it is recorded.
 - A part's `say` phrases are the line, in order. Each plays from the take where it is said, and the part lasts as long as its words. A phrase the take does not say fails the render, naming the beat and the phrase.
 - The beat plays the take `tts/<video>/takes.json` names for its line, while that take says it.
-- `createComposition({ video, beats, versions, style, output })` registers one composition per version and one per beat (`beat-<id>`). `video` is the video's directory name, whose takes are in `tts/<video>/`.
+- `createComposition({ video, beats, versions, style, output })` registers one composition per version, and one per beat alone, `<video>-beat-<id>` (`<video>-beat-<id>-<variant>` with a variant line), in a Studio folder named `<video>`. Several videos can share a beat: each registers its own. `video` is the video's directory name, whose takes are in `tts/<video>/`.
 
 The parts:
 

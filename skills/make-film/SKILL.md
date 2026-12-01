@@ -48,7 +48,7 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
 - Titles: `Title` and `Headline`; `*word*` accents a word. They shrink to fit by themselves.
 - Any other component is plain Remotion: `npx shadcn@latest add @snapcn/<name>` installs into `components/`. Use only names listed at <https://snapcn.dev/llms.txt>.
 - Keep the look in the config's `theme`: `mode`, `font`, `palette`, `pace`, `sound`, `cue`. Keep logos, fonts and music in `assets/`, imported from the video.
-- A version is an audience's list of beats (`{ tour: ['intro', 'ask:short'] }`, where `ask:short` plays beat `ask` with the variant line `short`, given as `beat(…, recordings, { short: narration['ask.short'] })`). Every beat also renders alone as `beat-<id>`.
+- A version is an audience's list of beats (`{ tour: ['intro', 'ask:short'] }`, where `ask:short` plays beat `ask` with the variant line `short`, given as `beat(…, recordings, { short: narration['ask.short'] })`). Every beat also renders alone as `<slug>-beat-<id>`.
 
 ## Voice
 
