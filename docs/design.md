@@ -32,7 +32,7 @@ A TypeScript library and CLI for narrated product videos of real web apps: scrip
 
 ```
 recordings/*.yaml ──record (Playwright)──▶ capture: raw.mp4 + events.json ─┐
-narration (in video.tsx) ──voice (provider)──▶ take: mp3 + segments/words ─┼─▶ video.tsx (Remotion composition) ──render──▶ mp4 ──master──▶ final mp4
+narration.yaml ──voice (provider)──▶ take: mp3 + words ──────────────────────┼─▶ video.tsx (Remotion composition) ──render──▶ mp4 ──master──▶ final mp4
 video-vibe.config.yaml (theme, voice, defaults) ───────────────────────────┘
 ```
 
@@ -45,11 +45,11 @@ Entry points (one package, subpath exports):
 
 **Project config** `video-vibe.config.yaml`: theme (snapcn theme tokens + fonts), voice (provider, voice id, model, settings, pronunciations), defaults (fps, size, baseUrl). `$VAR` from env.
 
-**Recording** `recordings/<name>.yaml`: webreel's step vocabulary verbatim (vercel-labs/webreel, Apache-2.0): `url`, `steps` (click, type, key, scroll, hover, drag, select, wait, moveTo, navigate, pause, screenshot; targets by text/selector/within; `label`; `include`), plus `redact` (selectors) and `expect` (assertions). Our extensions go through `defineStep({ action, schema, run })`, the same API as the built-ins (two implementations exist: webreel actions and ours, e.g. wait-with-reload).
+**Recording** `recordings/<name>.yaml`: webreel's step vocabulary (vercel-labs/webreel, Apache-2.0): `url`, `steps` (click, type, key, scroll, hover, drag, select, wait, moveTo, navigate, pause; targets by text/selector/within; `label`; `include`), plus `redact` (selectors) and `expect` (assertions). webreel's `screenshot` is left out: a still taken by the page would bypass the take's redaction (stills come from the footage, with `remotion still`). Our extensions go through `defineStep({ action, schema, run })`, the same API as the built-ins (two implementations exist: webreel actions and ours, e.g. wait-with-reload).
 
 **Capture sidecar** `events.json`: viewport, duration, per labelled step start/end time and target rect, clicks. Written by our recorder (Playwright's trace format is internal, not a public format).
 
-**Voice take sidecar** `<slug>-<hash8>.json`: segments (id, start, end), words (for captions), provider, voice, model, ElevenLabs history id.
+**Voice take sidecar** `tts/<video>/<key>-<hash8>.json`: the line, its words (start, end), seconds, provider, voice, model, ElevenLabs history id, when it was made. **Takes index** `tts/<video>/takes.json`: each narration key's take for the current config. (With segments, later: segments (id, start, end) join the sidecar.)
 
 ## 6. The video: TSX
 
@@ -81,14 +81,14 @@ export default (
 - **Record at the output size** (device scale factor 1, 1920x1080 viewport or the configured size). Removes the `sized()` hi-DPI helper.
 - **Redact while recording** (R7, fix at source): `redact` selectors hidden via an injected style rule before frames are captured (or Playwright's `mask` where screenshots are used). Render-time covers remain only for imported footage. Removes `LiveCovers` for recorded footage.
 - Sign-in: Playwright `storageState` (saved by `playwright codegen --save-storage` or a shared `include` step); no custom login command.
-- `import` brings external footage in as a capture (with `redact` boxes applied at render, since it was not recorded by us).
+- Later, if needed: `import` brings external footage in as a capture (with `redact` boxes applied at render, since it was not recorded by us).
 
 ## 8. Voice
 
 - Provider interface: the Vercel AI SDK (`ai`) `generateSpeech` with `@ai-sdk/elevenlabs`, not one of ours. Its ElevenLabs provider already passes with-timestamps alignment (returned in providerMetadata), request stitching (previous/next text and request ids), pronunciation dictionary locators, voice settings and text normalisation. Other speech providers swap in; `transcribe` covers local/remote word timings; the same provider also does music and sound effects. Free drafts: macOS `say` as a small custom AI SDK speech provider (the SDK's provider spec), so drafts and paid takes go through one call. Check: whether the ElevenLabs history id is reachable from the response headers the SDK returns.
 - **Cues by segment, not by string matching** (R6): narration is a list of segments; each segment is synthesized separately with ElevenLabs request stitching (`previousText`/`nextText`/`previousRequestIds` in the official SDK) so prosody stays continuous, and a cue's time is its segment's start in the joined audio. Removes the phrase matcher and its number normalisation (the r1 silent-audio bug class). Drafts get exact cue times the same way (segment durations), no estimated word timings.
 - Word timings (captions only): ElevenLabs `convertWithTimestamps` alignment; drafts via `@remotion/install-whisper-cpp` or no captions in drafts.
-- Cache (R8): key sha256 of {segment text after pronunciations, previous/next text, provider, voice, model, settings}; files `<slug>-<hash8>.mp3/.json` (manim-voiceover's scheme). Same key = reuse. Pronunciations via ElevenLabs pronunciation dictionaries.
+- Cache (R8): one take per narration line today, key sha256 of {line after pronunciations, provider, voice, model, settings} (a draft: say's voice and rate); files `tts/<video>/<key>-<hash8>.mp3/.json` (manim-voiceover's scheme), namespaced by video so a key names one line. Same key = reuse, so reverting the config re-uses the earlier take for free. `voice` writes `tts/<video>/takes.json`, the take for each key under the current config, before voicing anything (for the takes that exist) and after each new take; the video plays only the take it names, and only while that take says the beat's line, so a stale take never plays. `captions [video ...]` and `voice --restore <video>/<key>` act on those named takes. With segments (later) the key adds previous/next text. Pronunciations via ElevenLabs pronunciation dictionaries, cached in `tts/pronunciation.json`.
 
 ## 9. Rendering, captions, theme, review
 
@@ -99,22 +99,34 @@ export default (
 
 ## 10. Project layout (researched; each piece follows a named convention)
 
+`video-vibe init [dir]` writes the authored files; the tools write `.video-vibe/` and `out/`.
+
 ```
 <project>/
-  video-vibe.config.yaml          # theme, voice, defaults          (webreel.config.json, manim.cfg)
-  remotion.ts                     # Remotion entry listing the videos (Remotion's own entry; `init` writes it)
+  video-vibe.config.yaml          # theme, voice, defaults (fps, size, baseUrl: $APP_ORIGIN); $VAR from the environment
+                                  # or .env                                         (webreel.config.json, manim.cfg)
+  remotion.ts                     # Remotion entry registering each video's Compositions (Remotion's own entry)
+  remotion.config.ts              # entry, public dir .video-vibe/, YAML imported as data, the @/ alias (Remotion config)
+  modules.d.ts                    # types for *.yaml and asset (png, svg, mp3) imports
+  package.json, tsconfig.json, pnpm-workspace.yaml
   components.json  components/    # shadcn/snapcn and project components (shadcn convention)
-  assets/                         # logo, fonts, music                (Hugo assets/)
+  assets/                         # logo, fonts, music, imported by the videos       (Hugo assets/)
   recordings/<name>.yaml          # webreel steps; include/ for shared steps (webreel include, demo-maker fragments)
-  videos/<slug>/video.tsx         # the video; one-off assets beside it (Hugo leaf bundle)
-  .video-vibe/                    # generated, gitignored             (webreel .webreel/)
-    captures/<recording>/raw.mp4, events.json
-    auth/<app>.json               # storageState                      (Playwright .auth)
-    tts/<slug>-<hash8>.mp3/.json  #                                   (manim-voiceover)
-  out/                            # renders, gitignored               (Remotion out/)
-  .env.example                    # .env gitignored
+  videos/<video>/video.tsx        # the video: createComposition({ video: '<video>', … }); one-off assets beside it
+                                  #                                                   (Hugo leaf bundle)
+  videos/<video>/narration.yaml   # each beat's line by narration key (<beat> or <beat>.<variant>); voiced by
+                                  # `voice`, imported by video.tsx
+  .auth/<name>.json               # Playwright storageState sign-ins, gitignored; outside .video-vibe/, so never
+                                  # bundled or served                                   (Playwright .auth)
+  .video-vibe/                    # generated, gitignored; Remotion's public dir      (webreel .webreel/)
+    captures/<recording>/raw.mp4, events.json   (failed.json while a take is incomplete or failed)
+    tts/<video>/<key>-<hash8>.mp3, .json, .vtt  #                                   (manim-voiceover)
+    tts/<video>/takes.json        # each key's take for the current config: the one the video plays
+    tts/pronunciation.json        # the ElevenLabs pronunciation dictionary's id, version and rules
+  out/                            # renders, gitignored                               (Remotion out/)
+  .gitignore, .env.example        # .env gitignored; .env.example lists ELEVENLABS_API_KEY and APP_ORIGIN
 ```
-No lockfile: generated files are plain files at predictable paths, so DVC can be added later (dvc.yaml stages over these commands, dvc.lock, remote storage) without our code. `clean` removes out/ only, unless told otherwise.
+The video reads only what it renders from the config (the theme and frame defaults), so the voice config and the app's origin (`$APP_ORIGIN`, in `.env`) never reach a bundle. The recorder stages its frames in the OS temp dir, never in the project. No lockfile: generated files are plain files at predictable paths, so DVC can be added later (dvc.yaml stages over these commands, dvc.lock, remote storage) without our code.
 
 ## 11. Borrowed vs ours
 

@@ -12,13 +12,14 @@ export const captureFiles = (recording: string) => {
   const dir = `captures/${recording}`
   return { dir, video: `${dir}/raw.mp4`, events: `${dir}/events.json`, failed: `${dir}/failed.json` }
 }
-// A voice take of a narration line: tts/<key>-<hash8>.mp3 and .json (takeSchema), and the .vtt captions written from it.
-// The hash is of what makes the audio (src/node/voice.ts), so an unchanged line is never voiced again.
-export const ttsFiles = (key: string, hash8: string) => {
-  const base = `tts/${key}-${hash8}`
-  return { audio: `${base}.mp3`, take: `${base}.json`, captions: `${base}.vtt` }
+// A video's voice takes are in tts/<video>/ (<video>: its videos/<video>/ directory). A take of a narration line is
+// <key>-<hash8>.mp3 and .json (takeSchema), and the .vtt captions written from it; the hash is of what makes the audio
+// (src/node/voice.ts), so an unchanged line is never voiced again. takes.json (takesSchema) names, for each line, the
+// take that matches the current narration and voice config: that is the take a video plays.
+export const ttsFiles = (video: string) => {
+  const dir = `tts/${video}`
+  return { dir, takes: `${dir}/takes.json`, take: (name: string) => ({ audio: `${dir}/${name}.mp3`, take: `${dir}/${name}.json`, captions: `${dir}/${name}.vtt` }) }
 }
-export const takeFilePattern = /^tts\/(?<key>[\w-][\w.-]*)-(?<hash>[0-9a-f]{8})\.json$/u
 
 // One logged moment of a take: a mark, a click (x, y: its point), a terminal command, or (from the steps recorder)
 // a step, with its end and its target's rect in the recording's CSS px.
@@ -59,6 +60,9 @@ export const takeSchema = z.object({
   history: z.string().exactOptional().describe('ElevenLabs history item: --restore downloads the audio again for free'),
   made: z.iso.datetime(),
 })
+
+// tts/<video>/takes.json: narration key → the current take's name, <key>-<hash8>.
+export const takesSchema = z.record(z.string(), z.string().regex(/^[\w-][\w.-]*-[0-9a-f]{8}$/u))
 
 export const failedSchema = z.object({ message: z.string().exactOptional() })
 

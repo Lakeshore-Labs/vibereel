@@ -10,4 +10,4 @@ voice:
 defaults:
   fps: 30
   size: { width: 1920, height: 1080 }
-  baseUrl: https://example.com
+  baseUrl: $APP_ORIGIN # the app's origin, from .env: it stays out of the videos and the repo

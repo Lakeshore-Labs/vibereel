@@ -1,7 +1,7 @@
 import { getStaticFiles, staticFile } from 'remotion'
 import { z } from 'zod'
 import type { Part } from './timeline'
-import { captureFiles, failedSchema, recordedSchema, takeFilePattern, takeSchema, type Recorded, type Word } from './artifacts'
+import { captureFiles, failedSchema, recordedSchema, takeSchema, takesSchema, ttsFiles, type Recorded, type Word } from './artifacts'
 
 export type BeatProps = { beat: Beat; recs: Recs; recorded?: Recorded | undefined }
 
@@ -14,17 +14,17 @@ export type Recs = Record<string, Recorded>
 // Both the beat start and its ordered part starts are absolute frames of the composition.
 export type Segment = { beat: string; variant?: string; startFrame: number; parts: number[] }
 // voices: each beat's voice-over words when a take says the line it plays now, and audio: that take's file
-// (tts/<key>-<hash8>.mp3); music: each beat's cue, public/<id>/music.mp3,
+// (tts/<video>/<key>-<hash8>.mp3); music: each beat's cue, public/<id>/music.mp3,
 // when music.json says it fits the beat.
 export type Props = { version: string; recs: Recs; voices: (Word[] | null)[]; audio?: (string | null)[]; music: (string | null)[]; segments?: Segment[] }
 
-// Whether the public dir has a file, and every file in it: the Studio and a render list them; a Player, which
-// cannot, passes its own.
+// Whether the public dir has a file: the Studio and a render list it; a Player, which cannot, passes its own.
 type Has = (file: string) => boolean
-const staticNames = () => getStaticFiles().map((f) => f.name)
-const studio: Has = (file) => staticNames().includes(file)
+const studio: Has = (file) => getStaticFiles().some((f) => f.name === file)
 
+// `video`: the video's directory name (videos/<video>/), whose takes are in tts/<video>/.
 export type FilmConfig = {
+  video: string
   beats: Record<string, Beat>
   versions: Record<string, string[]>
   fps: number
@@ -70,19 +70,10 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
     ])),
   }
 
-  // The take of the beat's line (its narration key: its id, or `<id>.<variant>`): of tts/<key>-<hash8>.json saying it,
-  // a paid take before a draft, then the newest.
-  const takeOf = async (b: Beat, files: string[], read: (file: string) => Promise<unknown>) => {
-    const key = b.variant ? `${b.id}.${b.variant}` : b.id
-    const takes = await Promise.all(files.filter((f) => takeFilePattern.exec(f)?.groups?.key === key)
-      .map(async (f) => ({ audio: f.replace(/\.json$/u, '.mp3'), take: takeSchema.parse(await read(f)) })))
-    const [best] = takes.filter((t) => t.take.text.trim() === b.line && files.includes(t.audio))
-      .sort((x, y) => Number(x.take.provider === 'say') - Number(y.take.provider === 'say') || y.take.made.localeCompare(x.take.made))
-    return best && { audio: best.audio, words: best.take.words }
-  }
+  const tts = ttsFiles(config.video)
 
-  // Every file is parsed with its schema; `has`, `read` and `files` stand in for the public dir in a Player or a test.
-  async function metadata(props: Props, has: Has = studio, read: (file: string) => Promise<unknown> = readAsset, files: () => string[] = staticNames) {
+  // Every file is parsed with its schema; `has` and `read` stand in for the public dir in a Player or a test.
+  async function metadata(props: Props, has: Has = studio, read: (file: string) => Promise<unknown> = readAsset) {
     const load = async <S extends z.ZodType>(schema: S, file: string): Promise<z.output<S> | null> => has(file) ? schema.parse(await read(file)) : null
     const list = lists[props.version]
     if (!list) throw new Error(`no version "${props.version}"`)
@@ -94,9 +85,15 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
       const recording = await load(recordedSchema, paths.events)
       if (recording) recs[id] = recording
     }))
-    const listed = files()
+    // Each beat plays the take tts/<video>/takes.json names for its narration key (its id, or `<id>.<variant>`): the
+    // take of the current narration and voice config, written by `video-vibe voice`. One that says another line (the
+    // narration changed since) is not played.
+    const current = await load(takesSchema, tts.takes) ?? {}
     const scenes = await Promise.all(list.map(async b => {
-      const take = await takeOf(b, listed, read)
+      const name = current[b.variant ? `${b.id}.${b.variant}` : b.id]
+      const files = name === undefined ? undefined : tts.take(name)
+      const made = files && has(files.audio) ? await load(takeSchema, files.take) : null
+      const take = files && made?.text.trim() === b.line ? { audio: files.audio, words: made.words } : undefined
       const { len, partStarts } = 'measure' in config ? config.measure(b, take?.words ?? null, recs) : { len: config.length(b, take?.words ?? null, recs), partStarts: [] }
       return { b, take, len, partStarts }
     }))

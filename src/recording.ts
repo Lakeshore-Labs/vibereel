@@ -2,7 +2,8 @@
 // step vocabulary (vercel-labs/webreel, Apache-2.0: https://webreel.dev/schema/v1.json and
 // packages/webreel/src/lib/types.ts), as zod; field names and meanings are webreel's. We execute them with our own
 // Playwright recorder (src/node/record.ts, src/node/steps.ts), which also logs each step's start and end and its
-// target's rect. Ours, beside webreel's: `wait.reload`, `redact` and `expect`.
+// target's rect. Ours, beside webreel's: `wait.reload`, `redact` and `expect`. webreel's `screenshot` is left out: a
+// still of the page would bypass the take's redaction; take stills from the footage (remotion still) instead.
 import { z } from 'zod'
 
 const label = z.string().min(1).exactOptional().describe('Names the step: its start and end are logged in events.json under this name')
@@ -34,13 +35,12 @@ const waitStep = z.object({
   label, delay, description,
 })
 const moveToStep = z.object({ action: z.literal('moveTo'), ...targetFields, label, delay, description })
-const screenshotStep = z.object({ action: z.literal('screenshot'), output: z.string().min(1), label, delay, description })
 const navigateStep = z.object({ action: z.literal('navigate'), url: z.string().min(1), label, delay, description })
 const hoverStep = z.object({ action: z.literal('hover'), ...targetFields, label, delay, description })
 const selectStep = z.object({ action: z.literal('select'), ...targetFields, value: z.string(), label, delay, description })
 
 export const stepSchema = z.discriminatedUnion('action', [
-  pauseStep, clickStep, keyStep, dragStep, typeStep, scrollStep, waitStep, moveToStep, screenshotStep, navigateStep, hoverStep, selectStep,
+  pauseStep, clickStep, keyStep, dragStep, typeStep, scrollStep, waitStep, moveToStep, navigateStep, hoverStep, selectStep,
 ]).superRefine((step, ctx) => {
   // webreel's runner requires a target for these; wait needs one too (there is nothing else to wait for).
   if ((step.action === 'click' || step.action === 'moveTo' || step.action === 'hover' || step.action === 'wait' || step.action === 'select') && !needsTarget(step)) {

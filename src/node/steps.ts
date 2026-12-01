@@ -25,10 +25,12 @@ const locate = (page: Page, target: Target): Locator => locateAll(page, target).
 
 const describe = (t: Target) => [t.selector && `selector ${JSON.stringify(t.selector)}`, t.text !== undefined && `text ${JSON.stringify(t.text)}`, t.within && `within ${JSON.stringify(t.within)}`].filter(Boolean).join(' ')
 
+// The target's rect as it will be acted on: visible, and scrolled into view first (as Playwright's actions do).
 async function rectOf(locator: Locator, target: Target) {
   await locator.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {
     throw new Error(`No visible element for ${describe(target)}`)
   })
+  await locator.scrollIntoViewIfNeeded()
   const box = await locator.boundingBox()
   if (!box) throw new Error(`No visible element for ${describe(target)}`)
   return { x: box.x, y: box.y, w: box.width, h: box.height }
@@ -42,23 +44,27 @@ const resolveUrl = (url: string, base: string | undefined) => {
 
 const modifierKeys = new Map<string, 'Alt' | 'Control' | 'Meta' | 'Shift'>([['ctrl', 'Control'], ['control', 'Control'], ['shift', 'Shift'], ['alt', 'Alt'], ['meta', 'Meta'], ['cmd', 'Meta']])
 
-// Runs one step. Returns its target's rect and, for a click, its point.
-async function runStep(step: Step, page: Page, base: string | undefined, dir: string): Promise<{ rect?: Rect; point?: { x: number; y: number } }> {
+// Runs one step. Returns its target's rect, for a click its point, and `t`: the moment just before the action, once
+// its target is ready (a click is logged when it happens, not when its target started to be waited for).
+async function runStep(step: Step, page: Page, base: string | undefined, now: () => number): Promise<{ t?: number; rect?: Rect; point?: { x: number; y: number } }> {
+  const ready = async (locator: Locator, target: Target) => {
+    const rect = await rectOf(locator, target)
+    return { rect, t: now() }
+  }
   switch (step.action) {
     case 'pause':
       await page.waitForTimeout(step.ms)
       return {}
     case 'click': {
       const locator = locate(page, step)
-      const rect = await rectOf(locator, step)
       const modifiers = (step.modifiers ?? []).map((m) => {
         const key = modifierKeys.get(m.toLowerCase())
         if (!key) throw new Error(`Unknown modifier "${m}" (use ${[...modifierKeys.keys()].join(', ')})`)
         return key
       })
-      const point = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 }
+      const { rect, t } = await ready(locator, step)
       await locator.click(modifiers.length ? { modifiers } : {})
-      return { rect, point }
+      return { t, rect, point: { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } }
     }
     case 'key': {
       if (typeof step.target === 'string') await page.locator(step.target).first().focus()
@@ -69,9 +75,9 @@ async function runStep(step: Step, page: Page, base: string | undefined, dir: st
     case 'drag': {
       const from = locate(page, step.from)
       const to = locate(page, step.to)
-      const rect = await rectOf(from, step.from)
+      const { rect, t } = await ready(from, step.from)
       await from.dragTo(to)
-      return { rect }
+      return { t, rect }
     }
     case 'type': {
       const delay = step.charDelay ?? 45
@@ -80,10 +86,10 @@ async function runStep(step: Step, page: Page, base: string | undefined, dir: st
         return {}
       }
       const locator = locate(page, { selector: step.selector, within: step.within })
-      const rect = await rectOf(locator, { selector: step.selector })
+      const { rect, t } = await ready(locator, { selector: step.selector })
       await locator.click()
       await locator.pressSequentially(step.text, { delay })
-      return { rect, point: { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } }
+      return { t, rect, point: { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } }
     }
     case 'scroll': {
       const by = { left: step.x ?? 0, top: step.y ?? 0 }
@@ -117,22 +123,19 @@ async function runStep(step: Step, page: Page, base: string | undefined, dir: st
     case 'moveTo':
     case 'hover': {
       const locator = locate(page, step)
-      const rect = await rectOf(locator, step)
+      const { rect, t } = await ready(locator, step)
       if (step.action === 'hover') await locator.hover()
       else await page.mouse.move(rect.x + rect.w / 2, rect.y + rect.h / 2, { steps: 12 })
-      return { rect }
+      return { t, rect }
     }
-    case 'screenshot':
-      await page.screenshot({ path: path.resolve(dir, step.output) })
-      return {}
     case 'navigate':
       await page.goto(resolveUrl(step.url, base), { waitUntil: 'domcontentloaded' })
       return {}
     case 'select': {
       const locator = locate(page, step)
-      const rect = await rectOf(locator, step)
+      const { rect, t } = await ready(locator, step)
       await locator.selectOption(step.value)
-      return { rect }
+      return { t, rect }
     }
   }
 }
@@ -154,18 +157,17 @@ export async function openRecording(page: Page, recording: Recording, base: stri
 }
 
 // Runs the steps, logging each on `now`'s clock, then the expect checks (while still recording); returns their results.
-// `dir`: where a screenshot step's output is relative to.
-export async function runSteps(page: Page, id: string, recording: Recording, base: string | undefined, dir: string, now: () => number, log: (event: RecordedEvent) => void): Promise<ExpectResult[]> {
+export async function runSteps(page: Page, id: string, recording: Recording, base: string | undefined, now: () => number, log: (event: RecordedEvent) => void): Promise<ExpectResult[]> {
   for (const [i, step] of recording.steps.entries()) {
-    const t = now()
+    const start = now()
     let result
     try {
-      result = await runStep(step, page, base, dir)
+      result = await runStep(step, page, base, now)
     } catch (error) {
       throw new Error(`${id}: step ${i + 1} (${step.action}${step.label ? ` "${step.label}"` : ''}) failed: ${messageOf(error)}`, { cause: error })
     }
     log({
-      t, end: now(), type: 'step', action: step.action, name: step.label ?? `step-${i + 1}`,
+      t: result.t ?? start, end: now(), type: 'step', action: step.action, name: step.label ?? `step-${i + 1}`,
       ...(result.rect && { rect: result.rect }),
       ...(result.point && { x: result.point.x, y: result.point.y }),
     })

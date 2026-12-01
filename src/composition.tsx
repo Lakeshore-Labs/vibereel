@@ -7,7 +7,9 @@ import { FilmProviders } from './studio'
 import { Parts } from './scene'
 import { defaultFilmStyle, type FilmStyle } from './style'
 
+// `video`: the video's directory name, videos/<video>/; its voice takes are .video-vibe/tts/<video>/.
 export type CompositionOptions = {
+  video: string
   beats: Record<string, Beat>
   versions: Record<string, string[]>
   style?: FilmStyle
@@ -16,7 +18,7 @@ export type CompositionOptions = {
   Wrapper?: ComponentType<{ children: ReactNode }>
 }
 
-export function createComposition({ beats, versions, style = defaultFilmStyle,
+export function createComposition({ video, beats, versions, style = defaultFilmStyle,
   output = { width: style.layout.W, height: style.layout.H }, Background, Wrapper = Fragment }: CompositionOptions) {
   const { FPS, layout, motion: { OV }, hold, sound, timing } = style
   const resolve = (beat: Beat, recs: Recs, words?: Word[] | null) =>
@@ -25,7 +27,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
     const { parts } = resolve(beat, recs, words)
     return { len: timing.partsLength(parts), partStarts: timing.place(parts).map((p) => p.at) }
   }
-  const film = createFilm({ beats, versions, fps: FPS, overlap: OV, musicTail: sound.tail, measure })
+  const film = createFilm({ video, beats, versions, fps: FPS, overlap: OV, musicTail: sound.tail, measure })
   const scale = Math.min(output.width / layout.W, output.height / layout.H)
 
   const Video = ({ version, recs, voices, audio = [], music }: Props) => {

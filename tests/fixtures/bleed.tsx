@@ -24,7 +24,7 @@ const end = beat('end', 'End', '', ({ recs }) => [{
   </>,
 }], ['page'])
 
-const { Compositions } = createComposition({ style, beats: { shot, end }, versions: { all: ['shot', 'end'] }, output: { width: 640, height: 360 } })
+const { Compositions } = createComposition({ video: 'bleed', style, beats: { shot, end }, versions: { all: ['shot', 'end'] }, output: { width: 640, height: 360 } })
 // Studio-editable shots: their props panels are bleedSchema's and liftSchema's forms.
 registerRoot(() => <>
   <Compositions />

@@ -4,7 +4,8 @@
 // A take with redactions is captured as screenshots masked inside Chrome instead, because the screencast cannot mask.
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { chromium, type Browser, type Locator, type Page } from 'playwright'
 import type { ExpectResult, RecordedEvent } from '../artifacts'
@@ -25,7 +26,7 @@ const fps = 60
 type Viewport = { width: number; height: number }
 
 // A recording file to record: `out` is its captures/<id>/ directory; `retry` the command that records it again.
-type Take = { id: string; file: string; recording: Recording & { viewport: Viewport }; base: string | undefined; out: string; retry: string; storageState: string | undefined }
+type Take = { id: string; recording: Recording & { viewport: Viewport }; base: string | undefined; out: string; retry: string; storageState: string | undefined }
 type Attempt = { take: Take; stage: string; redacted: boolean }
 
 const shellArg = (s: string) => (/^[\w./-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\\''") + "'")
@@ -44,7 +45,7 @@ export async function recordFiles(files: string[]): Promise<boolean> {
     const storageState = recording.auth === undefined ? undefined : path.join(root, authDir, `${recording.auth}.json`)
     if (storageState && !existsSync(storageState)) throw new Error(`${file}: no sign-in at ${path.relative(root, storageState)}. Save one with: npx playwright codegen --save-storage=${path.relative(root, storageState)} <url>`)
     return {
-      id, file: path.resolve(file), recording: { ...recording, viewport: recording.viewport ?? defaults.size }, base: recording.baseUrl ?? (process.env.HOST_ORIGIN || defaults.baseUrl),
+      id, recording: { ...recording, viewport: recording.viewport ?? defaults.size }, base: recording.baseUrl ?? (process.env.HOST_ORIGIN || defaults.baseUrl),
       out: path.join(root, generatedDir, captureFiles(id).dir), retry: `video-vibe record ${shellArg(file)}`, storageState,
     }
   })
@@ -54,7 +55,7 @@ export async function recordFiles(files: string[]): Promise<boolean> {
     for (const take of takes) {
       attempt = { take, stage: 'starting Chrome', redacted: false }
       browser ??= await chromium.launch({ channel: 'chrome', headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
-      await record(take, browser, root, attempt)
+      await record(take, browser, attempt)
       rmSync(path.join(take.out, 'failed.json'), { force: true })
     }
     return true
@@ -82,19 +83,21 @@ function writeTakeMarker(take: Take, detail: string) {
 
 const removeTake = (take: Take) => { for (const f of ['raw.mp4', 'events.json']) rmSync(path.join(take.out, f), { force: true }) }
 
-async function record(take: Take, browser: Browser, root: string, attempt: Attempt) {
+async function record(take: Take, browser: Browser, attempt: Attempt) {
   const { viewport } = take.recording
   writeTakeMarker(take, 'has not completed')
   removeTake(take)
-  // Staging frames can include private application content and must never be served from the public dir.
-  const shots = mkdtempSync(path.join(root, '.record-'))
+  // Staged frames can hold unmasked application content: they stay in the OS temp dir, never in the project, even if
+  // the process dies. Only the encoded (masked) footage is copied into the captures directory.
+  const shots = mkdtempSync(path.join(tmpdir(), 'video-vibe-record-'))
   const phone = viewport.width < 600
   attempt.stage = 'opening the recording page'
   const context = await browser.newContext({ ...(take.storageState ? { storageState: take.storageState } : {}), viewport, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone })
   try {
     const summary = await capture(take, await context.newPage(), shots, attempt)
-    renameSync(path.join(shots, 'footage.mp4'), path.join(take.out, 'raw.mp4'))
-    renameSync(path.join(shots, 'events.json'), path.join(take.out, 'events.json'))
+    // Copied, not renamed: the temp dir may be on another disk. failed.json ("has not completed") stands until both are in.
+    copyFileSync(path.join(shots, 'footage.mp4'), path.join(take.out, 'raw.mp4'))
+    copyFileSync(path.join(shots, 'events.json'), path.join(take.out, 'events.json'))
     console.log(`${take.id}: ${summary}`)
   } finally {
     try { await context.close() } finally {
@@ -120,7 +123,7 @@ async function capture(take: Take, page: Page, shots: string, attempt: Attempt) 
   let end = 0
   let expects: ExpectResult[] = []
   const actions = async () => {
-    expects = await runSteps(page, take.id, recording, take.base, path.dirname(take.file), t, (event) => {
+    expects = await runSteps(page, take.id, recording, take.base, t, (event) => {
       if (event.type === 'step' && !/^step-\d+$/.test(event.name)) firstMark ??= event.t
       events.push(event)
     })

@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createTikTokStyleCaptions, type Caption } from '@remotion/captions'
-import { generatedDir, takeFilePattern, takeSchema, type Word } from '../artifacts'
+import { generatedDir, takeSchema, takesSchema, ttsFiles, type Word } from '../artifacts'
 import { parseFile } from './load'
 
 const sentenceEnd = /[.!?]["”’)]?$/u
@@ -39,18 +39,19 @@ export function toWebVtt(captions: Caption[], { combineMs = 3000, silenceMs = 60
   return ['WEBVTT', ...cues].join('\n\n') + '\n'
 }
 
-// `video-vibe captions [key ...]` in a project: .video-vibe/tts/<key>-<hash8>.vtt beside each take (of the keys
-// given, or all).
-export function captions(keys: string[]) {
-  const dir = path.join(generatedDir, 'tts')
-  const takes = (existsSync(dir) ? readdirSync(dir) : []).flatMap((f) => {
-    const key = takeFilePattern.exec(`tts/${f}`)?.groups?.key
-    return key && (!keys.length || keys.includes(key)) ? [path.join(dir, f)] : []
-  })
-  if (!takes.length) throw new Error(`No voice takes${keys.length ? ` for ${keys.join(', ')}` : ''} in ${dir}. Run video-vibe voice first.`)
-  for (const take of takes) {
-    const out = take.replace(/\.json$/u, '.vtt')
-    writeFileSync(out, toWebVtt(wordsToCaptions(parseFile(takeSchema, take).words)))
-    console.log(out)
+// `video-vibe captions [video ...]` in a project: a .vtt beside each current take (as tts/<video>/takes.json names it)
+// of the videos given, or of all.
+export function captions(videos: string[]) {
+  const tts = path.join(generatedDir, 'tts')
+  const voiced = existsSync(tts) ? readdirSync(tts).filter((v) => existsSync(path.join(generatedDir, ttsFiles(v).takes))) : []
+  for (const v of videos) if (!voiced.includes(v)) throw new Error(`No voice takes for ${v} in ${tts}. Run video-vibe voice ${v} first.`)
+  if (!voiced.length) throw new Error(`No voice takes in ${tts}. Run video-vibe voice first.`)
+  for (const video of videos.length ? videos : voiced) {
+    for (const name of Object.values(parseFile(takesSchema, path.join(generatedDir, ttsFiles(video).takes)))) {
+      const files = ttsFiles(video).take(name)
+      const out = path.join(generatedDir, files.captions)
+      writeFileSync(out, toWebVtt(wordsToCaptions(parseFile(takeSchema, path.join(generatedDir, files.take)).words)))
+      console.log(out)
+    }
   }
 }

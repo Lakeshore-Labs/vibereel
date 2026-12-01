@@ -17,14 +17,14 @@ Start a project with `pnpm exec video-vibe init <dir>`. Then run `pnpm install` 
 ## Record
 
 1. Write `recordings/<name>.yaml` in webreel's step vocabulary, with `url` and `waitFor`. Give a `label` to every step a video will point at.
-   - Steps: `click`, `type`, `key`, `scroll`, `hover`, `moveTo`, `drag`, `select`, `wait`, `navigate`, `pause`, `screenshot`. Targets: `text`, `selector`, `within`.
+   - Steps: `click`, `type`, `key`, `scroll`, `hover`, `moveTo`, `drag`, `select`, `wait`, `navigate`, `pause`. Targets: `text`, `selector`, `within`.
    - A selector is a Playwright selector. Prefer roles and accessible names, such as `role=button[name="Run"]`.
    - Hold each state long enough to read it: a labelled `pause` of 1.5–3 s.
    - Put steps several recordings share in `recordings/include/*.yaml` (`{ steps: [...] }`) and list them under `include`.
    - The yaml-language-server comment at the top gives autocomplete and checks the file.
 2. For a page that only updates on reload, use `{ action: wait, text: Succeeded, reload: 10000, timeout: 600000 }`. To fail a take that missed the data the storyboard needs, add `expect: [{ label, text | selector, count? }]`. The results land in `events.json`.
 3. Privacy comes first. List every element that shows a name, email, account id or hostname under `redact: [{ selector }]`. Every match is masked in every frame, so the footage never holds it. Check the footage anyway.
-4. For a logged-in app, run `npx playwright codegen --save-storage=.auth/<app>.json <url>`, sign in, and close the browser. Then add `auth: <app>` to the recording. Relative urls resolve against the recording's `baseUrl`, then `HOST_ORIGIN`, then the config's `defaults.baseUrl`.
+4. For a logged-in app, run `npx playwright codegen --save-storage=.auth/<app>.json <url>`, sign in, and close the browser. Then add `auth: <app>` to the recording. Relative urls resolve against the recording's `baseUrl`, then `HOST_ORIGIN`, then the config's `defaults.baseUrl` (`$APP_ORIGIN`: set `APP_ORIGIN` in `.env`, never in a committed file).
 5. Run `pnpm record recordings/<name>.yaml`. It writes `.video-vibe/captures/<name>/raw.mp4` and `events.json`, with each step's start, end and target rect.
    - `HEADED=1` shows the browser.
    - A failed take leaves `failed.json` with the command to run again, and the video refuses to render until the take is redone.
@@ -34,7 +34,7 @@ A recording is reusable: several videos can use it, and each beat names the reco
 
 ## Compose
 
-In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], parts, recordings)` and register them with `createComposition({ beats, versions, style, output })`. The example from `init` shows the whole file. Import the video's `Compositions` in `remotion.ts`.
+In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], parts, recordings)` and register them with `createComposition({ video: '<slug>', beats, versions, style, output })`. The example from `init` shows the whole file. Import the video's `Compositions` in `remotion.ts`.
 
 - A part is `{ len, el, say?, keep?, enter?, exit?, caption? }`. `len` is in frames: use `style.sec(s)`.
 - Full-frame footage is `Bleed`, with `src` the recording name and `rec` its events (`recs[name]`):
@@ -57,11 +57,11 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
 3. For the paid voice:
    - Set `voice` in the config and `ELEVENLABS_API_KEY` in `.env`.
    - Run `pnpm voice --preflight` (0 credits), then `pnpm voice [slug]`.
-   - Each line is voiced once into `.video-vibe/tts/<key>-<hash8>.mp3/.json`. An unchanged line is reused, so re-running costs nothing.
+   - Each line is voiced once into `.video-vibe/tts/<slug>/<key>-<hash8>.mp3/.json`, and `tts/<slug>/takes.json` names the take the video plays. An unchanged line is reused, so re-running costs nothing.
    - If the voice mispronounces a word, add `voice.pronunciations: [{ string_to_replace, alias }]` and run it again; only the lines with that word are re-voiced.
-   - To recover a lost MP3 for 0 credits, run `pnpm voice --restore <key>`.
+   - To recover a lost MP3 for 0 credits, run `pnpm voice --restore <slug>/<key>`.
 4. A phrase the take does not say fails the render, naming the beat and the phrase. Fix the phrase, or re-voice the line.
-5. For WebVTT files, run `pnpm exec video-vibe captions [key]`. Each file is written beside its take, with times in seconds of that take.
+5. For WebVTT files, run `pnpm exec video-vibe captions [slug]`. Each file is written beside its take, with times in seconds of that take.
 
 ## Render and deliver
 

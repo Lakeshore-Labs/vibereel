@@ -22,27 +22,29 @@ node scripts/cli.mjs init ../my-product-videos
 If Video Vibe is already a dependency, run `pnpm exec video-vibe init [dir]`. `init` never overwrites a file. It writes:
 
 ```
-video-vibe.config.yaml   theme, voice, defaults (fps, size, baseUrl); $VAR from the environment or .env
+video-vibe.config.yaml   theme, voice, defaults (fps, size, baseUrl: $APP_ORIGIN); $VAR from the environment or .env
 remotion.ts              the Remotion entry: every video's compositions
-remotion.config.ts       entry, public dir .video-vibe/, YAML imports, the @/ alias
+remotion.config.ts       entry, public dir .video-vibe/, YAML imported as data, the @/ alias
+modules.d.ts             types for YAML and asset imports
 components.json          shadcn and snapcn components go to components/
 assets/                  logo, fonts, music: imported by the videos
 recordings/example.yaml  a recording; recordings/include/ holds shared steps
 videos/example/          video.tsx and narration.yaml, plus one-off assets
 .gitignore               node_modules/ .video-vibe/ .auth/ out/ .env .env.* (but not .env.example)
-.env.example             ELEVENLABS_API_KEY, HOST_ORIGIN
+.env.example             ELEVENLABS_API_KEY, APP_ORIGIN
 ```
 
 The tools generate the rest:
 
 ```
 .video-vibe/captures/<recording>/raw.mp4, events.json   from video-vibe record
-.video-vibe/tts/<key>-<hash8>.mp3, .json, .vtt          from video-vibe voice and captions
+.video-vibe/tts/<video>/<key>-<hash8>.mp3, .json, .vtt  from video-vibe voice and captions
+.video-vibe/tts/<video>/takes.json                       each line's current take, from video-vibe voice
 .auth/<name>.json                                       Playwright sign-ins (storageState)
 out/                                                    renders
 ```
 
-`.video-vibe/` is Remotion's public dir, so a video reads captures and takes with `staticFile()`. Sign-ins stay out of it, so they never reach a bundle. Authored files go in Git; generated ones do not.
+`.video-vibe/` is Remotion's public dir, so a video reads captures and takes with `staticFile()`. Sign-ins stay out of it, so they never reach a bundle, and the app's origin is `$APP_ORIGIN` in `.env`, so it is in neither the repo nor a video. Authored files go in Git; generated ones do not.
 
 In the project:
 
@@ -77,16 +79,16 @@ expect:
   - { label: The run succeeded, text: Succeeded }
 ```
 
-`video-vibe record recordings/<name>.yaml ...` runs each file in Chrome and writes `.video-vibe/captures/<name>/raw.mp4` (60 fps) and `events.json`. The events are each step's start and end in recording seconds, with its action, label and target rect, and each click's point. A video places its camera and highlights from them.
+`video-vibe record recordings/<name>.yaml ...` runs each file in Chrome and writes `.video-vibe/captures/<name>/raw.mp4` (60 fps) and `events.json`. The events are each step's start and end in recording seconds, with its action, label and target rect, and each click's point. A step that acts on a target starts when the target is visible and scrolled into view, just before the action, so a click's time and point are where it happens on screen. A video places its camera and highlights from them.
 
-- Steps are webreel's: `click`, `type`, `key`, `scroll`, `hover`, `moveTo`, `drag`, `select`, `wait`, `navigate`, `pause` and `screenshot`. Targets are `text`, `selector` and `within`. Each step can take a `label`, a `delay` (ms after it) and a `description`. A selector is a Playwright selector.
+- Steps are webreel's: `click`, `type`, `key`, `scroll`, `hover`, `moveTo`, `drag`, `select`, `wait`, `navigate` and `pause` (not `screenshot`: a still of the page would bypass redaction; take stills from the footage). Targets are `text`, `selector` and `within`. Each step can take a `label`, a `delay` (ms after it) and a `description`. A selector is a Playwright selector.
 - Our additions:
   - `wait.reload` reloads the page every that many ms while it waits, for a page that does not update itself.
   - `redact` masks every element a selector matches, in every captured frame.
   - `expect` checks the page after the steps. The results land in `events.json` `expects`, and a failure is reported.
 - Sign-in: save a session with `npx playwright codegen --save-storage=.auth/editor.json <url>`, and name it with `auth: editor`.
 - The recorder runs Google Chrome through Playwright (`channel: 'chrome'`; `npx playwright install chrome` installs it). `HEADED=1` shows the browser.
-- A failed take removes its footage and leaves `failed.json` with the command to run again. The video then fails to render with that message, so it never shows stale footage.
+- Frames are staged in the OS temp dir, never in the project. A failed take removes its footage and leaves `failed.json` with the command to run again. The video then fails to render with that message, so it never shows stale footage.
 
 ## Narrate
 
@@ -96,12 +98,12 @@ expect:
 intro: Every gold table traces back to the raw files it came from.
 ```
 
-`video-vibe voice [video ...]` voices every line, or only the named videos' lines. Each line becomes `.video-vibe/tts/<key>-<hash8>.mp3` and `.json`. The JSON holds the text, word timings, provider, voice, model and ElevenLabs history item.
+`video-vibe voice [video ...]` voices every line, or only the named videos' lines. Each line becomes `.video-vibe/tts/<video>/<key>-<hash8>.mp3` and `.json`. The JSON holds the text, word timings, provider, voice, model and ElevenLabs history item. `tts/<video>/takes.json` names each line's take for the current config; the video plays that take and no other.
 
-- `<hash8>` is from sha256 of the line after pronunciations, plus the provider, voice, model and settings. An unchanged line is never voiced again.
-- `--draft` uses macOS `say` (`SAY_VOICE`, `SAY_RATE`) for free. A draft is not made for a line a paid take already says.
+- `<hash8>` is from sha256 of the line after pronunciations, plus the provider, voice, model and settings. An unchanged line is never voiced again, and reverting the config names the earlier take again for free.
+- `--draft` uses macOS `say` (`SAY_VOICE`, `SAY_RATE`) for free. A draft is not made for a line whose named take is a paid take of the same text.
 - `--preflight` checks the voice and plan without spending credits.
-- `--restore <key>` downloads a paid take's audio again from its history item, for 0 credits.
+- `--restore <video>/<key>` downloads the current paid take's audio again from its history item, for 0 credits.
 
 Configure the voice in `video-vibe.config.yaml`:
 
@@ -115,7 +117,7 @@ voice:
 
 Pronunciations become an ElevenLabs pronunciation dictionary, cached in `.video-vibe/tts/pronunciation.json`. Only lines that contain a changed word are voiced again.
 
-`video-vibe captions [key ...]` writes a WebVTT file beside each take, paged with `@remotion/captions`. Cue times are seconds of the take.
+`video-vibe captions [video ...]` writes a WebVTT file beside each current take, paged with `@remotion/captions`. Cue times are seconds of the take.
 
 ## Compose
 
@@ -126,15 +128,19 @@ import { configSchema, narrationSchema } from '@lakeshore-labs/video-vibe'
 import { createComposition } from '@lakeshore-labs/video-vibe/composition'
 import { beat } from '@lakeshore-labs/video-vibe/film'
 import { Bleed, Title } from '@lakeshore-labs/video-vibe/parts'
-import { createFilmStyle } from '@lakeshore-labs/video-vibe/style'
-import { parse } from 'yaml'
-import configFile from '../../video-vibe.config.yaml'
+import { createFilmStyle, styleSchema } from '@lakeshore-labs/video-vibe/style'
+import config from '../../video-vibe.config.yaml'
 import narrationFile from './narration.yaml'
 
-const config = configSchema.parse(parse(configFile))
-const narration = narrationSchema.parse(parse(narrationFile))
-const style = createFilmStyle({ ...config.theme, fps: config.defaults.fps })
+// The video reads only what it renders from the config, the theme and the frame defaults, so the voice settings stay
+// out of the bundle; the app's origin is $APP_ORIGIN, from .env, which the video never reads.
+const theme = styleSchema.parse(config.theme)
+const { fps, size } = configSchema.shape.defaults.parse(config.defaults)
+const narration = narrationSchema.parse(narrationFile)
+const style = createFilmStyle({ ...theme, fps })
 
+// One beat: a title, then the recording full bleed while the line is said over it. `recs` holds each recording the
+// beat names (here `example`, from .video-vibe/captures/example/events.json) once it is recorded.
 const example = beat('example', 'Example', narration.example, ({ recs }) => {
   const rec = recs.example
   return [
@@ -143,13 +149,14 @@ const example = beat('example', 'Example', narration.example, ({ recs }) => {
   ]
 }, ['example'])
 
-export const { Compositions } = createComposition({ beats: { example }, versions: { example: ['example'] }, style, output: config.defaults.size })
+// `video` is this directory's name: its voice takes are .video-vibe/tts/example/.
+export const { Compositions } = createComposition({ video: 'example', beats: { example }, versions: { example: ['example'] }, style, output: size })
 ```
 
 - `beat(id, title, line, parts, recordings, variants?)`: `parts` returns the beat's parts. `recs` holds each named recording's `events.json` once it is recorded.
 - A part's `say` phrases are the line, in order. Each plays from the take where it is said, and the part lasts as long as its words. A phrase the take does not say fails the render, naming the beat and the phrase.
-- The beat plays the take in `tts/` that says its line, a paid take before a draft.
-- `createComposition` registers one composition per version and one per beat (`beat-<id>`).
+- The beat plays the take `tts/<video>/takes.json` names for its line, while that take says it.
+- `createComposition({ video, beats, versions, style, output })` registers one composition per version and one per beat (`beat-<id>`). `video` is the video's directory name, whose takes are in `tts/<video>/`.
 
 The parts:
 

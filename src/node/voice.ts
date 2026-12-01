@@ -11,7 +11,7 @@ import { ElevenLabsClient, ElevenLabsError, ElevenLabsTimeoutError } from '@elev
 import { VoiceSettings } from '@elevenlabs/elevenlabs-js/serialization/index.js'
 import { z } from 'zod'
 import { parse } from 'yaml'
-import { generatedDir, takeFilePattern, takeSchema, ttsFiles, type Take, type Word } from '../artifacts'
+import { generatedDir, takeSchema, takesSchema, ttsFiles, type Take, type Word } from '../artifacts'
 import { narrationSchema, type Voice } from '../config'
 import { messageOf, parseFile, readConfig } from './load'
 
@@ -222,12 +222,15 @@ function publish(dir: string, name: string, files: [string, string | Buffer][]) 
 // What a line sounds like to the voice: its pronunciation aliases applied, so a rule changes only the lines it touches.
 const spoken = (text: string, rules: Rule[]) => rules.reduce((t, r) => t.replace(new RegExp(r.string_to_replace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), r.alias), text)
 
-// `video-vibe voice [video ...] [--draft | --preflight | --restore key]`, in a project: each line of
-// videos/<slug>/narration.yaml, voiced into .video-vibe/tts/<key>-<hash8>.mp3 and .json. The hash is sha256 of the line
-// after pronunciations and the provider, voice, model and settings (a draft's: say's voice and rate), so a take is made
-// once and reused while they stay the same. A draft is not made for a line a paid take already says.
+// `video-vibe voice [video ...] [--draft | --preflight | --restore video/key]`, in a project: each line of
+// videos/<video>/narration.yaml, voiced into .video-vibe/tts/<video>/<key>-<hash8>.mp3 and .json. The hash is sha256 of
+// the line after pronunciations and the provider, voice, model and settings (a draft's: say's voice and rate), so a
+// take is made once and reused while they stay the same. tts/<video>/takes.json names each line's take for the
+// current config, which is what the video plays: it is written before anything is voiced (for the lines whose take
+// exists) and after each new take, so it never names a take of another config. A draft is not made for a line whose
+// named take is a paid take of the same text; that take stays named.
 export async function voice(argv: string[]) {
-  const usage = 'Usage: video-vibe voice [video ...] [--draft | --preflight | --restore key], in a project (where video-vibe.config.yaml is)'
+  const usage = 'Usage: video-vibe voice [video ...] [--draft | --preflight | --restore video/key], in a project (where video-vibe.config.yaml is)'
   const { values, positionals: selected } = parseArgs({
     args: argv, options: { draft: { type: 'boolean' }, preflight: { type: 'boolean' }, restore: { type: 'string', multiple: true } }, allowPositionals: true,
   })
@@ -235,31 +238,28 @@ export async function voice(argv: string[]) {
   if ([draft, preflight, restore.length].filter(Boolean).length > 1 || !existsSync('video-vibe.config.yaml')) throw new Error(usage)
   const config = draft ? undefined : readConfig().voice
   if (!draft && !config) throw new Error('Configure voice.id in video-vibe.config.yaml, or use --draft.')
-  const dir = path.resolve(generatedDir, 'tts')
-  const takes = () => (existsSync(dir) ? readdirSync(dir) : []).flatMap((f) => {
-    const key = takeFilePattern.exec(`tts/${f}`)?.groups?.key
-    return key ? [{ key, file: path.join(dir, f), take: parseFile(takeSchema, path.join(dir, f)) }] : []
-  })
+  const at = (file: string) => path.join(generatedDir, file)
+  const current = (video: string) => existsSync(at(ttsFiles(video).takes)) ? parseFile(takesSchema, at(ttsFiles(video).takes)) : {}
   if (preflight && config) return preflightVoice(config)
   if (restore.length && config) {
-    // A paid take's audio, downloaded again from its ElevenLabs history item (0 credits); its timings are already on disk.
-    for (const key of restore) {
-      const paid = takes().filter((t) => t.key === key && t.take.history).sort((a, b) => b.take.made.localeCompare(a.take.made))
-      const history = paid[0]?.take.history
-      if (!paid[0] || !history) throw new Error(`${key}: no paid take in ${dir} names an ElevenLabs history item. Run voice to generate it.`)
+    // The current take's audio, downloaded again from its ElevenLabs history item (0 credits); its timings are on disk.
+    for (const name of restore) {
+      const [video = '', key = ''] = name.split('/')
+      const take = current(video)[key]
+      const files = take === undefined ? undefined : ttsFiles(video).take(take)
+      const history = files && existsSync(at(files.take)) ? parseFile(takeSchema, at(files.take)).history : undefined
+      if (!files || !history) throw new Error(`${name}: no current paid take names an ElevenLabs history item (use video/key, as in tts/<video>/takes.json). Run voice to generate it.`)
       const stream = await request(config, 'history read', (c) => c.history.getAudio(history))
       const audio = Buffer.from(await new Response(stream).arrayBuffer())
-      if (!audio.length) throw new Error(`${key}: ElevenLabs history item ${history} returned no audio.`)
-      publish(dir, key, [[path.basename(paid[0].file).replace(/\.json$/u, '.mp3'), audio]])
-      console.log(`${key}: restored from history item ${history}`)
+      if (!audio.length) throw new Error(`${name}: ElevenLabs history item ${history} returned no audio.`)
+      publish(at(ttsFiles(video).dir), take ?? key, [[path.basename(files.audio), audio]])
+      console.log(`${name}: restored from history item ${history}`)
     }
     console.log('0 credits (history download)')
     return
   }
   const videos = existsSync('videos') ? readdirSync('videos').filter((v) => existsSync(path.join('videos', v, 'narration.yaml'))) : []
   for (const v of selected) if (!videos.includes(v)) throw new Error(`No videos/${v}/narration.yaml`)
-  const lines = videos.filter((v) => !selected.length || selected.includes(v))
-    .flatMap((v) => Object.entries(parseFile(narrationSchema, path.join('videos', v, 'narration.yaml'), (f) => parse(readFileSync(f, 'utf8')))))
   // A draft's macOS say voice and rate, from SAY_VOICE and SAY_RATE.
   const say = draft ? { voice: process.env.SAY_VOICE || 'Samantha', rate: process.env.SAY_RATE || '175' } : undefined
   if (say && !/^[1-9]\d*$/.test(say.rate)) throw new Error('Set SAY_RATE to a positive number of words per minute.')
@@ -267,28 +267,50 @@ export async function voice(argv: string[]) {
   const settings = config && voiceSettings(config)
   let locators: Awaited<ReturnType<typeof pronunciationLocators>> | undefined // created on the first line that needs a paid take
   let spent = 0
-  for (const [key, text] of lines) {
-    const signature = say ? { text, provider: 'say', voice: say.voice, rate: say.rate } : { text: spoken(text, rules), provider: 'elevenlabs', voice: config?.id, model: config?.model, settings: config?.settings }
-    const files = ttsFiles(key, createHash('sha256').update(JSON.stringify(signature)).digest('hex').slice(0, 8))
-    const done = (f: string) => existsSync(path.join(generatedDir, f))
-    if ((done(files.audio) && done(files.take)) || (say && takes().some((t) => t.key === key && t.take.provider === 'elevenlabs' && t.take.text === text))) {
-      console.log(`${key}: unchanged`)
-      continue
-    }
-    try {
-      const made = say ? draftVoice(text, say.voice, say.rate) : config && await paidVoice(text, config, settings, locators ??= await pronunciationLocators(path.join(dir, 'pronunciation.json'), path.basename(process.cwd()), config, rules))
-      if (!made) continue
-      const seconds = made.transcript.words.reduce((end, w) => Math.max(end, w.end), 0)
-      if (!made.audio.length || !(seconds > 0 && Number.isFinite(seconds))) throw new Error('Missing audio or timed words. Check the narration and try again.')
-      const take: Take = {
-        text, words: made.transcript.words, seconds, provider: say ? 'say' : 'elevenlabs', voice: say ? `say ${say.voice}` : config?.name ?? config?.id ?? '',
-        ...(config?.model && !say ? { model: config.model } : {}), ...(made.history ? { history: made.history } : {}), made: new Date().toISOString(),
+  for (const video of videos.filter((v) => !selected.length || selected.includes(v))) {
+    const tts = ttsFiles(video)
+    const lines = Object.entries(parseFile(narrationSchema, path.join('videos', video, 'narration.yaml'), (f) => parse(readFileSync(f, 'utf8'))))
+    const previous = current(video)
+    // Each line's take for this config: its name, and whether it is already made.
+    const takes = lines.map(([key, text]) => {
+      const signature = say ? { text, provider: 'say', voice: say.voice, rate: say.rate } : { text: spoken(text, rules), provider: 'elevenlabs', voice: config?.id, model: config?.model, settings: config?.settings }
+      const name = `${key}-${createHash('sha256').update(JSON.stringify(signature)).digest('hex').slice(0, 8)}`
+      const made = (n: string) => existsSync(at(tts.take(n).audio)) && existsSync(at(tts.take(n).take))
+      if (made(name)) return { key, text, name, made: true }
+      // A draft pass keeps the paid take of this line that is named now.
+      const named = previous[key]
+      if (say && named !== undefined && made(named)) {
+        const take = parseFile(takeSchema, at(tts.take(named).take))
+        if (take.provider === 'elevenlabs' && take.text === text) return { key, text, name: named, made: true }
       }
-      publish(dir, key, [[path.basename(files.audio), made.audio], [path.basename(files.take), JSON.stringify(takeSchema.parse(take), null, 2)]])
-      if (!say) spent += text.length
-      console.log(`${files.audio}: ${seconds.toFixed(1)}s, ${text.length} characters`)
-    } catch (error) {
-      throw new Error(`${key}: ${messageOf(error)}`, { cause: error })
+      return { key, text, name, made: false }
+    })
+    const index: Record<string, string> = Object.fromEntries(takes.filter((t) => t.made).map((t) => [t.key, t.name]))
+    const writeIndex = () => { publish(at(tts.dir), 'takes', [['takes.json', JSON.stringify(index, null, 2) + '\n']]) }
+    writeIndex()
+    for (const { key, text, name, made: exists } of takes) {
+      if (exists) {
+        console.log(`${video}/${key}: unchanged`)
+        continue
+      }
+      const files = tts.take(name)
+      try {
+        const made = say ? draftVoice(text, say.voice, say.rate) : config && await paidVoice(text, config, settings, locators ??= await pronunciationLocators(at('tts/pronunciation.json'), path.basename(process.cwd()), config, rules))
+        if (!made) continue
+        const seconds = made.transcript.words.reduce((end, w) => Math.max(end, w.end), 0)
+        if (!made.audio.length || !(seconds > 0 && Number.isFinite(seconds))) throw new Error('Missing audio or timed words. Check the narration and try again.')
+        const take: Take = {
+          text, words: made.transcript.words, seconds, provider: say ? 'say' : 'elevenlabs', voice: say ? `say ${say.voice}` : config?.name ?? config?.id ?? '',
+          ...(config?.model && !say ? { model: config.model } : {}), ...(made.history ? { history: made.history } : {}), made: new Date().toISOString(),
+        }
+        publish(at(tts.dir), name, [[path.basename(files.audio), made.audio], [path.basename(files.take), JSON.stringify(takeSchema.parse(take), null, 2)]])
+        index[key] = name
+        writeIndex()
+        if (!say) spent += text.length
+        console.log(`${files.audio}: ${seconds.toFixed(1)}s, ${text.length} characters`)
+      } catch (error) {
+        throw new Error(`${video}/${key}: ${messageOf(error)}`, { cause: error })
+      }
     }
   }
   console.log(say ? '0 credits (offline draft)' : `~${spent} credits`)

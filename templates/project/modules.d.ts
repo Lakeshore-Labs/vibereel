@@ -1,8 +1,8 @@
-// Imports Remotion's bundler resolves: YAML as text (remotion.config.ts; parse it with `yaml` and its schema), and
-// files from assets/ as URLs.
+// Imports Remotion's bundler resolves: YAML as data (remotion.config.ts; parse each value with its schema), and files
+// from assets/ as URLs.
 declare module '*.yaml' {
-  const text: string
-  export default text
+  const data: Record<string, unknown>
+  export default data
 }
 declare module '*.png' {
   const src: string
