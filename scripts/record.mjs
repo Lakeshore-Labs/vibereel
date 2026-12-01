@@ -384,7 +384,8 @@ async function captureMasked(page, masks, actions, shots) {
     }, attribute).catch(() => {})))
   }
   if (!frames.length) throw new Error('Chrome returned no frames')
-  const list = frames.map(([file, at], i) => `file '${file}'\nduration ${((frames[i + 1]?.[1] ?? at + 1) - at).toFixed(4)}`)
+  // The last frame holds past the end; the encode's -t trims it to the take's length, so a late final frame never shortens the footage.
+  const list = frames.map(([file, at], i) => `file '${file}'\nduration ${((frames[i + 1]?.[1] ?? at + 3600) - at).toFixed(4)}`)
   writeFileSync(path.join(shots, 'frames.txt'), list.join('\n') + `\nfile '${frames.at(-1)[0]}'\n`)
   return { input: ['-f', 'concat', '-safe', '0', '-i', 'frames.txt'], zero: frames[0][1], first: frames[0][1], frames: frames.length }
 }

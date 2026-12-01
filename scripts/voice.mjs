@@ -36,6 +36,8 @@ async function request(voice, action, call) {
     let fix
     if (/quota|character_limit|credit/.test(code)) fix = 'Check the credit balance and limits for this key, or use --draft.'
     else if (status === 402 || /paid|payment|subscription/.test(code)) fix = planFix
+    // A dictionary belongs to one workspace: a key from another sees a committed pronunciation.json's id as missing.
+    else if (status === 404 && action.includes('pronunciation')) fix = 'pronunciation.json names a dictionary this key’s workspace cannot see. Delete pronunciation.json to create one for this workspace.'
     else if (status === 404 || code === 'voice_not_found') fix = chooseVoice
     else if (status === 403 || code === 'missing_permissions') fix = `Check this key’s ${action} permission and workspace access.`
     else if (status === 401) fix = 'Check ELEVENLABS_API_KEY and the workspace that issued it.'
@@ -98,9 +100,10 @@ function voiceSettings(voice) {
 }
 
 // One paid call: speech and its character timings together. The history item re-downloads the audio for free.
-async function paidVoice(text, voice, locators) {
-  const {data, rawResponse} = await request(voice, 'text-to-speech', c => c.textToSpeech.convertWithTimestamps(voice.id, {
-    text, modelId: voice.model, voiceSettings: voiceSettings(voice), outputFormat: 'mp3_44100_128',
+async function paidVoice(text, voice, settings, locators) {
+  const action = locators.length ? 'text-to-speech with pronunciation dictionary' : 'text-to-speech'
+  const {data, rawResponse} = await request(voice, action, c => c.textToSpeech.convertWithTimestamps(voice.id, {
+    text, modelId: voice.model, voiceSettings: settings, outputFormat: 'mp3_44100_128',
     ...(locators.length && {pronunciationDictionaryLocators: locators}),
   }).withRawResponse())
   const history = rawResponse.headers.get('history-item-id') || undefined
@@ -151,6 +154,7 @@ async function main() {
     }))
   for (const name of selected) if (!entries.some(e => e.name === name)) throw new Error(`Unknown narration: ${name}`)
   const rules = draft ? [] : pronunciationRules(voice)
+  const settings = draft ? undefined : voiceSettings(voice)
   let locators // created on the first line that needs a paid take
   let spent = 0
   for (const {id, variant, name: beat, file} of entries.filter(e => !selected.length || selected.includes(e.name))) {
@@ -182,7 +186,7 @@ async function main() {
       throw error
     }
     try {
-      const {audio, transcript, history} = draft ? draftVoice(text, say, rate) : await paidVoice(text, voice, locators ??= await pronunciationLocators(root, voice, rules))
+      const {audio, transcript, history} = draft ? draftVoice(text, say, rate) : await paidVoice(text, voice, settings, locators ??= await pronunciationLocators(root, voice, rules))
       const seconds = transcript.words?.reduce((end, w) => Math.max(end, w.end), 0)
       if (!audio.length || !(seconds > 0 && Number.isFinite(seconds))) throw new Error('Missing audio or timed words. Check the narration and try again.')
       writeFileSync(path.join(stage, 'audio'), audio)
