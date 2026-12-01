@@ -1,6 +1,6 @@
 # Product videos
 
-Made with [Video Vibe](https://github.com/Lakeshore-Labs/video-vibe). `pnpm install` also installs its `make-film` agent skill (the `skills` field in package.json, synced by the skills CLI).
+Made with [Video Vibe](https://github.com/Lakeshore-Labs/video-vibe). `pnpm install` also installs the agent skills (make-film, Remotion, snapcn, ElevenLabs) through the skills CLI; they are recorded in `skills-lock.json`.
 
 ## What goes where
 

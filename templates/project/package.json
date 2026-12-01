@@ -22,8 +22,5 @@
     "@types/react": "^19.3.0",
     "typescript": "~6.0.3",
     "skills": "1.9.1"
-  },
-  "skills": [
-    "@lakeshore-labs/video-vibe"
-  ]
+  }
 }

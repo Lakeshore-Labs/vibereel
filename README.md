@@ -47,7 +47,7 @@ out/                                                    renders
 
 `.video-vibe/` is Remotion's public dir, so a video reads captures and takes with `staticFile()`. Sign-ins stay out of it, so they never reach a bundle, and the app's origin is `$APP_ORIGIN` in `.env`, so it is in neither the repo nor a video. Authored files go in Git; generated ones do not.
 
-In the project, `pnpm install` also installs the `make-film` agent skill: package.json lists the library under `skills`, and the [skills CLI](https://www.npmjs.com/package/skills) (`skills experimental_sync`) links it into the agents' skill folders and records it in `skills-lock.json`.
+In the project, `pnpm install` also installs the agent skills: `make-film` from this package, plus the Remotion, snapcn and ElevenLabs skills this package declares in its `skills` field (pinned commits). The [skills CLI](https://www.npmjs.com/package/skills) (`skills experimental_sync`) links them into `.claude/skills` and `.agents/skills` and records them in `skills-lock.json`.
 
 ```sh
 pnpm install
