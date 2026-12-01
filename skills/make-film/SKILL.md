@@ -57,7 +57,7 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
 3. For the paid voice:
    - Set `voice` in the config and `ELEVENLABS_API_KEY` in `.env`.
    - Run `pnpm voice --preflight` (0 credits), then `pnpm voice [slug]`.
-   - Each line is voiced once into `.video-vibe/tts/<slug>/<key>-<hash8>.mp3/.json`, and `tts/<slug>/takes.json` names the take the video plays. An unchanged line is reused, so re-running costs nothing.
+   - Each line is voiced once into `.video-vibe/tts/<hash8>.mp3/.json`, and `tts/<slug>/takes.json` names the take the video plays. An unchanged line is reused, also by every other video that says it, so re-running or adding an audience cut costs nothing for the lines it shares.
    - If the voice mispronounces a word, add `voice.pronunciations: [{ string_to_replace, alias }]` and run it again; only the lines with that word are re-voiced.
    - To recover a lost MP3 for 0 credits, run `pnpm voice --restore <slug>/<key>`.
 4. A phrase the take does not say fails the render, naming the beat and the phrase. Fix the phrase, or re-voice the line.

@@ -7,7 +7,7 @@ import { FilmProviders } from './studio'
 import { Parts } from './scene'
 import { defaultFilmStyle, type FilmStyle } from './style'
 
-// `video`: the video's directory name, videos/<video>/; its voice takes are .video-vibe/tts/<video>/.
+// `video`: the video's directory name, videos/<video>/; .video-vibe/tts/<video>/takes.json names its current takes.
 export type CompositionOptions = {
   video: string
   beats: Record<string, Beat>

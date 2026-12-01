@@ -12,14 +12,13 @@ export const captureFiles = (recording: string) => {
   const dir = `captures/${recording}`
   return { dir, video: `${dir}/raw.mp4`, events: `${dir}/events.json`, failed: `${dir}/failed.json` }
 }
-// A video's voice takes are in tts/<video>/ (<video>: its videos/<video>/ directory). A take of a narration line is
-// <key>-<hash8>.mp3 and .json (takeSchema), and the .vtt captions written from it; the hash is of what makes the audio
-// (src/node/voice.ts), so an unchanged line is never voiced again. takes.json (takesSchema) names, for each line, the
-// take that matches the current narration and voice config: that is the take a video plays.
-export const ttsFiles = (video: string) => {
-  const dir = `tts/${video}`
-  return { dir, takes: `${dir}/takes.json`, take: (name: string) => ({ audio: `${dir}/${name}.mp3`, take: `${dir}/${name}.json`, captions: `${dir}/${name}.vtt` }) }
-}
+// Voice takes are shared by every video of the project: a take is tts/<hash8>.mp3 and .json (takeSchema), and the
+// .vtt captions written from it. The hash is of what makes the audio (src/node/voice.ts: the line after pronunciations,
+// provider, voice, model and settings), so a line said in several videos is voiced once. Each video's
+// tts/<video>/takes.json (takesSchema; <video>: its videos/<video>/ directory) names, for each of its narration keys,
+// the take that matches the current narration and voice config: that is the take the video plays.
+export const takeFiles = (name: string) => ({ audio: `tts/${name}.mp3`, take: `tts/${name}.json`, captions: `tts/${name}.vtt` })
+export const ttsFiles = (video: string) => ({ dir: `tts/${video}`, takes: `tts/${video}/takes.json` })
 
 // One logged moment of a take: a mark, a click (x, y: its point), a terminal command, or (from the steps recorder)
 // a step, with its end and its target's rect in the recording's CSS px.
@@ -49,7 +48,7 @@ export const recordedSchema = z.object({
 // A word of a voice take, seconds into its audio.
 export const wordSchema = z.object({ text: z.string(), start: z.number(), end: z.number(), type: z.string() })
 
-// tts/<key>-<hash8>.json: what the take says, its word timings, and how it was made.
+// tts/<hash8>.json: what the take says, its word timings, and how it was made.
 export const takeSchema = z.object({
   text: z.string(),
   words: z.array(wordSchema),
@@ -61,8 +60,8 @@ export const takeSchema = z.object({
   made: z.iso.datetime(),
 })
 
-// tts/<video>/takes.json: narration key → the current take's name, <key>-<hash8>.
-export const takesSchema = z.record(z.string(), z.string().regex(/^[\w-][\w.-]*-[0-9a-f]{8}$/u))
+// tts/<video>/takes.json: narration key → the current take's name, its <hash8>.
+export const takesSchema = z.record(z.string(), z.string().regex(/^[0-9a-f]{8}$/u))
 
 export const failedSchema = z.object({ message: z.string().exactOptional() })
 

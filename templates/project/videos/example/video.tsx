@@ -24,5 +24,5 @@ const example = beat('example', 'Example', narration.example, ({ recs }) => {
   ]
 }, ['example'])
 
-// `video` is this directory's name: its voice takes are .video-vibe/tts/example/.
+// `video` is this directory's name: .video-vibe/tts/example/takes.json names its current voice takes.
 export const { Compositions } = createComposition({ video: 'example', beats: { example }, versions: { example: ['example'] }, style, output: size })
