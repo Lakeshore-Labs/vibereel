@@ -1,6 +1,5 @@
-import { Audio } from '@remotion/media'
 import { mouseClick } from '@remotion/sfx'
-import { Sequence } from 'remotion'
+import { Html5Audio, Sequence } from 'remotion'
 import { CursorTrack, TRAVEL_FRAMES, type CursorWaypoint } from '../components/snap-cn/cursor-track'
 import { useFilmStyle } from '../style'
 
@@ -13,7 +12,7 @@ export const Cursor = ({ path, size }: { path: CursorWaypoint[]; size?: number }
       <CursorTrack path={path} mode={mode} size={size} />
       {sound.click > 0 && path.filter((w) => w.click).map((w, i) => (
         <Sequence key={i} from={w.at + (w.duration ?? TRAVEL_FRAMES)} layout="none" name="Click">
-          <Audio src={mouseClick} volume={sound.click} />
+          <Html5Audio src={mouseClick} volume={sound.click} />
         </Sequence>
       ))}
     </>

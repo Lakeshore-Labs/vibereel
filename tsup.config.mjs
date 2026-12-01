@@ -11,6 +11,7 @@ const entry = {
   composition: 'src/composition.tsx',
   parts: 'src/parts/index.ts',
   style: 'src/style.ts',
+  studio: 'src/studio.tsx', // Studio-only shots, with zod schemas a Player leaves out
 }
 for (const file of readdirSync('src/components/snap-cn')) if (file.endsWith('.tsx')) entry[`components/${file.slice(0, -4)}`] = `src/components/snap-cn/${file}`
 

@@ -7,13 +7,11 @@ import {
   getRemotionEnvironment,
   Img,
   interpolate,
+  OffthreadVideo,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-// Video Vibe: @remotion/media's <Video> in place of snapcn's <OffthreadVideo> (frame-exact Mediabunny extraction when
-// rendering; it falls back to <OffthreadVideo> on an error).
-import { Video } from "@remotion/media";
 import { type SnapCnTheme, useSnapCnTheme } from "../../lib/snap-cn-ui";
 
 export type ScreenRecordingFit = "cover" | "contain";
@@ -89,7 +87,7 @@ export interface CameraMove {
 export interface ScreenRecordingProps {
   /**
    * The recording. A video (.mp4/.webm/.mov/.m4v) plays through
-   * @remotion/media's `<Video>` and anything else renders as an `<Img>`, so a single
+   * `<OffthreadVideo>` and anything else renders as an `<Img>`, so a single
    * screenshot takes exactly the same camera track. A root-relative path
    * (`/recordings/checkout.mp4`) is served by Next in the Player and rewritten
    * through `staticFile()` in Remotion Studio and a render; http(s)/data/blob URLs pass through.
@@ -154,7 +152,7 @@ export interface ScreenRecordingProps {
   radius?: number;
   /**
    * Frames to skip into the source video before frame 0 of the scene — the
-   * `trimBefore` of `<Video>`. Cut the dead air at the head of a take
+   * `trimBefore` of `<OffthreadVideo>`. Cut the dead air at the head of a take
    * here instead of re-exporting the file. Ignored for images.
    */
   trimBefore?: number;
@@ -555,7 +553,7 @@ export function ScreenRecording({
           }}
         >
           {isVideo(src) ? (
-            <Video
+            <OffthreadVideo
               src={resolved}
               muted={!audio}
               trimBefore={trimBefore as number}

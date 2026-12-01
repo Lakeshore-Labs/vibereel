@@ -26,7 +26,7 @@ A TypeScript library and CLI for narrated product videos of real web apps: scrip
 1. **Who runs it decides the form.** Things executed by something other than React are data: recordings (run by Playwright), narration text (run by the TTS), project config. Things React renders are TSX: the video itself.
 2. **Fix at the source.** If the output needs a patch, fix the step that produced it (e.g. redact while recording, not with covers afterwards).
 3. **A mechanism only where two implementations exist today.** Otherwise a plain function.
-4. **Every format is a zod schema**; types come from z.infer; files are parsed at every boundary.
+4. **Every format is a zod schema**; types come from z.infer; the node side parses every file it reads or writes. The browser reads the tools' own output as its types and checks hand-written files with zod/mini, so a Player carries no full zod.
 
 ## 4. Architecture
 
@@ -37,8 +37,9 @@ video-vibe.config.yaml (theme, voice, defaults) ──────────�
 ```
 
 Entry points (one package, subpath exports):
-- `@lakeshore-labs/video-vibe`: browser-safe core. Parts (Bleed, Lift, Marker, EndDim, Title, captions, cursor), the `Video`/`Beat` composition helpers, cue timing, autoCamera, zod schemas for every file. No fs/process/Playwright/TTS SDK; enforced by an esbuild browser-bundle test.
-- `@lakeshore-labs/video-vibe/node`: recorder, voice providers and cache, captions writer, master, file loader
+- `@lakeshore-labs/video-vibe`: browser-safe core. Parts (Bleed, Lift, Marker, EndDim, Title, captions, cursor), the `Video`/`Beat` composition helpers, cue timing, autoCamera, the config and narration schemas (zod/mini). No fs/process/Playwright/TTS SDK; enforced by an esbuild browser-bundle test.
+- `@lakeshore-labs/video-vibe/node`: recorder, voice providers and cache, captions writer, master, file loader, the schemas of the files the tools write and of recordings
+- `@lakeshore-labs/video-vibe/studio`: BleedStudio and LiftStudio, Studio-only shots with zod schemas for the props panel
 - `video-vibe` CLI: thin wrapper over node: `record`, `voice`, `captions`, `master`.
 
 ## 5. Data formats (zod, JSON Schema emitted for editor autocomplete)
@@ -132,7 +133,7 @@ The video reads only what it renders from the config (the theme and frame defaul
 
 | Need | Borrowed |
 |---|---|
-| Composition, timing, rendering, Studio, player | Remotion (+ @remotion/media, captions, mac-cursors, sfx, layout-utils, zod-types) |
+| Composition, timing, rendering, Studio, player | Remotion (+ captions, mac-cursors, sfx, layout-utils, zod-types) |
 | Components | snapcn/shadcn registry |
 | Browser automation, capture, masking, auth | Playwright |
 | Step format | webreel |

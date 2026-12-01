@@ -1,8 +1,10 @@
-// The browser entries (@lakeshore-labs/video-vibe and its parts, composition, style, film, timeline and theme
+// The browser entries (@lakeshore-labs/video-vibe and its parts, composition, style, film, timeline, theme and studio
 // subpaths) must run in a browser: bundled with esbuild for the browser platform, with every dependency, they may reach
 // no Node built-in, and our own sources may not read process.env. The node entry is the control: the same check must
 // catch it. (The type-level half: tsconfig.json checks the core without
-// @types/node; pnpm typecheck.)
+// @types/node; pnpm typecheck.) What a Player bundles (every browser entry but the Studio-only studio subpath) must
+// also leave out Mediabunny and full zod: footage plays through OffthreadVideo, the files the tools write are read as
+// their types, and the hand-written config is checked with zod/mini.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
@@ -13,7 +15,8 @@ import { build } from 'esbuild'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const builtins = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}`)])
 
-const browserEntries = ['src/core.ts', 'src/parts/index.ts', 'src/composition.tsx', 'src/style.ts', 'src/film.ts', 'src/timeline.ts', 'src/theme.ts']
+const playerEntries = ['src/core.ts', 'src/parts/index.ts', 'src/composition.tsx', 'src/style.ts', 'src/film.ts', 'src/timeline.ts', 'src/theme.ts']
+const browserEntries = [...playerEntries, 'src/studio.tsx']
 
 const bundle = (entries) => build({
   entryPoints: entries, outdir: 'out', absWorkingDir: root, bundle: true, write: false, metafile: true, platform: 'browser', format: 'esm',
@@ -30,6 +33,12 @@ test('the browser entries bundle for the browser without Node built-ins', { time
   const own = inputs.filter((i) => i.startsWith('src/'))
   for (const entry of browserEntries) assert.ok(own.includes(entry), entry)
   for (const file of own) assert.doesNotMatch(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /process\.(env|argv|cwd)/, file)
+})
+
+test('a Player bundles no Mediabunny and no full zod', { timeout: 120_000 }, async () => {
+  const inputs = Object.keys((await bundle(playerEntries)).result?.metafile.inputs ?? {})
+  assert.ok(inputs.includes('src/film.ts'), 'the Player entries bundle')
+  for (const forbidden of ['mediabunny', '@remotion/media', '@remotion/zod-types', 'zod/v4/classic']) assert.ok(!inputs.some((i) => i.includes(forbidden)), forbidden)
 })
 
 test('the same check catches the node entry', { timeout: 120_000 }, async () => {

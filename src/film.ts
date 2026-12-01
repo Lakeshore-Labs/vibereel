@@ -1,7 +1,6 @@
 import { getStaticFiles, staticFile } from 'remotion'
-import { z } from 'zod'
 import type { Part } from './timeline'
-import { captureFiles, failedSchema, recordedSchema, takeFiles, takeSchema, takesSchema, ttsFiles, type Recorded, type Word } from './artifacts'
+import { captureFiles, takeFiles, ttsFiles, type Failed, type Recorded, type Take, type Takes, type Word } from './artifacts'
 
 export type BeatProps = { beat: Beat; recs: Recs; recorded?: Recorded | undefined }
 
@@ -41,7 +40,7 @@ export async function readAsset(file: string): Promise<unknown> {
 }
 
 // music.json: how long the beat's cue is.
-const musicSchema = z.object({ seconds: z.number() })
+type Music = { seconds: number }
 
 type MeasuredFilmConfig = Omit<FilmConfig, 'length'> & {
   measure: (beat: Beat, words: Word[] | null, recs: Recs) => { len: number; partStarts: number[] }
@@ -72,27 +71,28 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
 
   const tts = ttsFiles(config.video)
 
-  // Every file is parsed with its schema; `has` and `read` stand in for the public dir in a Player or a test.
+  // Every file is one the tools wrote, parsed with its schema when it was written (src/node), so it is read as its
+  // type: a Player bundles no zod. `has` and `read` stand in for the public dir in a Player or a test.
   async function metadata(props: Props, has: Has = studio, read: (file: string) => Promise<unknown> = readAsset) {
-    const load = async <S extends z.ZodType>(schema: S, file: string): Promise<z.output<S> | null> => has(file) ? schema.parse(await read(file)) : null
+    const load = async <T>(file: string): Promise<T | null> => has(file) ? await read(file) as T : null
     const list = lists[props.version]
     if (!list) throw new Error(`no version "${props.version}"`)
     const recs: Recs = {}
     await Promise.all([...new Set(list.flatMap(b => b.sources))].map(async id => {
       const paths = captureFiles(id)
-      const failed = await load(failedSchema, paths.failed)
+      const failed = await load<Failed>(paths.failed)
       if (failed) throw new Error(failed.message || `Recording "${id}" failed. Record it again.`)
-      const recording = await load(recordedSchema, paths.events)
+      const recording = await load<Recorded>(paths.events)
       if (recording) recs[id] = recording
     }))
     // Each beat plays the take tts/<video>/takes.json names for its narration key (its id, or `<id>.<variant>`): the
     // take of the current narration and voice config, written by `video-vibe voice`. One that says another line (the
     // narration changed since) is not played.
-    const current = await load(takesSchema, tts.takes) ?? {}
+    const current = await load<Takes>(tts.takes) ?? {}
     const scenes = await Promise.all(list.map(async b => {
       const name = current[b.variant ? `${b.id}.${b.variant}` : b.id]
       const files = name === undefined ? undefined : takeFiles(name)
-      const made = files && has(files.audio) ? await load(takeSchema, files.take) : null
+      const made = files && has(files.audio) ? await load<Take>(files.take) : null
       const take = files && made?.text.trim() === b.line ? { audio: files.audio, words: made.words } : undefined
       const { len, partStarts } = 'measure' in config ? config.measure(b, take?.words ?? null, recs) : { len: config.length(b, take?.words ?? null, recs), partStarts: [] }
       return { b, take, len, partStarts }
@@ -106,7 +106,7 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
     const music = await Promise.all(scenes.map(async ({ b, len }) => {
       const file = `${b.id}/music.mp3`
       if (!has(file)) return null
-      const made = await load(musicSchema, `${b.id}/music.json`)
+      const made = await load<Music>(`${b.id}/music.json`)
       return made && Math.abs(made.seconds - len / fps) <= musicTail ? file : null
     }))
     return { durationInFrames: nextStart + overlap, props: { ...props, recs, voices: scenes.map((s) => s.take?.words ?? null), audio: scenes.map((s) => s.take?.audio ?? null), music, segments } }

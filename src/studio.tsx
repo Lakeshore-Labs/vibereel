@@ -1,26 +1,18 @@
-// A single shot as its own Studio composition, with Bleed's or Lift's zod schema, so Studio's props panel edits its
-// clips, page, camera moves, covers and markers live. Tune a shot there, then copy the values into the beat.
-import { useMemo, type ReactNode } from 'react'
-import { AbsoluteFill, Composition, type CalculateMetadataFunction } from 'remotion'
+// @lakeshore-labs/video-vibe/studio: a single shot as its own Studio composition, with Bleed's or Lift's zod schema, so
+// Studio's props panel edits its clips, page, camera moves, covers and markers live. Tune a shot there, then copy the
+// values into the beat. Studio only: its schemas are zod's, which a Player bundle (./composition, ./parts) leaves out.
+import { useMemo } from 'react'
+import { Composition, type CalculateMetadataFunction } from 'remotion'
 import type { z } from 'zod'
-import { BrandFonts } from './brand-fonts'
 import { clipsLength, clipsOf } from './clips'
+import { FilmProviders } from './composition'
 import { readAsset } from './film'
-import { SnapCnUIProvider } from './lib/snap-cn-ui/theme'
 import { Bleed, Lift } from './parts/Bleed'
 import { bleedSchema, liftSchema } from './parts/schema'
-import { captureFiles, recordedSchema, type Recorded } from './artifacts'
-import { defaultFilmStyle, FilmStyleContext, type FilmStyle } from './style'
+import { captureFiles, type Recorded } from './artifacts'
+import { defaultFilmStyle, type FilmStyle } from './style'
 
-// The film's style, fonts and snapcn theme around a part, on the film's paper.
-export const FilmProviders = ({ style, children }: { style: FilmStyle; children: ReactNode }) => (
-  <FilmStyleContext.Provider value={style}>
-    <BrandFonts font={style.font}><SnapCnUIProvider theme={style.snap} mode={style.mode}>
-      <AbsoluteFill style={{ background: style.color.paper }} />
-      {children}
-    </SnapCnUIProvider></BrandFonts>
-  </FilmStyleContext.Provider>
-)
+export { bleedSchema, liftSchema, rectSchema, regionSchema, clipSchema, bleedMoveSchema, markSchema, pieceSchema } from './parts/schema'
 
 type StudioShotOptions<T> = { id: string; defaultProps: T; style?: FilmStyle; durationInFrames?: number }
 type Loaded = { rec?: Recorded | undefined }
@@ -28,7 +20,7 @@ type Loaded = { rec?: Recorded | undefined }
 // The recording's events.json joins the props (it is not edited), and the shot's length follows its clips plus a hold.
 const metadata = <T extends { src: string }>(style: FilmStyle, frames: (props: T & Loaded) => number, given?: number):
   CalculateMetadataFunction<T & Loaded> => async ({ props }) => {
-    const rec = await readAsset(captureFiles(props.src).events).then((data) => recordedSchema.parse(data), () => undefined)
+    const rec = await readAsset(captureFiles(props.src).events).then((data) => data as Recorded, () => undefined)
     return { props: { ...props, rec }, durationInFrames: given ?? Math.max(1, frames({ ...props, rec })) }
   }
 

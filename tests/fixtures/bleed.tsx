@@ -2,7 +2,8 @@
 // strip, a blue left half and a white right half, and a yellow box (260-300, 100-140) from 0.5 s.
 import { registerRoot } from 'remotion'
 import { beat } from '@lakeshore-labs/video-vibe/film'
-import { BleedStudio, createComposition, LiftStudio } from '@lakeshore-labs/video-vibe/composition'
+import { createComposition } from '@lakeshore-labs/video-vibe/composition'
+import { BleedStudio, LiftStudio } from '@lakeshore-labs/video-vibe/studio'
 import { Bleed, EndDim, Lift } from '@lakeshore-labs/video-vibe/parts'
 import { createFilmStyle } from '@lakeshore-labs/video-vibe/style'
 
