@@ -2,7 +2,7 @@
 // strip, a blue left half and a white right half, and a yellow box (260-300, 100-140) from 0.5 s.
 import { registerRoot } from 'remotion'
 import { beat } from '@lakeshore-labs/video-vibe/film'
-import { createComposition } from '@lakeshore-labs/video-vibe/composition'
+import { BleedStudio, createComposition, LiftStudio } from '@lakeshore-labs/video-vibe/composition'
 import { Bleed, EndDim, Lift } from '@lakeshore-labs/video-vibe/parts'
 import { createFilmStyle } from '@lakeshore-labs/video-vibe/style'
 
@@ -25,4 +25,9 @@ const end = beat('end', 'End', '', ({ recs }) => [{
 }], ['page'])
 
 const { Compositions } = createComposition({ style, beats: { shot, end }, versions: { all: ['shot', 'end'] }, output: { width: 640, height: 360 } })
-registerRoot(Compositions)
+// Studio-editable shots: their props panels are bleedSchema's and liftSchema's forms.
+registerRoot(() => <>
+  <Compositions />
+  <BleedStudio id="tune-bleed" style={style} defaultProps={{ src: 'page', clips: [[0, 0.2], [0.8, 1]], page, fill: '#ff00ff', camera: [] }} />
+  <LiftStudio id="tune-lift" style={style} defaultProps={{ src: 'page', t: 0.1, pieces: { x: 200, y: 40, w: 40, h: 40 }, box: { x: 20, y: 20, w: 80 } }} />
+</>)

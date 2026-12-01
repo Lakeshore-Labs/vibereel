@@ -9,6 +9,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+// Video Vibe: the arrow is @remotion/mac-cursors' macOS artwork instead of snapcn's drawn SVG; the motion is snapcn's.
+import { MacOSCursor } from "@remotion/mac-cursors";
 import { type SnapCnTheme, useSnapCnTheme, withAlpha } from "../../lib/snap-cn-ui";
 
 export type CursorVariant = "arrow" | "dot";
@@ -59,7 +61,7 @@ export interface CursorTrackProps {
    * becomes a no-op wrapper.
    */
   path?: CursorWaypoint[];
-  /** `arrow` (default) is a pointer; `dot` is a touch/tap puck. */
+  /** `arrow` (default) is the macOS pointer; `dot` is a touch/tap puck. */
   variant?: CursorVariant;
   /**
    * Cursor height in px. Omit it and the component computes 3.9% of the
@@ -67,15 +69,12 @@ export interface CursorTrackProps {
    */
   size?: number;
   /**
-   * Cursor fill. Defaults to the theme's `foreground` — so pass `mode="dark"`
-   * when the recording underneath is dark, and the cursor and its outline swap
-   * together.
+   * The `dot` puck's fill. Defaults to the theme's `foreground` — so pass
+   * `mode="dark"` when the recording underneath is dark. (The macOS arrow keeps
+   * its own black and white.)
    */
   color?: string;
-  /**
-   * The outline that keeps the cursor readable over arbitrary footage. Defaults
-   * to the theme's `background`, the opposite end of `color`.
-   */
+  /** The `dot` puck's outline. Defaults to the theme's `background`. */
   outlineColor?: string;
   /** The click ring. Defaults to the theme's `primary`. */
   ringColor?: string;
@@ -119,16 +118,10 @@ export const RING_START = 0.18;
 export const RING_END = 1.1;
 
 /**
- * The macOS-style arrow, drawn in a 13x21 box with its hotspot — the tip — at
- * (1, 1). An SVG and not an emoji or a font glyph: a glyph is whatever face the
- * renderer happens to resolve, and it would carry the hinting problems the
- * motion-quality skill is about into the one element that moves every frame.
+ * @remotion/mac-cursors draws its cursors in a 32 px box around the hotspot; the
+ * arrow is about 20 px of it, so `size` scales that box by size / 20.
  */
-const ARROW_VIEW_W = 13;
-const ARROW_VIEW_H = 21;
-const ARROW_TIP = 1;
-const ARROW_PATH =
-  "M1 1 L1 16.6 L4.6 13.2 L6.6 19.6 L9 18.8 L7.1 12.6 L11.6 12.6 Z";
+const MAC_ARROW_PX = 20;
 
 /** The `dot` puck's diameter, as a multiple of the cursor height. */
 const DOT_RATIO = 0.62;
@@ -360,33 +353,11 @@ export function CursorTrack({
                 }}
               />
             ) : (
-              <svg
-                viewBox={`0 0 ${ARROW_VIEW_W} ${ARROW_VIEW_H}`}
-                width={(h * ARROW_VIEW_W) / ARROW_VIEW_H}
-                height={h}
-                style={{
-                  // The hotspot is the tip, at (1, 1) of the box — not its
-                  // corner. Both axes scale by h / ARROW_VIEW_H.
-                  position: "absolute",
-                  left: (-h * ARROW_TIP) / ARROW_VIEW_H,
-                  top: (-h * ARROW_TIP) / ARROW_VIEW_H,
-                  display: "block",
-                }}
-              >
-                <title>Pointer</title>
-                {/* `paint-order: stroke` puts the whole outline outside the
-                    letterform, the way Rule 3c does for captions — a centred
-                    stroke would eat a fifth of the arrow's ink. No drop shadow:
-                    the outline is what carries it over arbitrary footage. */}
-                <path
-                  d={ARROW_PATH}
-                  fill={ink}
-                  stroke={outline}
-                  strokeWidth={1.4}
-                  strokeLinejoin="round"
-                  paintOrder="stroke"
-                />
-              </svg>
+              // MacOSCursor puts its hotspot (the tip) at this div's origin,
+              // so scaling about the origin keeps the tip on the point.
+              <div style={{ position: "absolute", left: 0, top: 0, transformOrigin: "0 0", transform: `scale(${h / MAC_ARROW_PX})` }}>
+                <MacOSCursor cursor="default" />
+              </div>
             )}
           </div>
         </AbsoluteFill>

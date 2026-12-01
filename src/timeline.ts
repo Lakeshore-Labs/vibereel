@@ -153,5 +153,9 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
     return { parts: out, slices }
   }
 
-  return { partsLength, starts, timeline }
+  // The [from, to] frames, relative to the beat, in which each narrated word is spoken (voiced slices only).
+  const wordSpans = (slices: Slice[]): [number, number][] => slices.filter((s) => !s.est).flatMap((s) =>
+    s.words.map((w): [number, number] => [s.from + (w.startMs / 1000) * fps, s.from + (w.endMs / 1000) * fps]))
+
+  return { partsLength, starts, timeline, wordSpans }
 }

@@ -1,13 +1,13 @@
-// Word timings from ElevenLabs' character alignment (POST /v1/text-to-speech/{voice}/with-timestamps).
+// Word timings from ElevenLabs' character alignment (the SDK's textToSpeech.convertWithTimestamps response).
 // `alignment` is keyed to the characters of the text as sent, so "99" stays "99" even though the voice says
-// "ninety-nine"; `normalized_alignment` (the spoken form) is only a fallback. A run of non-space characters is a
+// "ninety-nine"; `normalizedAlignment` (the spoken form) is only a fallback. A run of non-space characters is a
 // word; a run with no letter or digit (a dash) joins the word before it.
 export function wordsFromAlignment(response) {
-  const a = response?.alignment ?? response?.normalized_alignment
+  const a = response?.alignment ?? response?.normalizedAlignment
   const chars = a?.characters
   if (!Array.isArray(chars) || !chars.length) throw new Error('ElevenLabs returned no character alignment.')
-  const starts = a.character_start_times_seconds
-  const ends = a.character_end_times_seconds
+  const starts = a.characterStartTimesSeconds
+  const ends = a.characterEndTimesSeconds
   const words = []
   let word = null
   chars.forEach((c, i) => {

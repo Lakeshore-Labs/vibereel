@@ -6,8 +6,11 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { wordsFromAlignment } from '../scripts/alignment.mjs'
 import { toWebVtt, wordsToCaptions } from '../scripts/captions.mjs'
+import * as serializers from '@elevenlabs/elevenlabs-js/serialization/index.js'
 
-const fixture = JSON.parse(readFileSync(new URL('./fixtures/elevenlabs-with-timestamps.json', import.meta.url)))
+// The raw API response, as the SDK hands it to the voice script.
+const fixture = serializers.AudioWithTimestampsResponse.parseOrThrow({audio_base64: '',
+  ...JSON.parse(readFileSync(new URL('./fixtures/elevenlabs-with-timestamps.json', import.meta.url)))}, {unrecognizedObjectKeys: 'strip'})
 
 test('voice timings become @remotion/captions Captions and WebVTT cues', () => {
   const captions = wordsToCaptions(wordsFromAlignment(fixture))

@@ -46,3 +46,18 @@ test('say phrases that do not cover the line fail loudly instead of dropping the
   const { slices } = timing.timeline(parts, 'Upload a PDF. It is embedded.', null, 'docs')
   assert.deepEqual(slices.map((s) => [s.est, Math.round(s.b * 10)]), [[true, 9], [true, 9]])
 })
+
+test('wordSpans gives each spoken word its frames in the beat, for the music to duck under', () => {
+  const parts = [{ len: 10, el: null, say: 'Two words.' }, { len: 10, el: null, say: 'Three more words.' }]
+  const heard = said('Two', 'words.', 'Three', 'more', 'words.')
+  const { slices } = timing.timeline(parts, 'Two words. Three more words.', heard, 'duck')
+  const spans = timing.wordSpans(slices)
+  assert.equal(spans.length, 5)
+  // Each word lasts 0.5 s (5 frames at 10 fps) and starts a second after the one before it within its phrase.
+  for (const [a, b] of spans) assert.ok(Math.abs(b - a - 5) < 1e-9, `${a}-${b}`)
+  assert.deepEqual(spans.slice(0, 2).map(([a]) => a - spans[0][0]), [0, 10])
+  assert.equal(spans[0][0], slices[0].from)
+  assert.equal(spans[2][0], slices[1].from)
+  // Unvoiced (estimated) phrases have no words to duck under.
+  assert.deepEqual(timing.wordSpans(timing.timeline(parts, 'Two words. Three more words.', null, 'duck').slices), [])
+})

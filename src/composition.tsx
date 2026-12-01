@@ -1,11 +1,10 @@
 import { Fragment, useMemo, type ComponentType, type ReactNode } from 'react'
-import { AbsoluteFill, Composition, Sequence, staticFile } from 'remotion'
+import { Composition, Sequence, staticFile } from 'remotion'
 import { createFilm, type Beat, type Props, type Recs, type Word } from './film'
-import { SnapCnUIProvider } from './lib/snap-cn-ui/theme'
-import { BrandFonts } from './brand-fonts'
 import { Music } from './music'
+import { FilmProviders } from './studio'
 import { Parts } from './scene'
-import { defaultFilmStyle, FilmStyleContext, type FilmStyle } from './style'
+import { defaultFilmStyle, type FilmStyle } from './style'
 import { voiceFiles } from './voice-files.mjs'
 
 export type CompositionOptions = {
@@ -19,7 +18,7 @@ export type CompositionOptions = {
 
 export function createComposition({ beats, versions, style = defaultFilmStyle,
   output = { width: style.layout.W, height: style.layout.H }, Background, Wrapper = Fragment }: CompositionOptions) {
-  const { FPS, layout, motion: { OV }, sec, hold, sound, timing } = style
+  const { FPS, layout, motion: { OV }, hold, sound, timing } = style
   const resolve = (beat: Beat, recs: Recs, words?: Word[] | null) =>
     timing.timeline(beat.parts({ beat, recs, recorded: recs[beat.id] }), beat.line, words, beat.variant ? `${beat.id}:${beat.variant}` : beat.id)
   const measure = (beat: Beat, words: Word[] | null, recs: Recs) => {
@@ -34,35 +33,30 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
     const scenes = useMemo(() => list.map((beat, i) => resolve(beat, recs, voices[i])), [list, recs, voices])
     const lengths = scenes.map(scene => ({ len: timing.partsLength(scene.parts) }))
     const starts = timing.starts(lengths)
-    const voiced = scenes.flatMap((scene, i) => scene.slices.filter(s => !s.est).map(s => {
-      const from = starts[i] + s.from
-      return [from, from + sec(s.b - s.a)]
-    }))
+    // Every spoken word, in frames of the film: a music cue ducks under the narration across its beat's edges too.
+    const words = scenes.flatMap((scene, i) => timing.wordSpans(scene.slices).map(([a, b]): [number, number] => [starts[i] + a, starts[i] + b]))
     return (
-      <FilmStyleContext.Provider value={style}>
-        <BrandFonts font={style.font}><SnapCnUIProvider theme={style.snap} mode={style.mode}>
-          <AbsoluteFill style={{ background: style.color.paper }} />
-          <Sequence width={layout.W} height={layout.H} style={{ width: layout.W, height: layout.H,
-            left: (output.width - layout.W * scale) / 2, top: (output.height - layout.H * scale) / 2,
-            transform: `scale(${scale})`, transformOrigin: '0 0' }}>
-            {Background && <Background />}
-            <Wrapper>
-              {list.map((beat, i) => (
-                <Sequence key={i} from={starts[i]} durationInFrames={lengths[i].len}>
-                  <Parts parts={scenes[i].parts} line={beat.line} slices={scenes[i].slices}
-                    voice={voices[i] ? staticFile(voiceFiles(beat.id, beat.variant).audio) : undefined} />
-                </Sequence>
-              ))}
-            </Wrapper>
+      <FilmProviders style={style}>
+        <Sequence width={layout.W} height={layout.H} style={{ width: layout.W, height: layout.H,
+          left: (output.width - layout.W * scale) / 2, top: (output.height - layout.H * scale) / 2,
+          transform: `scale(${scale})`, transformOrigin: '0 0' }}>
+          {Background && <Background />}
+          <Wrapper>
+            {list.map((beat, i) => (
+              <Sequence key={i} from={starts[i]} durationInFrames={lengths[i].len}>
+                <Parts parts={scenes[i].parts} line={beat.line} slices={scenes[i].slices}
+                  voice={voices[i] ? staticFile(voiceFiles(beat.id, beat.variant).audio) : undefined} />
+              </Sequence>
+            ))}
+          </Wrapper>
+        </Sequence>
+        {music.map((file, i) => file && (
+          <Sequence key={i} from={starts[i]} durationInFrames={lengths[i].len}>
+            <Music file={file} len={lengths[i].len} words={words.map(([a, b]) => [a - starts[i], b - starts[i]])}
+              fadeIn={i ? OV : 0} fadeOut={i < list.length - 1 ? OV : hold(sound.fadeOut)} />
           </Sequence>
-          {music.map((file, i) => file && (
-            <Sequence key={i} from={starts[i]} durationInFrames={lengths[i].len}>
-              <Music file={file} len={lengths[i].len} voiced={voiced.map(([a, b]) => [a - starts[i], b - starts[i]])}
-                fadeIn={i ? OV : 0} fadeOut={i < list.length - 1 ? OV : hold(sound.fadeOut)} />
-            </Sequence>
-          ))}
-        </SnapCnUIProvider></BrandFonts>
-      </FilmStyleContext.Provider>
+        ))}
+      </FilmProviders>
     )
   }
 
@@ -74,3 +68,5 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
   ))}</>
   return { ...film, Video, Compositions }
 }
+
+export { BleedStudio, LiftStudio } from './studio'
