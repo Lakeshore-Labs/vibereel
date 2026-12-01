@@ -39,7 +39,7 @@ export const markSchema = rectSchema.extend({
 export const pieceSchema = rectSchema.extend({ px: z.number().exactOptional(), py: z.number().exactOptional() })
 
 export const bleedSchema = z.object({
-  src: z.string().describe('Recording id (public/<id>/footage.mp4) or a still under public/'),
+  src: z.string().describe('Recording id (.video-vibe/captures/<id>/raw.mp4), a still in the public dir, or an imported still’s URL'),
   clips: z.array(clipSchema).exactOptional().describe('Recording seconds, back to back; the last holds'),
   from: z.number().exactOptional().describe('One clip from (default: the first mark)'),
   to: z.number().exactOptional().describe('One clip to (default: the end)'),
