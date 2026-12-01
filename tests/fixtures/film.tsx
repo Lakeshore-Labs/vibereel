@@ -1,8 +1,8 @@
 import { registerRoot } from 'remotion'
-import { beat } from '@lakeshore-labs/video-vibe/film'
-import { createComposition } from '@lakeshore-labs/video-vibe/composition'
-import { Headline, Shot } from '@lakeshore-labs/video-vibe/parts'
-import { createFilmStyle } from '@lakeshore-labs/video-vibe/style'
+import { beat } from '@lakeshore-labs/reelvibe/film'
+import { createComposition } from '@lakeshore-labs/reelvibe/composition'
+import { Headline, Shot } from '@lakeshore-labs/reelvibe/parts'
+import { createFilmStyle } from '@lakeshore-labs/reelvibe/style'
 
 const style = createFilmStyle({
   fps: 24,

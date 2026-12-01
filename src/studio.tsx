@@ -1,4 +1,4 @@
-// @lakeshore-labs/video-vibe/studio: a single shot as its own Studio composition, with Bleed's or Lift's zod schema, so
+// @lakeshore-labs/reelvibe/studio: a single shot as its own Studio composition, with Bleed's or Lift's zod schema, so
 // Studio's props panel edits its clips, page, camera moves, covers and markers live. Tune a shot there, then copy the
 // values into the beat. Studio only: its schemas are zod's, which a Player bundle (./composition, ./parts) leaves out.
 import { useMemo } from 'react'

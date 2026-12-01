@@ -28,7 +28,7 @@ const substitute = (value: unknown): unknown => {
   if (typeof value === 'string') return value.replace(/\$(?:\{(\w+)\}|(\w+))/gu, (_, braced?: string, bare?: string) => {
     const name = braced ?? bare ?? ''
     const set = process.env[name]
-    if (set === undefined) throw new Error(`video-vibe.config.yaml uses $${name}, which is not set. Add it to .env (see .env.example).`)
+    if (set === undefined) throw new Error(`reelvibe.config.yaml uses $${name}, which is not set. Add it to .env (see .env.example).`)
     return set
   })
   if (Array.isArray(value)) return value.map(substitute)
@@ -36,5 +36,5 @@ const substitute = (value: unknown): unknown => {
   return value
 }
 
-// The project's video-vibe.config.yaml (in the current directory; an empty file is all defaults), with `$VAR` from the environment.
-export const readConfig = (): Config => parseFile(configSchema, path.resolve('video-vibe.config.yaml'), (f) => substitute(parse(readFileSync(f, 'utf8')) ?? {}))
+// The project's reelvibe.config.yaml (in the current directory; an empty file is all defaults), with `$VAR` from the environment.
+export const readConfig = (): Config => parseFile(configSchema, path.resolve('reelvibe.config.yaml'), (f) => substitute(parse(readFileSync(f, 'utf8')) ?? {}))

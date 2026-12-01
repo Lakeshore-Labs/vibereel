@@ -1,3 +1,3 @@
-# yaml-language-server: $schema=../../node_modules/@lakeshore-labs/video-vibe/dist/narration.schema.json
-# Each beat's line, by beat id. `video-vibe voice` voices it into .video-vibe/tts/; video.tsx imports it.
+# yaml-language-server: $schema=../../node_modules/@lakeshore-labs/reelvibe/dist/narration.schema.json
+# Each beat's line, by beat id. `reelvibe voice` voices it into .reelvibe/tts/; video.tsx imports it.
 example: This is the example page, recorded with Playwright and narrated over its link.

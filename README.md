@@ -1,36 +1,36 @@
-# Video Vibe
+# reelvibe
 
-Video Vibe makes narrated product videos of real web apps. Playwright runs a recording file and captures the browser, ElevenLabs voices the narration, and the video itself is a Remotion composition in TSX built from Video Vibe's parts and any other component. [docs/design.md](docs/design.md) has the design and what comes next.
+reelvibe makes narrated product videos of real web apps. Playwright runs a recording file and captures the browser, ElevenLabs voices the narration, and the video itself is a Remotion composition in TSX built from reelvibe's parts and any other component. [docs/design.md](docs/design.md) has the design and what comes next.
 
 | What | Form | Run by |
 | --- | --- | --- |
-| A recording | `recordings/<name>.yaml`, [webreel](https://github.com/vercel-labs/webreel)'s step vocabulary | `video-vibe record` (Playwright) |
-| Narration | `videos/<slug>/narration.yaml`, a line per beat | `video-vibe voice` (ElevenLabs, or macOS `say` for drafts) |
-| Look, voice, defaults | `video-vibe.config.yaml` | the videos and the tools |
+| A recording | `recordings/<name>.yaml`, [webreel](https://github.com/vercel-labs/webreel)'s step vocabulary | `reelvibe record` (Playwright) |
+| Narration | `videos/<slug>/narration.yaml`, a line per beat | `reelvibe voice` (ElevenLabs, or macOS `say` for drafts) |
+| Look, voice, defaults | `reelvibe.config.yaml` | the videos and the tools |
 | The video | `videos/<slug>/video.tsx`, a Remotion composition | Remotion: Studio, `remotion render`, a Player |
 
 Every file has a zod schema. The tools parse each file they read or write, and a bad file is named with its issue. A video reads the files the tools wrote as their types, and parses the config and narration with zod/mini, so a Player bundles no full zod.
 
 ## Start a project
 
-Install with Node 22.18 or newer, pnpm 10, FFmpeg (with `ffprobe`) and Git access to Lakeshore-Labs/video-vibe. From a Video Vibe checkout, `pnpm install --frozen-lockfile && pnpm build`, then:
+Install with Node 22.18 or newer, pnpm 10, FFmpeg (with `ffprobe`) and Git access to Lakeshore-Labs/reelvibe. From a reelvibe checkout, `pnpm install --frozen-lockfile && pnpm build`, then:
 
 ```sh
 node scripts/cli.mjs init ../my-product-videos
 ```
 
-If Video Vibe is already a dependency, run `pnpm exec video-vibe init [dir]`. `init` never overwrites a file. It writes:
+If reelvibe is already a dependency, run `pnpm exec reelvibe init [dir]`. `init` never overwrites a file. It writes:
 
 ```
-video-vibe.config.yaml   theme, voice, defaults (fps, size, baseUrl: $APP_ORIGIN); $VAR from the environment or .env
+reelvibe.config.yaml     theme, voice, defaults (fps, size, baseUrl: $APP_ORIGIN); $VAR from the environment or .env
 remotion.ts              the Remotion entry: every video's compositions
-remotion.config.ts       entry, public dir .video-vibe/, YAML imported as data, the @/ alias
+remotion.config.ts       entry, public dir .reelvibe/, YAML imported as data, the @/ alias
 modules.d.ts             types for YAML and asset imports
 components.json          shadcn and snapcn components go to components/
 assets/                  logo, fonts, music: imported by the videos
 recordings/example.yaml  a recording; recordings/include/ holds shared steps
 videos/example/          video.tsx and narration.yaml, plus one-off assets
-.gitignore               node_modules/ .video-vibe/ .auth/ out/ .env .env.* (but not .env.example)
+.gitignore               node_modules/ .reelvibe/ .auth/ out/ .env .env.* (but not .env.example)
 .env.example             ELEVENLABS_API_KEY, APP_ORIGIN
 README.md                what goes where, and the commands
 ```
@@ -38,14 +38,14 @@ README.md                what goes where, and the commands
 The tools generate the rest:
 
 ```
-.video-vibe/captures/<recording>/raw.mp4, events.json   from video-vibe record
-.video-vibe/tts/<hash8>.mp3, .json, .vtt                 voice takes, shared by every video, from video-vibe voice and captions
-.video-vibe/tts/<video>/takes.json                       each of the video's lines' current take, from video-vibe voice
-.auth/<name>.json                                       Playwright sign-ins (storageState)
-out/                                                    renders
+.reelvibe/captures/<recording>/raw.mp4, events.json   from reelvibe record
+.reelvibe/tts/<hash8>.mp3, .json, .vtt                voice takes, shared by every video, from reelvibe voice and captions
+.reelvibe/tts/<video>/takes.json                      each of the video's lines' current take, from reelvibe voice
+.auth/<name>.json                                     Playwright sign-ins (storageState)
+out/                                                  renders
 ```
 
-`.video-vibe/` is Remotion's public dir, so a video reads captures and takes with `staticFile()`. Sign-ins stay out of it, so they never reach a bundle, and the app's origin is `$APP_ORIGIN` in `.env`, so it is in neither the repo nor a video. Authored files go in Git; generated ones do not.
+`.reelvibe/` is Remotion's public dir, so a video reads captures and takes with `staticFile()`. Sign-ins stay out of it, so they never reach a bundle, and the app's origin is `$APP_ORIGIN` in `.env`, so it is in neither the repo nor a video. Authored files go in Git; generated ones do not.
 
 In the project, `pnpm install` also installs the agent skills: `make-film` from this package, plus the Remotion, snapcn and ElevenLabs skills this package declares in its `skills` field (pinned commits). The [skills CLI](https://www.npmjs.com/package/skills) (`skills experimental_sync`) links them into `.claude/skills` and `.agents/skills` and records them in `skills-lock.json`.
 
@@ -63,7 +63,7 @@ pnpm render example out/example.mp4
 A recording file is what Playwright opens and does while it records:
 
 ```yaml
-# yaml-language-server: $schema=../node_modules/@lakeshore-labs/video-vibe/dist/recording.schema.json
+# yaml-language-server: $schema=../node_modules/@lakeshore-labs/reelvibe/dist/recording.schema.json
 url: /runs                     # absolute, or relative to baseUrl, HOST_ORIGIN or the config's defaults.baseUrl
 auth: editor                   # start signed in with .auth/editor.json
 viewport: { width: 1920, height: 1080 }   # default: the config's defaults.size
@@ -80,7 +80,7 @@ expect:
   - { label: The run succeeded, text: Succeeded }
 ```
 
-`video-vibe record recordings/<name>.yaml ...` runs each file in Chrome and writes `.video-vibe/captures/<name>/raw.mp4` (60 fps) and `events.json`. The events are each step's start and end in recording seconds, with its action, label and target rect, and each click's point. A step that acts on a target starts when the target is visible and scrolled into view, just before the action, so a click's time and point are where it happens on screen. A video places its camera and highlights from them.
+`reelvibe record recordings/<name>.yaml ...` runs each file in Chrome and writes `.reelvibe/captures/<name>/raw.mp4` (60 fps) and `events.json`. The events are each step's start and end in recording seconds, with its action, label and target rect, and each click's point. A step that acts on a target starts when the target is visible and scrolled into view, just before the action, so a click's time and point are where it happens on screen. A video places its camera and highlights from them.
 
 - Steps are webreel's: `click`, `type`, `key`, `scroll`, `hover`, `moveTo`, `drag`, `select`, `wait`, `navigate` and `pause` (not `screenshot`: a still of the page would bypass redaction; take stills from the footage). Targets are `text`, `selector` and `within`. Each step can take a `label`, a `delay` (ms after it) and a `description`. A selector is a Playwright selector.
 - Our additions:
@@ -100,7 +100,7 @@ expect:
 intro: Every gold table traces back to the raw files it came from.
 ```
 
-`video-vibe voice [video ...]` voices every line, or only the named videos' lines. It first reports every line, `unchanged` or `to voice` (once, however many videos say it), with the characters it will cost; without `ELEVENLABS_API_KEY` it stops there, having spent nothing. Each line becomes `.video-vibe/tts/<hash8>.mp3` and `.json`. The JSON holds the text, word timings, provider, voice, model and ElevenLabs history item. `tts/<video>/takes.json` names each of the video's lines' take for the current config; the video plays that take and no other.
+`reelvibe voice [video ...]` voices every line, or only the named videos' lines. It first reports every line, `unchanged` or `to voice` (once, however many videos say it), with the characters it will cost; without `ELEVENLABS_API_KEY` it stops there, having spent nothing. Each line becomes `.reelvibe/tts/<hash8>.mp3` and `.json`. The JSON holds the text, word timings, provider, voice, model and ElevenLabs history item. `tts/<video>/takes.json` names each of the video's lines' take for the current config; the video plays that take and no other.
 
 - `<hash8>` is from sha256 of the line after pronunciations, plus the provider, voice, model and settings (`takeName` in `/node`). Takes are shared across the project: a line several videos say (an intro in every audience cut) is voiced and paid once. An unchanged line is never voiced again, and reverting the config names the earlier take again for free.
 - Takes from before they were shared, `tts/<video>/<key>-<hash8>.*`, have the same hash: `voice` moves them to `tts/<hash8>.*` and renames them in `takes.json`, for free.
@@ -108,7 +108,7 @@ intro: Every gold table traces back to the raw files it came from.
 - `--preflight` checks the voice and plan without spending credits.
 - `--restore <video>/<key>` downloads the current paid take's audio again from its history item, for 0 credits.
 
-Configure the voice in `video-vibe.config.yaml`:
+Configure the voice in `reelvibe.config.yaml`:
 
 ```yaml
 voice:
@@ -118,21 +118,21 @@ voice:
   pronunciations: [{ string_to_replace: SQL, alias: sequel }]
 ```
 
-Pronunciations become an ElevenLabs pronunciation dictionary, cached in `.video-vibe/tts/pronunciation.json`. Only lines that contain a changed word are voiced again.
+Pronunciations become an ElevenLabs pronunciation dictionary, cached in `.reelvibe/tts/pronunciation.json`. Only lines that contain a changed word are voiced again.
 
-`video-vibe captions [video ...]` writes a WebVTT file beside each current take, paged with `@remotion/captions`. Cue times are seconds of the take.
+`reelvibe captions [video ...]` writes a WebVTT file beside each current take, paged with `@remotion/captions`. Cue times are seconds of the take.
 
 ## Compose
 
 A video is a Remotion composition. The example's `video.tsx`:
 
 ```tsx
-import { configSchema, narrationSchema } from '@lakeshore-labs/video-vibe'
-import { createComposition } from '@lakeshore-labs/video-vibe/composition'
-import { beat } from '@lakeshore-labs/video-vibe/film'
-import { Bleed, Title } from '@lakeshore-labs/video-vibe/parts'
-import { createFilmStyle, styleSchema } from '@lakeshore-labs/video-vibe/style'
-import config from '../../video-vibe.config.yaml'
+import { configSchema, narrationSchema } from '@lakeshore-labs/reelvibe'
+import { createComposition } from '@lakeshore-labs/reelvibe/composition'
+import { beat } from '@lakeshore-labs/reelvibe/film'
+import { Bleed, Title } from '@lakeshore-labs/reelvibe/parts'
+import { createFilmStyle, styleSchema } from '@lakeshore-labs/reelvibe/style'
+import config from '../../reelvibe.config.yaml'
 import narrationFile from './narration.yaml'
 
 // The video reads only what it renders from the config, the theme and the frame defaults, so the voice settings stay
@@ -143,16 +143,16 @@ const narration = narrationSchema.parse(narrationFile)
 const style = createFilmStyle({ ...theme, fps })
 
 // One beat: a title, then the recording full bleed while the line is said over it. `recs` holds each recording the
-// beat names (here `example`, from .video-vibe/captures/example/events.json) once it is recorded.
+// beat names (here `example`, from .reelvibe/captures/example/events.json) once it is recorded.
 const example = beat('example', 'Example', narration.example, ({ recs }) => {
   const rec = recs.example
   return [
-    { len: style.sec(2.5), el: <Title eyebrow="Video Vibe" lines={['An *example* page']} /> },
+    { len: style.sec(2.5), el: <Title eyebrow="reelvibe" lines={['An *example* page']} /> },
     ...(rec ? [{ len: style.sec(rec.duration), say: narration.example, keep: true, el: <Bleed src="example" rec={rec} camera="auto" /> }] : []),
   ]
 }, ['example'])
 
-// `video` is this directory's name: .video-vibe/tts/example/takes.json names its current voice takes.
+// `video` is this directory's name: .reelvibe/tts/example/takes.json names its current voice takes.
 export const { Compositions } = createComposition({ video: 'example', beats: { example }, versions: { example: ['example'] }, style, output: size })
 ```
 
@@ -163,7 +163,7 @@ export const { Compositions } = createComposition({ video: 'example', beats: { e
 
 The parts:
 
-- `Bleed`, `Lift` and `Panel` take a recording's name as `src`, or a still: an image imported from `assets/` (`import catalog from '../../assets/catalog.png'`), or a path in `.video-vibe/`.
+- `Bleed`, `Lift` and `Panel` take a recording's name as `src`, or a still: an image imported from `assets/` (`import catalog from '../../assets/catalog.png'`), or a path in `.reelvibe/`.
 - `Bleed` fills the frame with a recording under a camera:
   - `clips` are recording seconds played back to back.
   - `page` crops to part of the recording, and `fill` continues a short page.
@@ -182,13 +182,13 @@ Every coordinate is in recording CSS px (`events.json` `size`). Part times are f
 
 Any other component works too, because a video is plain Remotion. snapcn components install with `npx shadcn@latest add @snapcn/<name>` into `components/` (via `components.json` and the `@/` alias). The full list of names is at <https://snapcn.dev/llms.txt>.
 
-The theme in `video-vibe.config.yaml` is `createFilmStyle`'s options: `mode`, `font`, `palette`, `tempo`, `pace`, `sound` and `cue`. Music ducks under each spoken word.
+The theme in `reelvibe.config.yaml` is `createFilmStyle`'s options: `mode`, `font`, `palette`, `tempo`, `pace`, `sound` and `cue`. Music ducks under each spoken word.
 
 ## Render and master
 
 ```sh
 pnpm exec remotion render <video> out/<video>.mp4
-pnpm exec video-vibe master out/<video>.mp4 out/<video>.mastered.mp4
+pnpm exec reelvibe master out/<video>.mp4 out/<video>.mastered.mp4
 ```
 
 `master` normalises loudness to -16 LUFS integrated and -1.5 dBTP with a two-pass FFmpeg `loudnorm`, and copies the picture.
@@ -197,10 +197,10 @@ pnpm exec video-vibe master out/<video>.mp4 out/<video>.mastered.mp4
 
 | Entry | Contains | Runs in |
 | --- | --- | --- |
-| `@lakeshore-labs/video-vibe` | where the generated files are and their types (`events.json`, voice takes); the config and narration schemas (zod/mini) | browser and Node |
+| `@lakeshore-labs/reelvibe` | where the generated files are and their types (`events.json`, voice takes); the config and narration schemas (zod/mini) | browser and Node |
 | `/parts`, `/composition`, `/film`, `/style`, `/timeline`, `/theme`, `/components/<name>` | parts, compositions, cue timing, style | browser and Node |
 | `/studio` | `BleedStudio`, `LiftStudio` and their shot schemas, for Studio's props panel | browser (Studio) |
-| `@lakeshore-labs/video-vibe/node` | the recorder and step runner, voice, captions, master, `readRecording`, the CLI; the schemas of recording files, `events.json` and voice takes | Node |
+| `@lakeshore-labs/reelvibe/node` | the recorder and step runner, voice, captions, master, `readRecording`, the CLI; the schemas of recording files, `events.json` and voice takes | Node |
 
 The browser entries reach no Node built-in, Playwright or ElevenLabs, and read no `process.env`. `tests/boundary.test.mjs` bundles them with esbuild for the browser to enforce it, and checks that what a Player bundles (all but `/studio`) has no Mediabunny or full zod. `tsconfig.json` type-checks them without Node's types. The build writes JSON Schemas for the config, recordings, includes and narration to `dist/`, for editor autocomplete.
 

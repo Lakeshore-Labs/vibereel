@@ -31,7 +31,7 @@ const scrollStep = z.object({ action: z.literal('scroll'), x: z.number().exactOp
 const waitStep = z.object({
   action: z.literal('wait'), ...targetFields, timeout: z.number().min(0).exactOptional().describe('ms'),
   // Extension: webreel's wait only polls. A job page that does not update itself needs reloading while it is waited on.
-  reload: z.number().positive().exactOptional().describe('video-vibe extension: reload the page every this many ms while waiting'),
+  reload: z.number().positive().exactOptional().describe('reelvibe extension: reload the page every this many ms while waiting'),
   label, delay, description,
 })
 const moveToStep = z.object({ action: z.literal('moveTo'), ...targetFields, label, delay, description })

@@ -3,11 +3,11 @@ import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beat } from '@lakeshore-labs/video-vibe/film'
-import { createComposition } from '@lakeshore-labs/video-vibe/composition'
-import { Redact, SideBySide } from '@lakeshore-labs/video-vibe/parts'
-import { createFilmStyle } from '@lakeshore-labs/video-vibe/style'
-import { captionIntervals } from '@lakeshore-labs/video-vibe/timeline'
+import { beat } from '@lakeshore-labs/reelvibe/film'
+import { createComposition } from '@lakeshore-labs/reelvibe/composition'
+import { Redact, SideBySide } from '@lakeshore-labs/reelvibe/parts'
+import { createFilmStyle } from '@lakeshore-labs/reelvibe/style'
+import { captionIntervals } from '@lakeshore-labs/reelvibe/timeline'
 
 test('metadata uses the same recording and project clock as the rendered beat', async () => {
   const style = createFilmStyle({ fps: 24 })
@@ -46,8 +46,8 @@ test('metadata exposes absolute part starts after voice timing, trim and overlap
   assert.deepEqual((await metadata('beat-demo-short')).props.segments, [
     { beat: 'demo', variant: 'short', startFrame: 0, parts: [0, 35] },
   ])
-  files.set('captures/capture/failed.json', { message: 'Recording failed. Run video-vibe record . capture again.' })
-  await assert.rejects(metadata('tour'), /video-vibe record \. capture/)
+  files.set('captures/capture/failed.json', { message: 'Recording failed. Run reelvibe record . capture again.' })
+  await assert.rejects(metadata('tour'), /reelvibe record \. capture/)
 })
 
 test('side by side accepts full-stage content, a separator and two highlighted values', () => {
@@ -89,8 +89,8 @@ test('importing the scene and composition starts no font downloads', () => {
       }
       return next(name, context)
     } })
-    await import('@lakeshore-labs/video-vibe/parts')
-    await import('@lakeshore-labs/video-vibe/composition')
+    await import('@lakeshore-labs/reelvibe/parts')
+    await import('@lakeshore-labs/reelvibe/composition')
   `])
 })
 

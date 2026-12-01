@@ -1,17 +1,17 @@
 # Product videos
 
-Made with [Video Vibe](https://github.com/Lakeshore-Labs/video-vibe). `pnpm install` also installs the agent skills (make-film, Remotion, snapcn, ElevenLabs) through the skills CLI; they are recorded in `skills-lock.json`.
+Made with [reelvibe](https://github.com/Lakeshore-Labs/reelvibe). `pnpm install` also installs the agent skills (make-film, Remotion, snapcn, ElevenLabs) through the skills CLI; they are recorded in `skills-lock.json`.
 
 ## What goes where
 
 | Path | What | In Git |
 |---|---|---|
-| `video-vibe.config.yaml` | theme, voice, defaults; `$VAR` from `.env` | yes |
+| `reelvibe.config.yaml` | theme, voice, defaults; `$VAR` from `.env` | yes |
 | `recordings/<name>.yaml` | what the browser does (webreel steps), `include/` for shared steps | yes |
 | `videos/<slug>/video.tsx`, `narration.yaml` | the video and its narration | yes |
 | `components/`, `assets/` | project and snapcn components (`npx shadcn add @snapcn/<name>`), logo, fonts, music | yes |
 | `.auth/<name>.json` | browser sign-ins (Playwright storageState) | no: holds session cookies |
-| `.video-vibe/` | captures and voice takes (generated) | no |
+| `.reelvibe/` | captures and voice takes (generated) | no |
 | `out/` | renders | no |
 
 ## Make a video

@@ -1,6 +1,6 @@
-// The recorder: `video-vibe record recordings/<name>.yaml ...`. Playwright opens the recording's page in Chrome, runs
+// The recorder: `reelvibe record recordings/<name>.yaml ...`. Playwright opens the recording's page in Chrome, runs
 // its webreel steps (./steps) while page.screencast captures it, then FFmpeg encodes the footage at a constant 60 fps
-// into .video-vibe/captures/<name>/raw.mp4, and events.json gets every step on the footage's clock.
+// into .reelvibe/captures/<name>/raw.mp4, and events.json gets every step on the footage's clock.
 // A take with redactions is captured as screenshots masked inside Chrome instead, because the screencast cannot mask.
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -31,14 +31,14 @@ type Attempt = { take: Take; stage: string; redacted: boolean }
 
 const shellArg = (s: string) => (/^[\w./-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\\''") + "'")
 
-// `video-vibe record <recordings/name.yaml> ...`, in a project (the current directory): each file's steps, into
-// .video-vibe/captures/<name>/. Relative urls resolve against the file's baseUrl, then HOST_ORIGIN, then the config's
+// `reelvibe record <recordings/name.yaml> ...`, in a project (the current directory): each file's steps, into
+// .reelvibe/captures/<name>/. Relative urls resolve against the file's baseUrl, then HOST_ORIGIN, then the config's
 // defaults.baseUrl; the viewport defaults to the config's defaults.size; `auth: <name>` signs in with .auth/<name>.json.
 // Every file is read before Chrome starts. A failed take leaves failed.json and no footage.
 export async function recordFiles(files: string[]): Promise<boolean> {
-  if (!files.length || files.some((f) => !/\.ya?ml$/iu.test(f))) throw new Error('Usage: video-vibe record <recordings/name.yaml> ...')
+  if (!files.length || files.some((f) => !/\.ya?ml$/iu.test(f))) throw new Error('Usage: reelvibe record <recordings/name.yaml> ...')
   const root = process.cwd()
-  const { defaults } = existsSync(path.join(root, 'video-vibe.config.yaml')) ? readConfig() : configSchema.parse({})
+  const { defaults } = existsSync(path.join(root, 'reelvibe.config.yaml')) ? readConfig() : configSchema.parse({})
   const takes = files.map((file): Take => {
     const id = projectId(path.basename(file).replace(/\.ya?ml$/iu, ''), 'recording')
     const recording = readRecording(path.resolve(file))
@@ -46,7 +46,7 @@ export async function recordFiles(files: string[]): Promise<boolean> {
     if (storageState && !existsSync(storageState)) throw new Error(`${file}: no sign-in at ${path.relative(root, storageState)}. Save one with: npx playwright codegen --save-storage=${path.relative(root, storageState)} <url>`)
     return {
       id, recording: { ...recording, viewport: recording.viewport ?? defaults.size }, base: recording.baseUrl ?? (process.env.HOST_ORIGIN || defaults.baseUrl),
-      out: path.join(root, generatedDir, captureFiles(id).dir), retry: `video-vibe record ${shellArg(file)}`, storageState,
+      out: path.join(root, generatedDir, captureFiles(id).dir), retry: `reelvibe record ${shellArg(file)}`, storageState,
     }
   })
   let browser: Browser | undefined
@@ -89,7 +89,7 @@ async function record(take: Take, browser: Browser, attempt: Attempt) {
   removeTake(take)
   // Staged frames can hold unmasked application content: they stay in the OS temp dir, never in the project, even if
   // the process dies. Only the encoded (masked) footage is copied into the captures directory.
-  const shots = mkdtempSync(path.join(tmpdir(), 'video-vibe-record-'))
+  const shots = mkdtempSync(path.join(tmpdir(), 'reelvibe-record-'))
   const phone = viewport.width < 600
   attempt.stage = 'opening the recording page'
   const context = await browser.newContext({ ...(take.storageState ? { storageState: take.storageState } : {}), viewport, deviceScaleFactor: 2, isMobile: phone, hasTouch: phone })
@@ -177,7 +177,7 @@ async function captureMasked(page: Page, masks: Locator[], actions: () => Promis
   }
   // Playwright applies each locator mask inside Chrome for each snapshot, including re-rendered elements.
   // Never subscribe to the raw screencast for these takes. A changed/missing mask discards the snapshot.
-  const attribute = `data-video-vibe-${randomUUID()}`
+  const attribute = `data-reelvibe-${randomUUID()}`
   type State = { revision: number; invalidate: (records: MutationRecord[]) => void; observer: MutationObserver }
   const positions = (mark: boolean) => Promise.all(masks.map((locator) => locator.evaluateAll((nodes, { mark, attribute }) => {
     // Ignore temporary screenshot styles outside the app body. If app DOM changes mid-snapshot, even a match

@@ -1,4 +1,4 @@
-// @lakeshore-labs/video-vibe/node: what needs Node, Playwright, FFmpeg or ElevenLabs. The recorder, voice, captions,
+// @lakeshore-labs/reelvibe/node: what needs Node, Playwright, FFmpeg or ElevenLabs. The recorder, voice, captions,
 // loudness mastering, and the command line.
 export { recordFiles } from './node/record'
 export { readRecording } from './node/steps'

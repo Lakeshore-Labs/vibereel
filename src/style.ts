@@ -29,7 +29,7 @@ const seconds = z.number().check(z.gte(0))
 const color = z.string().check(z.minLength(1), z.describe('CSS colour'))
 const partial = <T extends z.core.$ZodLooseShape>(shape: T) => z.exactOptional(z.exactPartial(z.object(shape)))
 
-// createFilmStyle's serializable options: a project's theme (video-vibe.config.yaml `theme`). zod/mini, as config.ts:
+// createFilmStyle's serializable options: a project's theme (reelvibe.config.yaml `theme`). zod/mini, as config.ts:
 // a video parses it in the browser.
 export const styleSchema = z.strictObject({
   tempo: z.exactOptional(z.number().check(z.positive())),

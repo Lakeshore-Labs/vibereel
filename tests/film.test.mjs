@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { beat, createFilm } from '@lakeshore-labs/video-vibe/film'
-import { createTimeline } from '@lakeshore-labs/video-vibe/timeline'
+import { beat, createFilm } from '@lakeshore-labs/reelvibe/film'
+import { createTimeline } from '@lakeshore-labs/reelvibe/timeline'
 
 test('an audience cut uses the selected voice and overlaps adjacent beats', async () => {
   const clip = beat('demo', 'Product demo', 'A full line.', () => [], [], {short: 'Short.'})

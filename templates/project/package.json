@@ -1,16 +1,16 @@
 {
-  "name": "video-vibe-project",
+  "name": "reelvibe-project",
   "private": true,
   "type": "module",
   "scripts": {
     "postinstall": "skills experimental_sync -y -a claude-code codex",
     "studio": "remotion studio",
     "render": "remotion render",
-    "record": "video-vibe record",
-    "voice": "video-vibe voice"
+    "record": "reelvibe record",
+    "voice": "reelvibe voice"
   },
   "dependencies": {
-    "@lakeshore-labs/video-vibe": "git+https://github.com/Lakeshore-Labs/video-vibe.git#main",
+    "@lakeshore-labs/reelvibe": "git+https://github.com/Lakeshore-Labs/reelvibe.git#main",
     "playwright": "~1.65.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
