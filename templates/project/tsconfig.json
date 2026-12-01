@@ -9,5 +9,5 @@
     "noEmit": true,
     "paths": { "@/*": ["./*"] }
   },
-  "include": ["remotion.ts", "remotion.config.ts", "yaml.d.ts", "videos", "components"]
+  "include": ["remotion.ts", "remotion.config.ts", "modules.d.ts", "videos", "components"]
 }
