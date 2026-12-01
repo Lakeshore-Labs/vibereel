@@ -4,20 +4,28 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { z } from 'zod'
 
 const target = 'I=-16:TP=-1.5:LRA=11'
 
 // Runs the system ffmpeg and returns its stderr, where loudnorm prints its measurements.
-function ffmpeg(args) {
+function ffmpeg(args: string[]) {
   const run = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', ...args], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: 1 << 26 })
-  if (run.error?.code === 'ENOENT') throw new Error('master needs FFmpeg on PATH.')
+  if (run.error && 'code' in run.error && run.error.code === 'ENOENT') throw new Error('master needs FFmpeg on PATH.')
   if (run.status !== 0) throw new Error(`ffmpeg failed: ${run.stderr.trim().split('\n').at(-1)}`)
   return run.stderr
 }
 
-export function master(args) {
+// The JSON block loudnorm prints last on stderr.
+const measurement = z.object({
+  input_i: z.string(), input_tp: z.string(), input_lra: z.string(), input_thresh: z.string(), target_offset: z.string(),
+  output_i: z.string(), output_tp: z.string(), output_lra: z.string(), normalization_type: z.string(),
+})
+const loudnorm = (stderr: string) => measurement.parse(JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1)))
+
+export function master(args: string[]) {
   if (args.length !== 2) throw new Error('Usage: video-vibe master <in.mp4> <out.mp4>')
-  const [input, output] = args
+  const [input = '', output = ''] = args
   if (!existsSync(input)) throw new Error(`No such file: ${input}`)
   if (path.resolve(input) === path.resolve(output)) throw new Error('Write the mastered film to a new file.')
   const m = loudnorm(ffmpeg(['-i', input, '-vn', '-af', `loudnorm=${target}:print_format=json`, '-f', 'null', '-']))
@@ -30,6 +38,3 @@ export function master(args) {
   // A range wider than LRA 11, or a gain that would push peaks past -1.5 dBTP, makes loudnorm compress dynamically.
   if (done.normalization_type !== 'linear') console.warn(`The mix's loudness range (${m.input_lra} LU) or peaks needed dynamic normalisation, which can land short of -16 LUFS. Even out the mix (sound.music, sound.ducked) and master again.`)
 }
-
-// The JSON block loudnorm prints last on stderr.
-const loudnorm = (stderr) => JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1))

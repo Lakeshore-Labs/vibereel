@@ -1,0 +1,23 @@
+{
+  "path": [
+    "src",
+    "scripts",
+    "tests"
+  ],
+  "ignore": [
+    "**/components/snap-cn/**",
+    "**/lib/snap-cn-ui/**",
+    "**/fixtures/**/*.json"
+  ],
+  "format": [
+    "typescript",
+    "tsx",
+    "javascript"
+  ],
+  "minLines": 3,
+  "minTokens": 30,
+  "reporters": [
+    "console"
+  ],
+  "gitignore": true
+}

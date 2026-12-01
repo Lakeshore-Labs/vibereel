@@ -5,22 +5,21 @@ import { Cursor } from './Cursor'
 import { ScreenRecording, cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
 import { PhoneFrame } from '../components/snap-cn/phone-frame'
 import { PulsingBorder } from '../components/snap-cn/pulsing-border'
-import { useFilmStyle, type FilmStyle } from '../style'
+import { clamp, useFilmStyle, type FilmStyle } from '../style'
 import type { Recorded } from '../film'
 import { Redact, type Region } from './Redact'
 
 // The shot: a whole recording as a floating window over the backdrop, at the footage's full resolution.
 // With `url` it is a standalone page under its slim address bar.
 
-const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 
 export type Box = { x: number; y: number; w: number }
 // A camera move at `t` seconds of the recording: push to `zoom` on (x, y), 0–1 of the screen. `d` scales its length.
 export type Cam = { t: number; zoom?: number; x?: number; y?: number; d?: number }
 
 const clicksOf = (sec: FilmStyle['sec'], rec: Recorded | undefined, from: number, to: number) =>
-  (rec?.events ?? []).filter((e) => e.x !== undefined && e.t >= from && e.t <= to)
-    .map((e) => ({ at: sec(e.t - from), x: e.x! / rec!.size.width, y: e.y! / rec!.size.height }))
+  (rec?.events ?? []).flatMap(({ t, x, y }) => rec && x !== undefined && y !== undefined && t >= from && t <= to
+    ? [{ at: sec(t - from), x: x / rec.size.width, y: y / rec.size.height }] : [])
 
 // The camera track for a shot: no move starts before the whole screen has been seen; a key at or before `from`
 // is the pose the shot opens on (a shot continuing a recording already established).
@@ -82,8 +81,8 @@ export const Shot = ({ id, rec, from, to, holdSeconds, box, tilt = [0, 0], tiltT
   const bar = url ? Math.round(box.w * chrome.bar) : 0
   const h = box.w * (srcH / srcW)
   const bob = Math.sin(f / 50) * motion.bob
-  const g = glow ? [sec(glow[0] - from), sec(glow[1] - from)] : null
-  const glowOn = g ? interpolate(f, [g[0], g[0] + 20, g[1] - 6, g[1] + 14], [0, 1, 1, 0], clamp) : 0
+  const g = glow && { on: sec(glow[0] - from), off: sec(glow[1] - from) }
+  const glowOn = g ? interpolate(f, [g.on, g.on + 20, g.off - 6, g.off + 14], [0, 1, 1, 0], clamp) : 0
 
   return (
     <AbsoluteFill style={{ perspective: 2600 }}>

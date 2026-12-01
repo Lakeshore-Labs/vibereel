@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { PulsingBorder } from '../components/snap-cn/pulsing-border'
 import { Video } from '@remotion/media'
 import { Freeze, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
-import { useFilmStyle, type FilmStyle } from '../style'
+import { clamp, isStill, useFilmStyle, type FilmStyle } from '../style'
 import { Redact, type Region } from './Redact'
 
 // A panel: one region of a recording (or a still) lifted out of the screen and floated as a card, sharp at the
@@ -26,13 +26,12 @@ export type PanelProps = {
   redact?: Region[] // rectangles of the recording to cover or blur, in the same px as `view`
 }
 
-const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
-const isStill = (s: string) => /\.(png|jpe?g|webp)$/i.test(s)
 
 // Where the camera is at frame `f`: each view eases in over one camera move, starting at its `t`.
-const viewAt = ({ motion, sec }: FilmStyle, views: View[], f: number, from: number): View => {
-  let v = views[0]
-  for (const n of views.slice(1)) {
+const viewAt = ({ motion, sec }: FilmStyle, [first, ...rest]: View[], f: number, from: number): View => {
+  if (!first) throw new Error('A panel needs a view')
+  let v = first
+  for (const n of rest) {
     const start = sec((n.t ?? 0) - from)
     const q = motion.camEase(interpolate(f, [start, start + motion.cameraMove], [0, 1], clamp))
     if (q <= 0) break

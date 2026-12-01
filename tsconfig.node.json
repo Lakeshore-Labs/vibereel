@@ -1,0 +1,8 @@
+{
+  // The node entry and CLI, with Node's types. The core (tsconfig.json) is checked without them: a Node global or
+  // built-in used there fails to compile.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2023", "DOM", "DOM.Iterable"] },
+  "include": ["src/node", "src/node.ts", "src/cli.ts"],
+  "exclude": []
+}

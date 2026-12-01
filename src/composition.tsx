@@ -30,11 +30,13 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
 
   const Video = ({ version, recs, voices, music }: Props) => {
     const list = film.lists[version]
-    const scenes = useMemo(() => list.map((beat, i) => resolve(beat, recs, voices[i])), [list, recs, voices])
-    const lengths = scenes.map(scene => ({ len: timing.partsLength(scene.parts) }))
-    const starts = timing.starts(lengths)
+    if (!list) throw new Error(`no version "${version}"`)
+    const scenes = useMemo(() => timing.place(list.map((beat, i) => {
+      const scene = resolve(beat, recs, voices[i])
+      return { beat, ...scene, len: timing.partsLength(scene.parts), music: music[i] ?? null, voiced: Boolean(voices[i]) }
+    })), [list, recs, voices, music])
     // Every spoken word, in frames of the film: a music cue ducks under the narration across its beat's edges too.
-    const words = scenes.flatMap((scene, i) => timing.wordSpans(scene.slices).map(([a, b]): [number, number] => [starts[i] + a, starts[i] + b]))
+    const words = scenes.flatMap((scene) => timing.wordSpans(scene.slices).map(([a, b]): [number, number] => [scene.at + a, scene.at + b]))
     return (
       <FilmProviders style={style}>
         <Sequence width={layout.W} height={layout.H} style={{ width: layout.W, height: layout.H,
@@ -42,18 +44,18 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
           transform: `scale(${scale})`, transformOrigin: '0 0' }}>
           {Background && <Background />}
           <Wrapper>
-            {list.map((beat, i) => (
-              <Sequence key={i} from={starts[i]} durationInFrames={lengths[i].len}>
-                <Parts parts={scenes[i].parts} line={beat.line} slices={scenes[i].slices}
-                  voice={voices[i] ? staticFile(voiceFiles(beat.id, beat.variant).audio) : undefined} />
+            {scenes.map(({ beat, at, len, parts, slices, voiced }, i) => (
+              <Sequence key={i} from={at} durationInFrames={len}>
+                <Parts parts={parts} line={beat.line} slices={slices}
+                  voice={voiced ? staticFile(voiceFiles(beat.id, beat.variant).audio) : undefined} />
               </Sequence>
             ))}
           </Wrapper>
         </Sequence>
-        {music.map((file, i) => file && (
-          <Sequence key={i} from={starts[i]} durationInFrames={lengths[i].len}>
-            <Music file={file} len={lengths[i].len} words={words.map(([a, b]) => [a - starts[i], b - starts[i]])}
-              fadeIn={i ? OV : 0} fadeOut={i < list.length - 1 ? OV : hold(sound.fadeOut)} />
+        {scenes.map(({ at, len, music: file }, i) => file && (
+          <Sequence key={i} from={at} durationInFrames={len}>
+            <Music file={file} len={len} words={words.map(([a, b]) => [a - at, b - at])}
+              fadeIn={i ? OV : 0} fadeOut={i < scenes.length - 1 ? OV : hold(sound.fadeOut)} />
           </Sequence>
         ))}
       </FilmProviders>
@@ -62,7 +64,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
 
   const Compositions = () => <>{Object.keys(film.lists).map(version => (
     <Composition key={version} id={version} component={Video}
-      defaultProps={{ version, recs: {}, voices: [], music: [] } as Props}
+      defaultProps={{ version, recs: {}, voices: [], music: [] } satisfies Props}
       calculateMetadata={({ props }: { props: Props }) => film.metadata(props)}
       durationInFrames={1} fps={FPS} width={output.width} height={output.height} />
   ))}</>

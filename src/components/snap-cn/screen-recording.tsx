@@ -28,10 +28,10 @@ export type ScreenRecordingEntrance = "fade" | "none";
  * divide — `chromePixels / recordingHeight`. All four default to 0.
  */
 export interface ScreenCrop {
-  top?: number;
-  right?: number;
-  bottom?: number;
-  left?: number;
+  top?: number | undefined;
+  right?: number | undefined;
+  bottom?: number | undefined;
+  left?: number | undefined;
 }
 
 /**
@@ -71,19 +71,19 @@ export interface CameraMove {
    * 2.2x that. Never a multiplier on the previous move. Omit it and the move
    * carries the previous zoom, which is what makes a pure pan one line.
    */
-  zoom?: number;
+  zoom?: number | undefined;
   /**
    * Focal point the zoom centres on, normalized: 0 -> 1 left to right across
    * the composition, origin top-left, measured on the shot as it sits at zoom
    * 1. Omit it to carry the previous move's `x`. Defaults to 0.5 before the
    * first move.
    */
-  x?: number;
+  x?: number | undefined;
   /**
    * Focal point, normalized: 0 -> 1 top to bottom across the composition. Same
    * space as `x`. Omit it to carry the previous move's `y`.
    */
-  y?: number;
+  y?: number | undefined;
 }
 
 export interface ScreenRecordingProps {
@@ -258,7 +258,7 @@ export function cameraPoseAt(frame: number, moves?: CameraMove[]): CameraPose {
     // never display, so they cannot act as a `from` pose either — the rule
     // `useStateTransition` already applies to `Step`.
     .filter(
-      (e, i, arr) => i === arr.length - 1 || arr[i + 1].move.at !== e.move.at,
+      (e, i, arr) => i === arr.length - 1 || arr[i + 1]!.move.at !== e.move.at,
     )
     .map((e) => e.move);
 
@@ -558,7 +558,7 @@ export function ScreenRecording({
             <Video
               src={resolved}
               muted={!audio}
-              trimBefore={trimBefore}
+              trimBefore={trimBefore as number}
               // The camera runs on `frame * speed`; the footage has to as well,
               // or a faster take zooms to a moment the video has not reached.
               playbackRate={speed}

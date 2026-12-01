@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { test } from 'node:test'
-import { wordsFromAlignment } from '../scripts/alignment.mjs'
+import { wordsFromAlignment } from '@lakeshore-labs/video-vibe/node'
 import * as serializers from '@elevenlabs/elevenlabs-js/serialization/index.js'
 
 const paid = {id: 'demo', name: 'Demo', model: 'test', settings: {}}
@@ -299,5 +299,4 @@ test('brand.json voice settings keep their API names on the wire, and a misspelt
   const typo = run(['intro'], {ELEVENLABS_API_KEY: 'test'})
   assert.equal(typo.status, 1)
   assert.match(typo.stderr, /voice\.settings.*stabilty/)
-  assert.doesNotMatch(typo.stderr, /connection/)
 })

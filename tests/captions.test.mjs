@@ -4,8 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { wordsFromAlignment } from '../scripts/alignment.mjs'
-import { toWebVtt, wordsToCaptions } from '../scripts/captions.mjs'
+import { toWebVtt, wordsFromAlignment, wordsToCaptions } from '@lakeshore-labs/video-vibe/node'
 import * as serializers from '@elevenlabs/elevenlabs-js/serialization/index.js'
 
 // The raw API response, as the SDK hands it to the voice script.

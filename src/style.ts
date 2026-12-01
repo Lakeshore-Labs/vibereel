@@ -3,6 +3,12 @@ import { Easing } from 'remotion'
 import { defaultDarkTheme, defaultLightTheme, type SnapCnTheme } from './lib/snap-cn-ui/theme'
 import { createTimeline } from './timeline'
 import type { Recorded } from './film'
+import { z } from 'zod'
+
+// interpolate() held at its ends, as every part animates.
+export const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
+// A still image under public/, rather than a recording's id.
+export const isStill = (s: string) => /\.(png|jpe?g|webp)$/i.test(s)
 
 const defaultPace = {
   transition: 0.7, // s: the overlap where one part hands over to the next
@@ -17,16 +23,35 @@ const defaultCue = { lead: 0.3, breath: 0.5, afterPhrase: 0.9, pad: 0.15, wordSe
 // click: volume of @remotion/sfx's mouse click on each cursor click; 0 (the default) is off.
 const defaultSound = { music: 0.35, ducked: 0.1, duck: 0.6, voice: 1, fadeOut: 2, tail: 1, click: 0 }
 
-export type FilmStyleOptions = {
-  fps?: number
-  tempo?: number
-  mode?: 'light' | 'dark'
-  font?: string | { display?: string; mono?: string }
-  palette?: Partial<Record<'background' | 'surface' | 'text' | 'body' | 'muted' | 'line' | 'accent' | 'primary', string>>
-  layout?: { W: number; H: number; margin?: number }
-  pace?: Partial<typeof defaultPace>
-  sound?: Partial<typeof defaultSound>
-  cue?: Partial<typeof defaultCue>
+const seconds = z.number().min(0)
+const color = z.string().min(1).describe('CSS colour')
+const partial = <T extends z.ZodRawShape>(shape: T) => z.object(shape).exactPartial()
+
+// createFilmStyle's serializable options: a project's theme (video-vibe.config.yaml `theme`).
+export const styleSchema = z.object({
+  tempo: z.number().positive().exactOptional(),
+  mode: z.enum(['light', 'dark']).exactOptional(),
+  font: z.union([z.string(), z.object({ display: z.string().exactOptional(), mono: z.string().exactOptional() })]).exactOptional(),
+  palette: partial({ background: color, surface: color, text: color, body: color, muted: color, line: color, accent: color, primary: color }).exactOptional(),
+  pace: partial({ transition: seconds, cameraMove: seconds, establish: seconds, uiHold: seconds, titleBase: seconds, titlePerWord: seconds, callout: seconds }).exactOptional(),
+  sound: partial({ music: seconds, ducked: seconds, duck: seconds, voice: seconds, fadeOut: seconds, tail: seconds, click: seconds }).exactOptional(),
+  cue: partial({ lead: seconds, breath: seconds, afterPhrase: seconds, pad: seconds, wordSec: seconds }).exactOptional(),
+}).strict()
+
+// The theme's options, plus the frame rate and stage size.
+export type FilmStyleOptions = z.input<typeof styleSchema> & {
+  fps?: number | undefined
+  layout?: { W: number; H: number; margin?: number | undefined } | undefined
+}
+
+// The defaults with each given option in place; an option left undefined keeps its default.
+function merge<T extends Record<string, unknown>>(defaults: T, given: { [K in keyof T]?: T[K] | undefined } | undefined): T {
+  const out = { ...defaults }
+  if (given) for (const key of Object.keys(defaults) as (keyof T)[]) {
+    const value = given[key]
+    if (value !== undefined) out[key] = value
+  }
+  return out
 }
 
 export function createFilmStyle(options: FilmStyleOptions = {}) {
@@ -35,13 +60,13 @@ export function createFilmStyle(options: FilmStyleOptions = {}) {
     throw new Error('Film fps and tempo must be positive numbers')
   }
   const base = mode === 'dark' ? defaultDarkTheme : defaultLightTheme
-  const p = { background: base.background, surface: base.card, text: base.foreground, body: base.foreground,
-    muted: base.mutedForeground, line: base.border, accent: base.primary, primary: base.primary, ...options.palette }
-  const font = { display: 'system-ui', mono: 'monospace', ...(typeof options.font === 'string' ? { display: options.font } : options.font) }
-  const pace = { ...defaultPace, ...options.pace }
-  const cue = { ...defaultCue, ...options.cue }
-  const sound = { ...defaultSound, ...options.sound }
-  const layout = { W: 1920, H: 1080, margin: 96, ...options.layout }
+  const p = merge({ background: base.background, surface: base.card, text: base.foreground, body: base.foreground,
+    muted: base.mutedForeground, line: base.border, accent: base.primary, primary: base.primary }, options.palette)
+  const font = merge({ display: 'system-ui', mono: 'monospace' }, typeof options.font === 'string' ? { display: options.font } : options.font)
+  const pace = merge(defaultPace, options.pace)
+  const cue = merge(defaultCue, options.cue)
+  const sound = merge(defaultSound, options.sound)
+  const layout = merge({ W: 1920, H: 1080, margin: 96 }, options.layout)
 
   // Seconds → frames, at real time (footage) or scaled by tempo (holds, titles, moves).
   const sec = (s: number) => Math.round(s * FPS)

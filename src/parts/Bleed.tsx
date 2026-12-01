@@ -5,9 +5,9 @@ import type { CursorWaypoint } from '../components/snap-cn/cursor-track'
 import { Cursor } from './Cursor'
 import { cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
 import { autoCamera } from '../auto-camera'
-import { clipFrames, clipsOf, recordingTime, shotFrame, type Clip } from '../clips'
+import { clipFrames, clipsOf, recordingTime, shotFrame } from '../clips'
 import type { Recorded } from '../film'
-import { useFilmStyle } from '../style'
+import { clamp, isStill, useFilmStyle } from '../style'
 import { Redact } from './Redact'
 import type { z } from 'zod'
 import type { Mark, bleedSchema, liftSchema } from './schema'
@@ -20,8 +20,6 @@ import type { Mark, bleedSchema, liftSchema } from './schema'
 
 export type { Rect, BleedMove, Mark, Piece } from './schema'
 
-const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
-const isStill = (s: string) => /\.(png|jpe?g|webp)$/i.test(s)
 const fileOf = (src: string) => staticFile(isStill(src) ? src : `${src}/footage.mp4`)
 const spaceOf = (rec: Recorded | undefined, scale: number, W: number, H: number) =>
   ({ w: (rec?.size.width ?? W) / scale, h: (rec?.size.height ?? H) / scale })
@@ -48,7 +46,7 @@ export const Marker = ({ mark, pad = 6 }: { mark: Mark; pad?: number }) => {
 
 // The serializable props are bleedSchema's (see schema.ts for each field); `rec` is the recording's events.json and
 // `children` more layers inside the camera, in recording coordinates.
-export type BleedProps = z.infer<typeof bleedSchema> & { rec?: Recorded; children?: ReactNode }
+export type BleedProps = z.infer<typeof bleedSchema> & { rec?: Recorded | undefined; children?: ReactNode }
 
 export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale = 1, fill, camera = [], redact, marks = [], cursor = true, background = '#000', children }: BleedProps) => {
   const style = useFilmStyle()
@@ -63,7 +61,7 @@ export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale 
   // Recording coordinates → 0–1 of the frame, for the camera and the cursor.
   const fx = (x: number) => ((x - page.x) * k) / W
   const fy = (y: number) => ((y - page.y) * k) / H
-  const track = camera === 'auto' ? autoCamera(rec ?? [], { fps, clips, page, scale, layout: { W, H } }) : camera
+  const track = camera !== 'auto' ? camera : rec ? autoCamera(rec, { fps, clips, page, scale, layout: { W, H } }) : []
   const moves: CameraMove[] = track.map((m) => ({ at: m.at, duration: m.duration ?? style.motion.cameraMove, zoom: m.zoom, x: m.x === undefined ? undefined : fx(m.x), y: m.y === undefined ? undefined : fy(m.y) }))
   const pose = cameraPoseAt(f, moves)
   const tx = (0.5 - clampFocus(pose.x, pose.zoom) * pose.zoom) * 100
@@ -88,7 +86,7 @@ export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale 
               {spans.map((c, i) => {
                 const last = i === spans.length - 1
                 return (
-                  <Sequence key={i} from={c.start} durationInFrames={last ? undefined : c.frames} layout="none">
+                  <Sequence key={i} from={c.start} {...(last ? {} : { durationInFrames: c.frames })} layout="none">
                     <Freeze frame={c.frames - 1} active={(fr) => last && fr >= c.frames - 1}><Footage src={src} from={c.a} space={space} /></Freeze>
                   </Sequence>
                 )
@@ -112,7 +110,7 @@ export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale 
 }
 
 // liftSchema's props, with a label that may be any node, and the recording for its size.
-export type LiftProps = Omit<z.infer<typeof liftSchema>, 'label'> & { label?: ReactNode; rec?: Recorded }
+export type LiftProps = Omit<z.infer<typeof liftSchema>, 'label'> & { label?: ReactNode; rec?: Recorded | undefined }
 
 // One or several regions of a recording's frame lifted out onto a labelled card: evidence for an end frame.
 export const Lift = ({ src, t, pieces: given, box, rec, scale = 1, label, at = 0, ring = true, redact, rise = [0, 60], background }: LiftProps) => {

@@ -54,7 +54,7 @@ export const FONTS: Record<string, string> = {
  * design decision, so the knob has to have an "off", and it has to be the
  * value it ships at.
  */
-export const DEFAULT_FONT = "Default";
+const DEFAULT_FONT = "Default";
 export const FONT_NAMES = [DEFAULT_FONT, ...Object.keys(FONTS)];
 
 /**

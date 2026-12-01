@@ -54,14 +54,14 @@ test('the tarball is installed as a copy and ships the build, not sources or pro
   assert.equal(existsSync(path.join(installed, 'tests')), false)
   for (const bin of ['scripts/record.mjs', 'scripts/voice.mjs']) assert.ok(statSync(path.join(installed, bin)).mode & 0o111, `${bin} is executable`)
   assert.ok(existsSync(path.join(installed, 'src/voice-files.mjs')))
-  for (const file of ['draft-voice', 'contact', 'import-footage', 'browser-tools', 'project-paths']) {
+  for (const file of ['cli', 'import-footage', 'browser-tools', 'project-paths']) {
     assert.ok(existsSync(path.join(installed, 'scripts', file + '.mjs')), file)
   }
   run('node', ['-e', `require('${name}/browser').getChromeExecutable()`], consumer)
 })
 
 test('Node imports every public subpath from node_modules', () => {
-  const specs = [...Object.keys(manifest.exports).filter(key => !key.includes('*') && key !== './package.json').map((s) => `${name}/${s.slice(2)}`), ...components().map((c) => `${name}/components/${c}`)]
+  const specs = [...Object.keys(manifest.exports).filter(key => !key.includes('*') && key !== './package.json').map((s) => (s === '.' ? name : `${name}/${s.slice(2)}`)), ...components().map((c) => `${name}/components/${c}`)]
   const script = `const out = []; for (const s of ${JSON.stringify(specs)}) { await import(s); out.push(s) } console.log(JSON.stringify(out))`
   const loaded = JSON.parse(run('node', ['--input-type=module', '-e', script], consumer))
   assert.deepEqual(loaded, specs)
@@ -90,6 +90,10 @@ for (const moduleResolution of ['NodeNext', 'Bundler']) {
       `import * as theme from '${name}/theme'`,
       ...components().map((c, i) => `import * as c${i} from '${name}/components/${c}'`),
       ...['./parts', './style', './composition'].map((s, i) => `import * as o${i} from '${name}/${s.slice(2)}'`),
+      // The core's declarations check without Node's types (this consumer has none).
+      `import { recordingSchema, recordedSchema, type Recording } from '${name}'`,
+      `const recording: Recording = recordingSchema.parse({ url: '/', steps: [{ action: 'click', text: 'Save', label: 'save' }] })`,
+      `void recording; void recordedSchema`,
       `const b: Beat = beat('a', 'A', 'line', () => [])`,
       `const p: Part = { len: 1, el: null }`,
       `const shot: import('${name}/parts').BleedProps = { src: 'a', clips: [[0, 1]], camera: [{ at: 0, zoom: 2, x: 1, y: 2 }], redact: [{ x: 0, y: 0, w: 1, h: 1, mode: 'blur' }] }`,

@@ -1,13 +1,13 @@
+import type { z } from 'zod'
+import type { regionSchema } from './schema'
 // Redaction: covers or blurs rectangles of footage. A layer in the recording's own CSS px (the space of Panel's
 // `view`), so it goes wherever the footage is drawn: Panel and Shot take `redact` and place it for you.
 
-export type Region = {
-  x: number; y: number; w: number; h: number // recording CSS px
-  from?: number; to?: number // only during this stretch of the recording, in seconds; default always
-  mode?: 'cover' | 'blur' // cover (default) hides it for certain; blur keeps the shape of the page behind
-  color?: string // fill for this cover, e.g. the page background
-}
-export type RedactProps = { regions: Region[]; t: number; color?: string } // t: the recording's second now shown
+// x, y, w, h: recording CSS px. from/to: only during this stretch of the recording, in seconds (default always).
+// mode: cover (default) hides it for certain; blur keeps the shape of the page behind. color: this cover's fill,
+// e.g. the page background. The type is regionSchema's (./schema).
+export type Region = z.infer<typeof regionSchema>
+export type RedactProps = { regions: Region[]; t: number; color?: string | undefined } // t: the recording's second now shown
 
 export const Redact = ({ regions, t, color = '#111' }: RedactProps) => (
   <>

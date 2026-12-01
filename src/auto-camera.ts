@@ -35,23 +35,23 @@ import type { Recorded } from './film'
 import type { BleedMove, Rect } from './parts/Bleed'
 
 /** The video opens on the whole screen: no zoom starts moving in before this. */
-export const OPENING_WIDE_MS = 2500
+const OPENING_WIDE_MS = 2500
 /** And it ends on it: the last zoom is fully back out this long before the end. */
-export const CLOSING_WIDE_MS = 1000
+const CLOSING_WIDE_MS = 1000
 /** Clicks closer than this in time share one zoom, when they fit in it together. */
-export const SHOT_MERGE_GAP_MS = 3000
+const SHOT_MERGE_GAP_MS = 3000
 /** A zoom is fully in this long before its first click... */
-export const SHOT_LEAD_MS = 500
+const SHOT_LEAD_MS = 500
 /** ...and holds this long after its last one, to show what the click did. */
-export const SHOT_TAIL_MS = 1500
+const SHOT_TAIL_MS = 1500
 /** The shortest time a zoom holds, fully in. */
-export const MIN_SHOT_HOLD_MS = 1800
+const MIN_SHOT_HOLD_MS = 1800
 /** The shortest wide shot between two zooms, ramps excluded. Less reads as a yo-yo. */
-export const MIN_WIDE_BETWEEN_MS = 1500
+const MIN_WIDE_BETWEEN_MS = 1500
 /** The margin kept around the clicks a zoom frames, as a fraction of the frame. */
-export const SHOT_FIT_MARGIN = 0.12
+const SHOT_FIT_MARGIN = 0.12
 /** The zooms a shot may take, shallowest first (OpenScreen's depths 1–3). */
-export const SHOT_SCALES = [1.25, 1.5, 1.8] as const
+const SHOT_SCALES = [1.25, 1.5, 1.8] as const
 
 // A zoom transition lasts BASE + PER_LN · ln(scale): ~0.7 s at 1.25×, ~0.9 s at 1.8×.
 const ZOOM_TRANSITION_BASE_MS = 600
@@ -61,7 +61,7 @@ export const zoomTransitionMs = (scale: number) => ZOOM_TRANSITION_BASE_MS + ZOO
 type Focus = { cx: number; cy: number } // 0–1 of the frame
 type Click = { timeMs: number; focus: Focus }
 type Box = { minX: number; maxX: number; minY: number; maxY: number }
-type Shot = { start: number; end: number; scale: number; box: Box; clicks: number; clip?: number }
+type Shot = { start: number; end: number; scale: number; box: Box; clicks: number; clip?: number | undefined }
 
 const boxAround = (f: Focus): Box => ({ minX: f.cx, maxX: f.cx, minY: f.cy, maxY: f.cy })
 const union = (a: Box, b: Box): Box => ({
@@ -69,10 +69,10 @@ const union = (a: Box, b: Box): Box => ({
 })
 
 /** The deepest scale that shows the whole box with its margin, or null. */
-function fitScale(box: Box, scales: readonly number[]): number | null {
+function fitScale(box: Box): number | null {
   const size = Math.max(box.maxX - box.minX, box.maxY - box.minY) + 2 * SHOT_FIT_MARGIN
   let fit: number | null = null
-  for (const scale of scales) if (scale * size <= 1) fit = scale
+  for (const scale of SHOT_SCALES) if (scale * size <= 1) fit = scale
   return fit
 }
 
@@ -81,30 +81,29 @@ function fitScale(box: Box, scales: readonly number[]): number | null {
  * zoom starts moving in no earlier than the first and is back out by the second, ramps included. A shot the bounds
  * leave too short a hold, or none of its clicks, is dropped: a zoom arriving after the fact shows nothing.
  */
-function planShots(clicks: Click[], totalMs: number, wideUntilMs: number, wideFromMs: number, scales: readonly number[]): Shot[] {
-  const groups: { times: number[]; box: Box }[] = []
+function planShots(clicks: Click[], totalMs: number, wideUntilMs: number, wideFromMs: number): Shot[] {
+  const groups: { times: number[]; first: number; last: number; box: Box }[] = []
   for (const click of clicks) {
-    const group = groups[groups.length - 1]
-    if (group && click.timeMs - group.times[group.times.length - 1] <= SHOT_MERGE_GAP_MS) {
+    const group = groups.at(-1)
+    if (group && click.timeMs - group.last <= SHOT_MERGE_GAP_MS) {
       const box = union(group.box, boxAround(click.focus))
-      if (fitScale(box, scales) !== null) {
+      if (fitScale(box) !== null) {
         group.times.push(click.timeMs)
+        group.last = click.timeMs
         group.box = box
         continue
       }
     }
-    groups.push({ times: [click.timeMs], box: boxAround(click.focus) })
+    groups.push({ times: [click.timeMs], first: click.timeMs, last: click.timeMs, box: boxAround(click.focus) })
   }
 
   const shots: Shot[] = []
-  for (const { times, box } of groups) {
+  for (const { times, first, last, box } of groups) {
     // A group only grows while it fits, so it always has a scale.
-    const scale = fitScale(box, scales) ?? scales[0]
+    const scale = fitScale(box) ?? SHOT_SCALES[0]
     const ramp = zoomTransitionMs(scale)
     const earliest = Math.max(0, Math.ceil(wideUntilMs + ramp))
     const latest = Math.min(totalMs, Math.floor(wideFromMs - ramp))
-    const first = times[0]
-    const last = times[times.length - 1]
     // Near the end, the zoom arrives earlier rather than holding too briefly.
     const start = Math.max(Math.min(Math.round(first - SHOT_LEAD_MS), latest - MIN_SHOT_HOLD_MS), earliest)
     const end = Math.min(Math.max(Math.round(last + SHOT_TAIL_MS), start + MIN_SHOT_HOLD_MS), latest)
@@ -119,7 +118,7 @@ function planShots(clicks: Click[], totalMs: number, wideUntilMs: number, wideFr
  * No yo-yo: between two zooms, a real wide shot or none at all. Two shots too close merge when they share a clip and
  * fit in one zoom together; otherwise the one with fewer clicks goes, the later one on a tie.
  */
-function resolveShots(shots: Shot[], scales: readonly number[]): Shot[] {
+function resolveShots(shots: Shot[]): Shot[] {
   const plan = [...shots]
   for (;;) {
     const spans = [...plan].sort((a, b) => a.start - b.start)
@@ -137,7 +136,7 @@ function resolveShots(shots: Shot[], scales: readonly number[]): Shot[] {
     if (!clash) return plan
     const [a, b] = clash
     const box = union(a.box, b.box)
-    const scale = a.clip === b.clip ? fitScale(box, scales) : null
+    const scale = a.clip === b.clip ? fitScale(box) : null
     if (scale !== null) {
       plan.splice(plan.indexOf(a), 1, { start: a.start, end: Math.max(a.end, b.end), scale, box, clicks: a.clicks + b.clicks, clip: a.clip })
       plan.splice(plan.indexOf(b), 1)
@@ -151,11 +150,7 @@ export type AutoCameraOptions = {
   fps: number
   clips?: Clip[] // as given to Bleed (default: the recording's first mark to its end)
   page?: Rect; scale?: number // as given to Bleed
-  size?: { width: number; height: number } // events.json size, when `events` is a bare list
   layout?: { W: number; H: number } // the frame (default 1920x1080)
-  length?: number // the part's frames (default: the clips' length)
-  openWide?: number; closeWide?: number // ms on the whole screen at the start and the end
-  scales?: readonly number[] // zooms a shot may take, shallowest first
 }
 
 /**
@@ -163,31 +158,28 @@ export type AutoCameraOptions = {
  * counts too): wide at the start, nearby clicks grouped into one zoom that holds, wide again at the end. Moves are in
  * part frames and recording coordinates, ready for `<Bleed camera={…} />`.
  */
-export function autoCamera(events: Recorded | Recorded['events'], opts: AutoCameraOptions): BleedMove[] {
-  const rec = Array.isArray(events) ? undefined : events
-  const list = Array.isArray(events) ? events : events.events
-  const { fps, scale: s = 1, layout = { W: 1920, H: 1080 }, openWide = OPENING_WIDE_MS, closeWide = CLOSING_WIDE_MS, scales = SHOT_SCALES } = opts
-  const size = opts.size ?? rec?.size ?? { width: layout.W, height: layout.H }
-  const page = opts.page ?? { x: 0, y: 0, w: size.width / s, h: size.height / s }
+export function autoCamera(rec: Recorded, opts: AutoCameraOptions): BleedMove[] {
+  const { fps, scale: s = 1, layout = { W: 1920, H: 1080 } } = opts
+  const page = opts.page ?? { x: 0, y: 0, w: rec.size.width / s, h: rec.size.height / s }
   const clips = clipsOf(rec, opts.clips)
   const k = layout.W / page.w
   const viewH = layout.H / k // recording px the frame shows below the page's top
-  const totalMs = ((opts.length ?? clipsLength(clips, fps)) / fps) * 1000
+  const totalMs = (clipsLength(clips, fps) / fps) * 1000
   const shots: Shot[] = []
   clipFrames(clips, fps).forEach((c, i) => {
     const offsetMs = (c.start / fps) * 1000
     const windowMs = (c.frames / fps) * 1000
-    const clicks: Click[] = list.flatMap((e) => {
+    const clicks: Click[] = rec.events.flatMap((e) => {
       if (e.x === undefined || e.y === undefined || e.t < c.a || e.t > c.b) return []
       const cx = (e.x / s - page.x) / page.w, cy = (e.y / s - page.y) / viewH
       return cx < 0 || cx > 1 || cy < 0 || cy > 1 ? [] : [{ timeMs: (e.t - c.a) * 1000, focus: { cx, cy } }]
     }).sort((x, y) => x.timeMs - y.timeMs)
-    for (const shot of planShots(clicks, windowMs, openWide - offsetMs, totalMs - closeWide - offsetMs, scales)) {
+    for (const shot of planShots(clicks, windowMs, OPENING_WIDE_MS - offsetMs, totalMs - CLOSING_WIDE_MS - offsetMs)) {
       shots.push({ ...shot, start: shot.start + offsetMs, end: shot.end + offsetMs, clip: i })
     }
   })
   const frame = (ms: number) => Math.round((ms / 1000) * fps)
-  return resolveShots(shots, scales).sort((a, b) => a.start - b.start).flatMap((shot) => {
+  return resolveShots(shots).sort((a, b) => a.start - b.start).flatMap((shot) => {
     const ramp = zoomTransitionMs(shot.scale)
     const x = page.x + ((shot.box.minX + shot.box.maxX) / 2) * page.w
     const y = page.y + ((shot.box.minY + shot.box.maxY) / 2) * viewH

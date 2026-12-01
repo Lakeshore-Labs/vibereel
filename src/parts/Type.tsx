@@ -1,9 +1,8 @@
 import { Fragment, type CSSProperties } from 'react'
 import { fitText, measureText } from '@remotion/layout-utils'
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion'
-import { useFilmStyle } from '../style'
+import { clamp, useFilmStyle } from '../style'
 
-const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 
 // Type: the eyebrow, the kinetic headline, the full-frame title.
 
@@ -27,7 +26,7 @@ export const Eyebrow = ({ text, at = 0, size: requestedSize, style }: { text: st
 // Words that rise into place one by one: the kinetic headline. `*word*` is the accent. Each line stays one line: one
 // wider than the headline's width (`w`, or to the right margin when placed at `x`) is set smaller by
 // @remotion/layout-utils' fitText, so a title never overflows.
-export const Headline = ({ lines, eyebrow, at = 0, size: requestedSize, x, y, w, align = 'left', weight }: { lines: string[]; eyebrow?: string; at?: number; size?: number; x?: number; y?: number; w?: number; align?: 'left' | 'right' | 'center'; weight?: number }) => {
+export const Headline = ({ lines, eyebrow, at = 0, size: requestedSize, x, y, w, align = 'left', weight }: { lines: string[]; eyebrow?: string | undefined; at?: number; size?: number; x?: number; y?: number; w?: number; align?: 'left' | 'right' | 'center'; weight?: number }) => {
   const { color, hold, layout, motion, type } = useFilmStyle()
   const f = useCurrentFrame()
   const { fps } = useVideoConfig()
