@@ -49,7 +49,7 @@ Entry points (one package, subpath exports):
 
 **Capture sidecar** `events.json`: viewport, duration, per labelled step start/end time and target rect, clicks. Written by our recorder (Playwright's trace format is internal, not a public format).
 
-**Voice take sidecar** `tts/<video>/<key>-<hash8>.json`: the line, its words (start, end), seconds, provider, voice, model, ElevenLabs history id, when it was made. **Takes index** `tts/<video>/takes.json`: each narration key's take for the current config. (With segments, later: segments (id, start, end) join the sidecar.)
+**Voice take sidecar** `tts/<hash8>.json`: the line, its words (start, end), seconds, provider, voice, model, ElevenLabs history id, when it was made. **Takes index** `tts/<video>/takes.json`: each narration key's take for the current config. (With segments, later: segments (id, start, end) join the sidecar.)
 
 ## 6. The video: TSX
 
@@ -88,7 +88,7 @@ export default (
 - Provider interface: the Vercel AI SDK (`ai`) `generateSpeech` with `@ai-sdk/elevenlabs`, not one of ours. Its ElevenLabs provider already passes with-timestamps alignment (returned in providerMetadata), request stitching (previous/next text and request ids), pronunciation dictionary locators, voice settings and text normalisation. Other speech providers swap in; `transcribe` covers local/remote word timings; the same provider also does music and sound effects. Free drafts: macOS `say` as a small custom AI SDK speech provider (the SDK's provider spec), so drafts and paid takes go through one call. Check: whether the ElevenLabs history id is reachable from the response headers the SDK returns.
 - **Cues by segment, not by string matching** (R6): narration is a list of segments; each segment is synthesized separately with ElevenLabs request stitching (`previousText`/`nextText`/`previousRequestIds` in the official SDK) so prosody stays continuous, and a cue's time is its segment's start in the joined audio. Removes the phrase matcher and its number normalisation (the r1 silent-audio bug class). Drafts get exact cue times the same way (segment durations), no estimated word timings.
 - Word timings (captions only): ElevenLabs `convertWithTimestamps` alignment; drafts via `@remotion/install-whisper-cpp` or no captions in drafts.
-- Cache (R8): one take per narration line today, key sha256 of {line after pronunciations, provider, voice, model, settings} (a draft: say's voice and rate); files `tts/<video>/<key>-<hash8>.mp3/.json` (manim-voiceover's scheme), namespaced by video so a key names one line. Same key = reuse, so reverting the config re-uses the earlier take for free. `voice` writes `tts/<video>/takes.json`, the take for each key under the current config, before voicing anything (for the takes that exist) and after each new take; the video plays only the take it names, and only while that take says the beat's line, so a stale take never plays. `captions [video ...]` and `voice --restore <video>/<key>` act on those named takes. With segments (later) the key adds previous/next text. Pronunciations via ElevenLabs pronunciation dictionaries, cached in `tts/pronunciation.json`.
+- Cache (R8): one take per narration line today, key sha256 of {line after pronunciations, provider, voice, model, settings} (a draft: say's voice and rate); files `tts/<hash8>.mp3/.json` (manim-voiceover's scheme: content-addressed), shared by every video of the project, so a line several cuts say is voiced and paid once (AppBox: 7 audience cuts share most lines). Same key = reuse, so reverting the config re-uses the earlier take for free. `voice` writes `tts/<video>/takes.json`, the take for each key under the current config, before voicing anything (for the takes that exist) and after each new take; the video plays only the take it names, and only while that take says the beat's line, so a stale take never plays. `captions [video ...]` and `voice --restore <video>/<key>` act on those named takes. With segments (later) the key adds previous/next text. Pronunciations via ElevenLabs pronunciation dictionaries, cached in `tts/pronunciation.json`.
 
 ## 9. Rendering, captions, theme, review
 
@@ -120,7 +120,7 @@ export default (
                                   # bundled or served                                   (Playwright .auth)
   .video-vibe/                    # generated, gitignored; Remotion's public dir      (webreel .webreel/)
     captures/<recording>/raw.mp4, events.json   (failed.json while a take is incomplete or failed)
-    tts/<video>/<key>-<hash8>.mp3, .json, .vtt  #                                   (manim-voiceover)
+    tts/<hash8>.mp3, .json, .vtt  # voice takes, shared by every video              (manim-voiceover)
     tts/<video>/takes.json        # each key's take for the current config: the one the video plays
     tts/pronunciation.json        # the ElevenLabs pronunciation dictionary's id, version and rules
   out/                            # renders, gitignored                               (Remotion out/)

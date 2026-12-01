@@ -31,9 +31,9 @@ test('metadata exposes absolute part starts after voice timing, trim and overlap
   const film = createComposition({ video: 'tour', style, beats: { demo }, versions: { tour: ['demo', 'demo:short'] } })
   const files = new Map([
     ['captures/capture/events.json', { cutIn: 1, duration: 3, size: { width: 320, height: 180 }, events: [] }],
-    ['tts/tour/demo.short-00000001.mp3', ''],
-    ['tts/tour/demo.short-00000001.json', { text: 'Hello', words: [{ text: 'Hello', type: 'word', start: 0, end: 2 }], seconds: 2, provider: 'say', voice: 'v', made: '2026-01-01T00:00:00.000Z' }],
-    ['tts/tour/takes.json', { 'demo.short': 'demo.short-00000001' }],
+    ['tts/00000001.mp3', ''],
+    ['tts/00000001.json', { text: 'Hello', words: [{ text: 'Hello', type: 'word', start: 0, end: 2 }], seconds: 2, provider: 'say', voice: 'v', made: '2026-01-01T00:00:00.000Z' }],
+    ['tts/tour/takes.json', { 'demo.short': '00000001' }],
   ])
   const metadata = version => film.metadata({ version, recs: {}, voices: [], music: [] }, f => files.has(f), async f => files.get(f))
   const result = await metadata('tour')

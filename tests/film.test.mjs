@@ -10,9 +10,9 @@ test('an audience cut uses the selected voice and overlaps adjacent beats', asyn
   assert.deepEqual(lists.tour.map(b => b.line), ['A full line.', 'Short.'])
   const words = [{text: 'Short.', start: 0, end: 0.5, type: 'word'}]
   const assets = new Map([
-    ['tts/tour/demo.short-00000001.mp3', ''],
-    ['tts/tour/demo.short-00000001.json', {text: 'Short.', words, seconds: 0.5, provider: 'say', voice: 'v', made: '2026-01-01T00:00:00.000Z'}],
-    ['tts/tour/takes.json', {'demo.short': 'demo.short-00000001'}],
+    ['tts/00000001.mp3', ''],
+    ['tts/00000001.json', {text: 'Short.', words, seconds: 0.5, provider: 'say', voice: 'v', made: '2026-01-01T00:00:00.000Z'}],
+    ['tts/tour/takes.json', {'demo.short': '00000001'}],
   ])
   const {durationInFrames, props} = await metadata({version: 'tour', recs: {}, voices: [], music: []},
     path => assets.has(path), async path => assets.get(path))

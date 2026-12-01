@@ -1,7 +1,7 @@
 import { getStaticFiles, staticFile } from 'remotion'
 import { z } from 'zod'
 import type { Part } from './timeline'
-import { captureFiles, failedSchema, recordedSchema, takeSchema, takesSchema, ttsFiles, type Recorded, type Word } from './artifacts'
+import { captureFiles, failedSchema, recordedSchema, takeFiles, takeSchema, takesSchema, ttsFiles, type Recorded, type Word } from './artifacts'
 
 export type BeatProps = { beat: Beat; recs: Recs; recorded?: Recorded | undefined }
 
@@ -14,7 +14,7 @@ export type Recs = Record<string, Recorded>
 // Both the beat start and its ordered part starts are absolute frames of the composition.
 export type Segment = { beat: string; variant?: string; startFrame: number; parts: number[] }
 // voices: each beat's voice-over words when a take says the line it plays now, and audio: that take's file
-// (tts/<video>/<key>-<hash8>.mp3); music: each beat's cue, public/<id>/music.mp3,
+// (tts/<hash8>.mp3); music: each beat's cue, public/<id>/music.mp3,
 // when music.json says it fits the beat.
 export type Props = { version: string; recs: Recs; voices: (Word[] | null)[]; audio?: (string | null)[]; music: (string | null)[]; segments?: Segment[] }
 
@@ -22,7 +22,7 @@ export type Props = { version: string; recs: Recs; voices: (Word[] | null)[]; au
 type Has = (file: string) => boolean
 const studio: Has = (file) => getStaticFiles().some((f) => f.name === file)
 
-// `video`: the video's directory name (videos/<video>/), whose takes are in tts/<video>/.
+// `video`: the video's directory name (videos/<video>/), whose current takes tts/<video>/takes.json names.
 export type FilmConfig = {
   video: string
   beats: Record<string, Beat>
@@ -91,7 +91,7 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
     const current = await load(takesSchema, tts.takes) ?? {}
     const scenes = await Promise.all(list.map(async b => {
       const name = current[b.variant ? `${b.id}.${b.variant}` : b.id]
-      const files = name === undefined ? undefined : tts.take(name)
+      const files = name === undefined ? undefined : takeFiles(name)
       const made = files && has(files.audio) ? await load(takeSchema, files.take) : null
       const take = files && made?.text.trim() === b.line ? { audio: files.audio, words: made.words } : undefined
       const { len, partStarts } = 'measure' in config ? config.measure(b, take?.words ?? null, recs) : { len: config.length(b, take?.words ?? null, recs), partStarts: [] }
