@@ -169,7 +169,7 @@ The parts:
   - `redact` covers or blurs rects; `marks` highlights them; the cursor shows the clicks. All of them follow the camera.
 - `Lift` floats regions of one recording frame on a labelled card, and `EndDim` darkens the end frame under it.
 - `Marker` highlights a region.
-- `Title` and `Headline` set *accented* titles that never overflow (`fitText`).
+- `Title` and `Headline` set *accented* titles that never overflow (`fitText`). With `wrap`, a `Headline`'s lines wrap within its width at its size instead, for copy laid out for a column.
 - `Captions` lights the spoken word.
 - `Cursor` adds an optional click sound (`theme.sound.click`).
 - `Shot`, `Panel` and `SideBySide` frame a recording as a window or a card.
