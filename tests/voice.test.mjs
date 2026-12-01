@@ -5,7 +5,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { takeName, voice } from '@lakeshore-labs/video-vibe/node'
 
-test('a line two videos say is one take; a take made per video before is adopted, not voiced again', async () => {
+test('a line two videos say is one take, adopted from a take made per video; with no key, voice reports every line and spends nothing', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'video-vibe-voice-'))
   process.chdir(dir)
   delete process.env.ELEVENLABS_API_KEY
@@ -13,7 +13,7 @@ test('a line two videos say is one take; a take made per video before is adopted
   writeFileSync('video-vibe.config.yaml', `voice: ${JSON.stringify(config)}\n`)
   for (const video of ['tour', 'teaser']) {
     mkdirSync(`videos/${video}`, { recursive: true })
-    writeFileSync(`videos/${video}/narration.yaml`, 'intro: Every app, one box.\n')
+    writeFileSync(`videos/${video}/narration.yaml`, 'intro: Every app, one box.\n' + (video === 'tour' ? 'close: Ask for the next one.\n' : ''))
   }
   const hash = takeName('Every app, one box.', config)
   mkdirSync('.video-vibe/tts/tour', { recursive: true })
@@ -24,11 +24,11 @@ test('a line two videos say is one take; a take made per video before is adopted
   const { log: print } = console
   console.log = (line) => log.push(line)
   try {
-    await voice([])
+    await assert.rejects(voice([]), /^Error: 1 line to voice \(~21 credits\)\. Set ELEVENLABS_API_KEY/)
   } finally {
     console.log = print
   }
-  assert.deepEqual(log.slice(0, 2).sort(), ['teaser/intro: unchanged', 'tour/intro: unchanged'])
+  assert.deepEqual(log.sort(), ['teaser/intro: unchanged', 'tour/close: to voice, 21 characters', 'tour/intro: unchanged'])
   assert.ok(existsSync(`.video-vibe/tts/${hash}.mp3`))
   for (const video of ['tour', 'teaser']) assert.deepEqual(JSON.parse(readFileSync(`.video-vibe/tts/${video}/takes.json`, 'utf8')), { intro: hash })
 })

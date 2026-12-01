@@ -296,11 +296,10 @@ export async function voice(argv: string[]) {
   const settings = config && voiceSettings(config)
   let locators: Awaited<ReturnType<typeof pronunciationLocators>> | undefined // created on the first line that needs a paid take
   let spent = 0
-  for (const video of videos.filter((v) => !selected.length || selected.includes(v))) {
-    const tts = ttsFiles(video)
+  // The plan, before anything is voiced: each selected video's lines and their takes for this config, made or not.
+  const plans = videos.filter((v) => !selected.length || selected.includes(v)).map((video) => {
     const lines = Object.entries(parseFile(narrationSchema, path.join('videos', video, 'narration.yaml'), (f) => parse(readFileSync(f, 'utf8'))))
     const previous = current(video)
-    // Each line's take for this config: its name, and whether it is already made.
     const takes = lines.map(([key, text]) => {
       const name = takeName(text, config, say)
       if (made(name)) return { key, text, name, made: true }
@@ -312,19 +311,31 @@ export async function voice(argv: string[]) {
       }
       return { key, text, name, made: false }
     })
-    const index: Record<string, string> = Object.fromEntries(takes.filter((t) => t.made).map((t) => [t.key, t.name]))
-    const writeIndex = () => { publish(at(tts.dir), 'takes', [['takes.json', JSON.stringify(index, null, 2) + '\n']]) }
-    writeIndex()
+    return { video, takes, index: Object.fromEntries(takes.filter((t) => t.made).map((t) => [t.key, t.name])) }
+  })
+  // Each line is reported, unchanged or to voice (once, however many videos say it), and each video's takes.json
+  // names the takes that are made; a paid pass with no key stops here, having spent nothing.
+  const todo = new Map<string, number>()
+  for (const { video, takes } of plans) {
     for (const { key, text, name, made: exists } of takes) {
-      if (exists) {
-        console.log(`${video}/${key}: unchanged`)
-        continue
-      }
+      if (exists) console.log(`${video}/${key}: unchanged`)
+      else console.log(`${video}/${key}: ${todo.has(name) ? `shares ${name}` : `to voice, ${text.length} characters`}`)
+      if (!exists) todo.set(name, text.length)
+    }
+  }
+  const writeIndex = (video: string, index: Record<string, string>) => { publish(at(ttsFiles(video).dir), 'takes', [['takes.json', JSON.stringify(index, null, 2) + '\n']]) }
+  for (const { video, index } of plans) writeIndex(video, index)
+  if (todo.size && !say && !process.env.ELEVENLABS_API_KEY) {
+    const credits = [...todo.values()].reduce((n, c) => n + c, 0)
+    throw new Error(`${todo.size} line${todo.size > 1 ? 's' : ''} to voice (~${credits} credits). Set ELEVENLABS_API_KEY to use ElevenLabs voice ${config?.id ?? ''}, or use --draft.`)
+  }
+  for (const { video, takes, index } of plans) {
+    for (const { key, text, name, made: exists } of takes) {
+      if (exists) continue
       // Made since the plan, for another key with the same line.
       if (made(name)) {
         index[key] = name
-        writeIndex()
-        console.log(`${video}/${key}: shares ${name}`)
+        writeIndex(video, index)
         continue
       }
       const files = takeFiles(name)
@@ -339,7 +350,7 @@ export async function voice(argv: string[]) {
         }
         publish(at('tts'), name, [[path.basename(files.audio), voiced.audio], [path.basename(files.take), JSON.stringify(takeSchema.parse(take), null, 2)]])
         index[key] = name
-        writeIndex()
+        writeIndex(video, index)
         if (!say) spent += text.length
         console.log(`${files.audio}: ${seconds.toFixed(1)}s, ${text.length} characters`)
       } catch (error) {
