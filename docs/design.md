@@ -38,9 +38,9 @@ reelvibe.config.yaml (theme, voice, defaults) ───────────�
 
 Entry points (one package, subpath exports):
 - `@lakeshore-labs/reelvibe`: browser-safe core. Parts (Bleed, Lift, Marker, EndDim, Title, captions, cursor), the `Video`/`Beat` composition helpers, cue timing, autoCamera, the config and narration schemas (zod/mini). No fs/process/Playwright/TTS SDK; enforced by an esbuild browser-bundle test.
-- `@lakeshore-labs/reelvibe/node`: recorder, voice providers and cache, captions writer, master, file loader, the schemas of the files the tools write and of recordings
+- `@lakeshore-labs/reelvibe/node`: recorder, voice providers and cache, captions writer, master, sign-in, render, file loader, the schemas of the files the tools write and of recordings
 - `@lakeshore-labs/reelvibe/studio`: BleedStudio and LiftStudio, Studio-only shots with zod schemas for the props panel
-- `reelvibe` CLI: thin wrapper over node: `record`, `voice`, `captions`, `master`.
+- `reelvibe` CLI, the one entry point of a project: `init`, `login`, `record`, `voice`, `captions`, `render`, `master`. Each command calls the upstream tool directly (Playwright, Remotion's CLI and renderer, ElevenLabs, FFmpeg) and adds a project convention (paths, defaults, which compositions are videos); a command that would only forward to an upstream CLI is left out (Studio is `remotion studio`, whose entry and public dir come from `remotion.config.ts`).
 
 ## 5. Data formats (zod, JSON Schema emitted for editor autocomplete)
 
@@ -81,7 +81,7 @@ export default (
 - Playwright runs the webreel steps; capture with `page.screencast` (Playwright 1.65, already on PR #8).
 - **Record at the output size** (device scale factor 1, 1920x1080 viewport or the configured size). Removes the `sized()` hi-DPI helper.
 - **Redact while recording** (R7, fix at source): `redact` selectors hidden via an injected style rule before frames are captured (or Playwright's `mask` where screenshots are used). Render-time covers remain only for imported footage. Removes `LiveCovers` for recorded footage.
-- Sign-in: Playwright `storageState` (saved by `playwright codegen --save-storage` or a shared `include` step); no custom login command.
+- Sign-in: Playwright `storageState`, saved by `reelvibe login <name> [url]` (Playwright's `codegen --save-storage` in Chrome, to `.auth/<name>.json`, at `$APP_ORIGIN` by default) or a shared `include` step.
 - Later, if needed: `import` brings external footage in as a capture (with `redact` boxes applied at render, since it was not recorded by us).
 
 ## 8. Voice
@@ -93,7 +93,7 @@ export default (
 
 ## 9. Rendering, captions, theme, review
 
-- Render: Remotion CLI/renderer with the project's entry; master: two-pass ffmpeg `loudnorm`.
+- Render: `reelvibe render [video ...] [--master]`: `remotion bundle` once, `@remotion/renderer`'s `getCompositions` to find the video versions when none is named, `remotion render` each to `out/<video>.mp4`; master: two-pass ffmpeg `loudnorm`, to `out/<video>.mastered.mp4`.
 - Captions: `@remotion/captions` from the take's words; WebVTT export.
 - Theme: the config's tokens go straight to snapcn's theme (`SnapCnTheme`) plus fonts; our own style system shrinks to what snapcn's theme lacks.
 - Review stills: Remotion Studio and `remotion still`; the custom contact-sheet scripts go.
@@ -150,7 +150,7 @@ Ours, because nothing provides it: the step runner (webreel format on Playwright
 
 ## 12. Removed
 
-json-render; the YAML video spec, `compile` and the shot/overlay registry; the phrase matcher and number normalisation; `sized()`; render-time covers for recorded footage; estimated draft word timings; the custom login and contact-sheet scripts; brand.json/pronunciation.json as separate files; the old `beats/<id>/record.mjs` project mode.
+json-render; the YAML video spec, `compile` and the shot/overlay registry; the phrase matcher and number normalisation; `sized()`; render-time covers for recorded footage; estimated draft word timings; the old custom login and contact-sheet scripts; brand.json/pronunciation.json as separate files; the old `beats/<id>/record.mjs` project mode.
 
 ## 13. Scope now: minimal extendable core
 

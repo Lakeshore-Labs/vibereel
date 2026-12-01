@@ -3,19 +3,23 @@ import { existsSync } from 'node:fs'
 import { captions } from './node/captions'
 import { init } from './node/init'
 import { messageOf } from './node/load'
+import { login } from './node/login'
 import { master } from './node/master'
 import { recordFiles } from './node/record'
+import { render } from './node/render'
 import { voice } from './node/voice'
 
 const usage = `Usage: reelvibe <command> [arguments]
 
   init [dir]                         A new project: config, Remotion entry, an example recording and video
+  login <name> [url]                 Sign in in Chrome (url defaults to $APP_ORIGIN); saves .auth/<name>.json for auth: <name>
   record <recordings/name.yaml> ...  Run each recording's steps in Chrome; capture to .reelvibe/captures/<name>/
   voice [video ...] [--draft]        Voice each narration line into .reelvibe/tts/ (ElevenLabs, or macOS say)
   captions [video ...]               WebVTT beside each current voice take
+  render [video ...] [--master]      Each video (default: every one in remotion.ts) to out/<video>.mp4; --master masters each
   master <in.mp4> <out.mp4>          Loudness to -16 LUFS, -1.5 dBTP
 
-Render with Remotion: npx remotion studio, npx remotion render <video> out/<video>.mp4`
+Preview in Remotion Studio: pnpm studio (remotion studio)`
 
 async function main(argv: string[]): Promise<number> {
   const [command, ...args] = argv
@@ -24,10 +28,16 @@ async function main(argv: string[]): Promise<number> {
     case 'init':
       init(args)
       return 0
+    case 'login':
+      login(args)
+      return 0
     case 'record':
       return await recordFiles(args) ? 0 : 1
     case 'voice':
       await voice(args)
+      return 0
+    case 'render':
+      await render(args)
       return 0
     case 'master':
       master(args)

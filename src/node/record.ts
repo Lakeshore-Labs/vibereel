@@ -43,7 +43,7 @@ export async function recordFiles(files: string[]): Promise<boolean> {
     const id = projectId(path.basename(file).replace(/\.ya?ml$/iu, ''), 'recording')
     const recording = readRecording(path.resolve(file))
     const storageState = recording.auth === undefined ? undefined : path.join(root, authDir, `${recording.auth}.json`)
-    if (storageState && !existsSync(storageState)) throw new Error(`${file}: no sign-in at ${path.relative(root, storageState)}. Save one with: npx playwright codegen --save-storage=${path.relative(root, storageState)} <url>`)
+    if (storageState && !existsSync(storageState)) throw new Error(`${file}: no sign-in at ${path.relative(root, storageState)}. Save one with: reelvibe login ${recording.auth}`)
     return {
       id, recording: { ...recording, viewport: recording.viewport ?? defaults.size }, base: recording.baseUrl ?? (process.env.HOST_ORIGIN || defaults.baseUrl),
       out: path.join(root, generatedDir, captureFiles(id).dir), retry: `reelvibe record ${shellArg(file)}`, storageState,

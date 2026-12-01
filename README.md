@@ -7,7 +7,7 @@ reelvibe makes narrated product videos of real web apps. Playwright runs a recor
 | A recording | `recordings/<name>.yaml`, [webreel](https://github.com/vercel-labs/webreel)'s step vocabulary | `reelvibe record` (Playwright) |
 | Narration | `videos/<slug>/narration.yaml`, a line per beat | `reelvibe voice` (ElevenLabs, or macOS `say` for drafts) |
 | Look, voice, defaults | `reelvibe.config.yaml` | the videos and the tools |
-| The video | `videos/<slug>/video.tsx`, a Remotion composition | Remotion: Studio, `remotion render`, a Player |
+| The video | `videos/<slug>/video.tsx`, a Remotion composition | Remotion: Studio, `reelvibe render`, a Player |
 
 Every file has a zod schema. The tools parse each file they read or write, and a bad file is named with its issue. A video reads the files the tools wrote as their types, and parses the config and narration with zod/mini, so a Player bundles no full zod.
 
@@ -52,11 +52,27 @@ In the project, `pnpm install` also installs the agent skills: `make-film` from 
 ```sh
 pnpm install
 pnpm exec playwright install chrome ffmpeg
-pnpm record recordings/example.yaml
-pnpm voice --draft
+pnpm reelvibe record recordings/example.yaml
+pnpm reelvibe voice --draft
 pnpm studio
-pnpm render example out/example.mp4
+pnpm reelvibe render example
 ```
+
+## The command line
+
+`reelvibe <command>` runs in a project (`pnpm reelvibe <command>`, or `pnpm exec reelvibe`), and reads `.env` first. Each command runs the upstream tool itself (Playwright, Remotion's CLI and renderer, ElevenLabs, FFmpeg) and adds the project's conventions:
+
+| Command | Runs | The convention it adds |
+| --- | --- | --- |
+| `init [dir]` | (copies `templates/project`) | the project layout above; never overwrites a file |
+| `login <name> [url]` | `playwright codegen --save-storage` in Google Chrome | saves to `.auth/<name>.json`, which a recording's `auth: <name>` reads; the url defaults to, and a relative url resolves against, `HOST_ORIGIN` or the config's `defaults.baseUrl` (`$APP_ORIGIN`) |
+| `record <recordings/name.yaml> ...` | Playwright | webreel steps, redaction and expects; `.reelvibe/captures/<name>/raw.mp4` and `events.json` |
+| `voice [video ...]` | ElevenLabs, or macOS `say` with `--draft` | each `narration.yaml` line voiced once into the shared `.reelvibe/tts/`, a cost report before spending, `tts/<video>/takes.json` |
+| `captions [video ...]` | `@remotion/captions` | a `.vtt` beside each current take |
+| `render [video ...] [--master]` | `remotion bundle`, then `remotion render` per video | every video version in `remotion.ts` when none is named (not the beats alone or Studio tuning shots), one bundle for all, `out/<video>.mp4`; `--master` masters each to `out/<video>.mastered.mp4` |
+| `master <in.mp4> <out.mp4>` | FFmpeg `loudnorm`, two passes | -16 LUFS integrated, -1.5 dBTP, the picture copied |
+
+Studio has no command: `remotion.config.ts` already gives `remotion studio` the entry, the public dir and the YAML loader, so a project runs it as `pnpm studio`.
 
 ## Record
 
@@ -87,7 +103,7 @@ expect:
   - `wait.reload` reloads the page every that many ms while it waits, for a page that does not update itself.
   - `redact` masks every element a selector matches, in every captured frame.
   - `expect` checks the page after the steps. The results land in `events.json` `expects`, and a failure is reported.
-- Sign-in: save a session with `npx playwright codegen --save-storage=.auth/editor.json <url>` (sign in, SSO included, then close the window), and name it with `auth: editor`. Save it again when the session expires: a take that lands on a login page has an expired one.
+- Sign-in: save a session with `reelvibe login editor [url]` (sign in, SSO included, then close the window), and name it with `auth: editor`. Save it again when the session expires: a take that lands on a login page has an expired one.
 - Each take starts in a fresh browser session, so first-visit tips, cookie banners and remembered UI state (zoom, collapsed panels) appear as a new user sees them. Dismiss or set them with steps before the first labelled step.
 - The recorder runs Google Chrome through Playwright (`channel: 'chrome'`; `npx playwright install chrome` installs it). `HEADED=1` shows the browser.
 - Frames are staged in the OS temp dir, never in the project. A failed take removes its footage and leaves `failed.json` with the command to run again. The video then fails to render with that message, so it never shows stale footage.
@@ -187,11 +203,11 @@ The theme in `reelvibe.config.yaml` is `createFilmStyle`'s options: `mode`, `fon
 ## Render and master
 
 ```sh
-pnpm exec remotion render <video> out/<video>.mp4
-pnpm exec reelvibe master out/<video>.mp4 out/<video>.mastered.mp4
+pnpm reelvibe render [video ...] [--master]
+pnpm reelvibe master out/<video>.mp4 out/<video>.mastered.mp4
 ```
 
-`master` normalises loudness to -16 LUFS integrated and -1.5 dBTP with a two-pass FFmpeg `loudnorm`, and copies the picture.
+`render` bundles the project once with Remotion's CLI (so `remotion.config.ts` applies) and renders each named video, or every video version `remotion.ts` registers, to `out/<video>.mp4`. With `--master` it then masters each. `master` normalises loudness to -16 LUFS integrated and -1.5 dBTP with a two-pass FFmpeg `loudnorm`, and copies the picture. For a single frame, `pnpm exec remotion still <video> out/f.png --frame=<n>`.
 
 ## The library
 
@@ -200,7 +216,7 @@ pnpm exec reelvibe master out/<video>.mp4 out/<video>.mastered.mp4
 | `@lakeshore-labs/reelvibe` | where the generated files are and their types (`events.json`, voice takes); the config and narration schemas (zod/mini) | browser and Node |
 | `/parts`, `/composition`, `/film`, `/style`, `/timeline`, `/theme`, `/components/<name>` | parts, compositions, cue timing, style | browser and Node |
 | `/studio` | `BleedStudio`, `LiftStudio` and their shot schemas, for Studio's props panel | browser (Studio) |
-| `@lakeshore-labs/reelvibe/node` | the recorder and step runner, voice, captions, master, `readRecording`, the CLI; the schemas of recording files, `events.json` and voice takes | Node |
+| `@lakeshore-labs/reelvibe/node` | the recorder and step runner, sign-in, voice, captions, render, master, `readRecording`, the CLI; the schemas of recording files, `events.json` and voice takes | Node |
 
 The browser entries reach no Node built-in, Playwright or ElevenLabs, and read no `process.env`. `tests/boundary.test.mjs` bundles them with esbuild for the browser to enforce it, and checks that what a Player bundles (all but `/studio`) has no Mediabunny or full zod. `tsconfig.json` type-checks them without Node's types. The build writes JSON Schemas for the config, recordings, includes and narration to `dist/`, for editor autocomplete.
 

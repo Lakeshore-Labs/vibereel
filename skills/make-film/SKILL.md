@@ -7,7 +7,7 @@ description: Use when making or changing a product film with reelvibe — a new 
 
 A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `reelvibe.config.yaml` holds the theme, voice and defaults. Generated files go to `.reelvibe/` and renders to `out/`; neither is committed. The README describes every file and command; docs/design.md explains why.
 
-Start a project with `pnpm exec reelvibe init <dir>`. Then run `pnpm install` and `pnpm exec playwright install chrome ffmpeg` there. Run every command below from the project directory.
+Start a project with `pnpm exec reelvibe init <dir>`. Then run `pnpm install` and `pnpm exec playwright install chrome ffmpeg` there. Run every command below from the project directory. Every reelvibe command is `pnpm reelvibe <command>`; `pnpm reelvibe` alone lists them.
 
 ## Script and storyboard
 
@@ -24,8 +24,8 @@ Start a project with `pnpm exec reelvibe init <dir>`. Then run `pnpm install` an
    - The yaml-language-server comment at the top gives autocomplete and checks the file.
 2. For a page that only updates on reload, use `{ action: wait, text: Succeeded, reload: 10000, timeout: 600000 }`. To fail a take that missed the data the storyboard needs, add `expect: [{ label, text | selector, count? }]`. The results land in `events.json`.
 3. Privacy comes first. List every element that shows a name, email, account id or hostname under `redact: [{ selector }]`. Every match is masked in every frame, so the footage never holds it. Check the footage anyway.
-4. For a logged-in app, run `npx playwright codegen --save-storage=.auth/<app>.json <url>`, sign in, and close the browser. Then add `auth: <app>` to the recording. Each take starts in a fresh session: add steps that dismiss first-visit tips and banners and set remembered UI state (zoom, panels) before the first labelled step, and re-save the sign-in when a take lands on a login page. Relative urls resolve against the recording's `baseUrl`, then `HOST_ORIGIN`, then the config's `defaults.baseUrl` (`$APP_ORIGIN`: set `APP_ORIGIN` in `.env`, never in a committed file).
-5. Run `pnpm record recordings/<name>.yaml`. It writes `.reelvibe/captures/<name>/raw.mp4` and `events.json`, with each step's start, end and target rect.
+4. For a logged-in app, run `pnpm reelvibe login <app> [url]` (the url defaults to `$APP_ORIGIN`), sign in, and close the browser. It saves `.auth/<app>.json`. Then add `auth: <app>` to the recording. Each take starts in a fresh session: add steps that dismiss first-visit tips and banners and set remembered UI state (zoom, panels) before the first labelled step, and run `login` again when a take lands on a login page. Relative urls resolve against the recording's `baseUrl`, then `HOST_ORIGIN`, then the config's `defaults.baseUrl` (`$APP_ORIGIN`: set `APP_ORIGIN` in `.env`, never in a committed file).
+5. Run `pnpm reelvibe record recordings/<name>.yaml`. It writes `.reelvibe/captures/<name>/raw.mp4` and `events.json`, with each step's start, end and target rect.
    - `HEADED=1` shows the browser.
    - A failed take leaves `failed.json` with the command to run again, and the video refuses to render until the take is redone.
 6. Review the take: open it in Studio, or extract stills at the labelled times with FFmpeg. Check each state is readable and nothing private shows. Re-record a take that shows a spinner, an error, a login page or the wrong result.
@@ -53,18 +53,18 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
 ## Voice
 
 1. Write each beat's line in `videos/<slug>/narration.yaml`, keyed by beat id; a variant line is `<id>.<variant>`. In the beat, split the line into `say` phrases that cover its words in order: `say: 'whole line'`, or `say: [{ at, say }, …]` with part-relative frames. A part lasts at least as long as its phrases.
-2. Run `pnpm voice --draft` for free macOS `say` takes while timing the cut.
+2. Run `pnpm reelvibe voice --draft` for free macOS `say` takes while timing the cut.
 3. For the paid voice:
    - Set `voice` in the config and `ELEVENLABS_API_KEY` in `.env`.
-   - Run `pnpm voice --preflight` (0 credits), then `pnpm voice [slug]`.
+   - Run `pnpm reelvibe voice --preflight` (0 credits), then `pnpm reelvibe voice [slug]`.
    - Each line is voiced once into `.reelvibe/tts/<hash8>.mp3/.json`, and `tts/<slug>/takes.json` names the take the video plays. An unchanged line is reused, also by every other video that says it, so re-running or adding an audience cut costs nothing for the lines it shares.
    - If the voice mispronounces a word, add `voice.pronunciations: [{ string_to_replace, alias }]` and run it again; only the lines with that word are re-voiced.
-   - To recover a lost MP3 for 0 credits, run `pnpm voice --restore <slug>/<key>`.
+   - To recover a lost MP3 for 0 credits, run `pnpm reelvibe voice --restore <slug>/<key>`.
 4. A phrase the take does not say fails the render, naming the beat and the phrase. Fix the phrase, or re-voice the line.
-5. For WebVTT files, run `pnpm exec reelvibe captions [slug]`. Each file is written beside its take, with times in seconds of that take.
+5. For WebVTT files, run `pnpm reelvibe captions [slug]`. Each file is written beside its take, with times in seconds of that take.
 
 ## Render and deliver
 
 1. Preview with `pnpm studio`. Check each beat against its storyboard row: footage present, no cue errors, nothing private on screen.
-2. Render with `pnpm render <version> out/<version>.mp4`. Check single frames with `pnpm exec remotion still <version> out/f.png --frame=<n>`.
-3. Run `pnpm exec reelvibe master out/<version>.mp4 out/<version>.mastered.mp4` for -16 LUFS and -1.5 dBTP. Heed its warning if the mix needs evening out (`theme.sound.music`, `ducked`).
+2. Render with `pnpm reelvibe render <version>` (to `out/<version>.mp4`; with no version named, every version in `remotion.ts`). Check single frames with `pnpm exec remotion still <version> out/f.png --frame=<n>`.
+3. Master for -16 LUFS and -1.5 dBTP: render with `--master` (writes `out/<version>.mastered.mp4`), or run `pnpm reelvibe master <in.mp4> <out.mp4>`. Heed its warning if the mix needs evening out (`theme.sound.music`, `ducked`).

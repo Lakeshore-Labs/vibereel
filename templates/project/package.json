@@ -4,10 +4,7 @@
   "type": "module",
   "scripts": {
     "postinstall": "skills experimental_sync -y -a claude-code codex",
-    "studio": "remotion studio",
-    "render": "remotion render",
-    "record": "reelvibe record",
-    "voice": "reelvibe voice"
+    "studio": "remotion studio"
   },
   "dependencies": {
     "@lakeshore-labs/reelvibe": "git+https://github.com/Lakeshore-Labs/reelvibe.git#main",
