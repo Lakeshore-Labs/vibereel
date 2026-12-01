@@ -102,5 +102,44 @@
     "skills",
     "scripts/cli.mjs"
   ],
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "skills": [
+    {
+      "source": "elevenlabs/skills",
+      "ref": "f828f8ee766036225b64c618fac1202337f5b486",
+      "skills": [
+        "music",
+        "setup-api-key",
+        "sound-effects",
+        "text-to-speech"
+      ]
+    },
+    {
+      "source": "remotion-dev/skills",
+      "ref": "10b5cd071dbddba63e0cf14f651a0dea529eae53",
+      "skills": [
+        "remotion-best-practices",
+        "remotion-captions",
+        "remotion-create",
+        "remotion-docs",
+        "remotion-elements",
+        "remotion-interactivity",
+        "remotion-license",
+        "remotion-maps",
+        "remotion-markup",
+        "remotion-multimedia",
+        "remotion-render",
+        "remotion-saas",
+        "remotion-studio",
+        "remotion-upgrade"
+      ]
+    },
+    {
+      "source": "shadcn-labs/snapcn",
+      "ref": "24cc06ff2156d2ce11504cd21a8ae20cf1695590",
+      "skills": [
+        "snapcn"
+      ]
+    }
+  ]
 }
