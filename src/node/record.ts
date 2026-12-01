@@ -146,7 +146,7 @@ async function capture(take: Take, page: Page, shots: string, attempt: Attempt) 
   writeFileSync(path.join(shots, 'events.json'), JSON.stringify(file, null, 2))
   const failed = expects.filter((e) => !e.pass)
   if (failed.length) console.warn(`${take.id}: expect failed: ${failed.map((e) => e.label).join(', ')}`)
-  return `${taken.frames} frames, ${(end - start).toFixed(1)}s, ${events.length} events${expects.length ? `, ${expects.length - failed.length}/${expects.length} expects passed` : ''}`
+  return `${(end - start).toFixed(1)}s, ${events.length} events${expects.length ? `, ${expects.length - failed.length}/${expects.length} expects passed` : ''}`
 }
 
 // Playwright's screencast records the take to a constant-rate WebM that starts at the first frame Chrome presented, so

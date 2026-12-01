@@ -32,6 +32,7 @@ recordings/example.yaml  a recording; recordings/include/ holds shared steps
 videos/example/          video.tsx and narration.yaml, plus one-off assets
 .gitignore               node_modules/ .video-vibe/ .auth/ out/ .env .env.* (but not .env.example)
 .env.example             ELEVENLABS_API_KEY, APP_ORIGIN
+README.md                what goes where, and the commands
 ```
 
 The tools generate the rest:
@@ -46,7 +47,7 @@ out/                                                    renders
 
 `.video-vibe/` is Remotion's public dir, so a video reads captures and takes with `staticFile()`. Sign-ins stay out of it, so they never reach a bundle, and the app's origin is `$APP_ORIGIN` in `.env`, so it is in neither the repo nor a video. Authored files go in Git; generated ones do not.
 
-In the project:
+In the project, `pnpm install` also installs the `make-film` agent skill: package.json lists the library under `skills`, and the [skills CLI](https://www.npmjs.com/package/skills) (`skills experimental_sync`) links it into the agents' skill folders and records it in `skills-lock.json`.
 
 ```sh
 pnpm install
@@ -86,7 +87,8 @@ expect:
   - `wait.reload` reloads the page every that many ms while it waits, for a page that does not update itself.
   - `redact` masks every element a selector matches, in every captured frame.
   - `expect` checks the page after the steps. The results land in `events.json` `expects`, and a failure is reported.
-- Sign-in: save a session with `npx playwright codegen --save-storage=.auth/editor.json <url>`, and name it with `auth: editor`.
+- Sign-in: save a session with `npx playwright codegen --save-storage=.auth/editor.json <url>` (sign in, SSO included, then close the window), and name it with `auth: editor`. Save it again when the session expires: a take that lands on a login page has an expired one.
+- Each take starts in a fresh browser session, so first-visit tips, cookie banners and remembered UI state (zoom, collapsed panels) appear as a new user sees them. Dismiss or set them with steps before the first labelled step.
 - The recorder runs Google Chrome through Playwright (`channel: 'chrome'`; `npx playwright install chrome` installs it). `HEADED=1` shows the browser.
 - Frames are staged in the OS temp dir, never in the project. A failed take removes its footage and leaves `failed.json` with the command to run again. The video then fails to render with that message, so it never shows stale footage.
 
