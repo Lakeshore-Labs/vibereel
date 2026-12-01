@@ -16,7 +16,7 @@ test('metadata uses the same recording and project clock as the rendered beat', 
   ])
   const film = createComposition({ style, beats: { demo }, versions: { tour: ['demo', 'demo'] } })
   const result = await film.metadata({ version: 'tour', recs: {}, voices: [], music: [] },
-    file => file === 'demo/events.json',
+    file => file === 'captures/demo/events.json',
     async () => ({ duration: 2, size: { width: 320, height: 180 }, events: [] }))
   assert.equal(result.durationInFrames, 2 * (48 + style.motion.uiHold) - style.motion.OV)
   assert.equal(style.atRec(1)(1.5), 12)
@@ -30,12 +30,11 @@ test('metadata exposes absolute part starts after voice timing, trim and overlap
   ], ['capture'], { short: 'Hello' })
   const film = createComposition({ style, beats: { demo }, versions: { tour: ['demo', 'demo:short'] } })
   const files = new Map([
-    ['capture/events.json', { cutIn: 1, duration: 3, size: { width: 320, height: 180 }, events: [] }],
-    ['demo/vo.short.mp3', ''],
-    ['demo/vo.short.json', { text: 'Hello' }],
-    ['demo/transcript.short.json', { words: [{ text: 'Hello', type: 'word', start: 0, end: 2 }] }],
+    ['captures/capture/events.json', { cutIn: 1, duration: 3, size: { width: 320, height: 180 }, events: [] }],
+    ['tts/demo.short-00000001.mp3', ''],
+    ['tts/demo.short-00000001.json', { text: 'Hello', words: [{ text: 'Hello', type: 'word', start: 0, end: 2 }], seconds: 2, provider: 'say', voice: 'v', made: '2026-01-01T00:00:00.000Z' }],
   ])
-  const metadata = version => film.metadata({ version, recs: {}, voices: [], music: [] }, f => files.has(f), async f => files.get(f))
+  const metadata = version => film.metadata({ version, recs: {}, voices: [], music: [] }, f => files.has(f), async f => files.get(f), () => [...files.keys()])
   const result = await metadata('tour')
   // First line is estimated at 14 frames, second is voiced for 40. Both end on 50 frames of footage and hold.
   assert.equal(result.durationInFrames, 139)
@@ -46,7 +45,7 @@ test('metadata exposes absolute part starts after voice timing, trim and overlap
   assert.deepEqual((await metadata('beat-demo-short')).props.segments, [
     { beat: 'demo', variant: 'short', startFrame: 0, parts: [0, 35] },
   ])
-  files.set('capture/failed.json', { message: 'Recording failed. Run video-vibe record . capture again.' })
+  files.set('captures/capture/failed.json', { message: 'Recording failed. Run video-vibe record . capture again.' })
   await assert.rejects(metadata('tour'), /video-vibe record \. capture/)
 })
 

@@ -5,11 +5,11 @@ import { AbsoluteFill, Composition, type CalculateMetadataFunction } from 'remot
 import type { z } from 'zod'
 import { BrandFonts } from './brand-fonts'
 import { clipsLength, clipsOf } from './clips'
-import { readAsset, recordingFiles } from './film'
+import { readAsset } from './film'
 import { SnapCnUIProvider } from './lib/snap-cn-ui/theme'
 import { Bleed, Lift } from './parts/Bleed'
 import { bleedSchema, liftSchema } from './parts/schema'
-import { recordedSchema, type RecordedFile as Recorded } from './artifacts'
+import { captureFiles, recordedSchema, type Recorded } from './artifacts'
 import { defaultFilmStyle, FilmStyleContext, type FilmStyle } from './style'
 
 // The film's style, fonts and snapcn theme around a part, on the film's paper.
@@ -28,7 +28,7 @@ type Loaded = { rec?: Recorded | undefined }
 // The recording's events.json joins the props (it is not edited), and the shot's length follows its clips plus a hold.
 const metadata = <T extends { src: string }>(style: FilmStyle, frames: (props: T & Loaded) => number, given?: number):
   CalculateMetadataFunction<T & Loaded> => async ({ props }) => {
-    const rec = await readAsset(recordingFiles(props.src).events).then((data) => recordedSchema.parse(data), () => undefined)
+    const rec = await readAsset(captureFiles(props.src).events).then((data) => recordedSchema.parse(data), () => undefined)
     return { props: { ...props, rec }, durationInFrames: given ?? Math.max(1, frames({ ...props, rec })) }
   }
 

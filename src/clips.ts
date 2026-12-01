@@ -1,6 +1,6 @@
 // Stretches of one recording played back to back in a shot, skipping the dead time between them. A clip is
 // [from, to] in recording seconds; the last one holds its last frame. Frames are shot-relative.
-import type { Recorded } from './film'
+import type { Recorded } from './artifacts'
 
 export type Clip = [number, number]
 

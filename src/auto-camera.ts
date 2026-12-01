@@ -31,7 +31,7 @@
 // video ends on the whole screen. A take without clicks gets no zoom.
 
 import { clipFrames, clipsLength, clipsOf, type Clip } from './clips'
-import type { Recorded } from './film'
+import type { Recorded } from './artifacts'
 import type { BleedMove, Rect } from './parts/Bleed'
 
 /** The video opens on the whole screen: no zoom starts moving in before this. */

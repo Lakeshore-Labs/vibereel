@@ -2,7 +2,7 @@
 // loudness mastering, and the command line.
 export { recordFiles } from './node/record'
 export { readRecording } from './node/steps'
-export { voiceCommand, wordsFromAlignment } from './node/voice'
+export { voice, wordsFromAlignment } from './node/voice'
 export { captions, toWebVtt, wordsToCaptions } from './node/captions'
 export { master } from './node/master'
 export { run as runCli } from './cli'

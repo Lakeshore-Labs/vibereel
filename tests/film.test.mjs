@@ -8,15 +8,15 @@ test('an audience cut uses the selected voice and overlaps adjacent beats', asyn
   const { lists, metadata } = createFilm({ beats: {demo: clip}, versions: {tour: ['demo', 'demo:short']},
     fps: 30, overlap: 5, musicTail: 1, length: () => 60 })
   assert.deepEqual(lists.tour.map(b => b.line), ['A full line.', 'Short.'])
+  const words = [{text: 'Short.', start: 0, end: 0.5, type: 'word'}]
   const assets = new Map([
-    ['demo/vo.short.mp3', ''],
-    ['demo/vo.short.json', {text: 'Short.'}],
-    ['demo/transcript.short.json', {words: [{text: 'Short.', start: 0, end: 0.5, type: 'word'}]}],
+    ['tts/demo.short-00000001.mp3', ''],
+    ['tts/demo.short-00000001.json', {text: 'Short.', words, seconds: 0.5, provider: 'say', voice: 'v', made: '2026-01-01T00:00:00.000Z'}],
   ])
   const {durationInFrames, props} = await metadata({version: 'tour', recs: {}, voices: [], music: []},
-    path => assets.has(path), async path => assets.get(path))
+    path => assets.has(path), async path => assets.get(path), () => [...assets.keys()])
   assert.equal(durationInFrames, 115)
-  assert.deepEqual(props.voices, [null, assets.get('demo/transcript.short.json').words])
+  assert.deepEqual(props.voices, [null, words])
 })
 
 test('narration follows the project frame rate and the phrase cue within its shot', () => {

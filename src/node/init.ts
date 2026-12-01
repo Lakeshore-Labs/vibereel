@@ -23,5 +23,5 @@ export function init(argv: string[]) {
   const pkg = path.join(dest, 'package.json')
   const name = path.basename(dest).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'video-vibe-project'
   writeFileSync(pkg, readFileSync(pkg, 'utf8').replace('"video-vibe-project"', JSON.stringify(name)))
-  console.log(`Created ${dest}. Then: pnpm install, npx playwright install chromium, pnpm record recordings/example.yaml, pnpm studio.`)
+  console.log(`Created ${dest}. Then: pnpm install, npx playwright install chrome (if Google Chrome is not installed), pnpm record recordings/example.yaml, pnpm studio.`)
 }

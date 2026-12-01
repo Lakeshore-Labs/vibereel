@@ -36,5 +36,5 @@ const substitute = (value: unknown): unknown => {
   return value
 }
 
-// The project's video-vibe.config.yaml (in the current directory), with `$VAR` from the environment.
-export const readConfig = (): Config => parseFile(configSchema, path.resolve('video-vibe.config.yaml'), (f) => substitute(parse(readFileSync(f, 'utf8'))))
+// The project's video-vibe.config.yaml (in the current directory; an empty file is all defaults), with `$VAR` from the environment.
+export const readConfig = (): Config => parseFile(configSchema, path.resolve('video-vibe.config.yaml'), (f) => substitute(parse(readFileSync(f, 'utf8')) ?? {}))

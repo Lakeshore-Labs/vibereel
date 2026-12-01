@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { rectSchema } from './parts/schema'
 
 // A project's generated files are in .video-vibe/, which is also its Remotion public dir (remotion.config.ts), so a
-// video reads them at these paths with staticFile(). An older film keeps them in public/<id>/ (footage.mp4).
+// video reads them at these paths with staticFile().
 export const generatedDir = '.video-vibe'
 // Playwright sign-ins (storageState files) are kept out of it, so they never reach a bundle: .auth/<name>.json.
 export const authDir = '.auth'
@@ -45,21 +45,8 @@ export const recordedSchema = z.object({
   expects: z.array(expectResultSchema).exactOptional().describe('The recording’s expect results'),
 })
 
-// A word of a voice-over, seconds into vo.mp3. ElevenLabs speech-to-text transcripts add `spacing` entries and
-// `logprob`; only words count.
+// A word of a voice take, seconds into its audio.
 export const wordSchema = z.object({ text: z.string(), start: z.number(), end: z.number(), type: z.string() })
-export const transcriptSchema = z.object({ text: z.string().exactOptional(), words: z.array(wordSchema.loose()) })
-
-// vo.json: what the active take says and how it was made.
-export const voiceMetaSchema = z.object({
-  text: z.string().exactOptional(),
-  made: z.string().exactOptional(),
-  provider: z.string().exactOptional(),
-  voice: z.string().exactOptional(),
-  seconds: z.number().exactOptional(),
-  history: z.string().exactOptional(),
-  rejected: z.boolean().exactOptional(),
-}).loose()
 
 // tts/<key>-<hash8>.json: what the take says, its word timings, and how it was made.
 export const takeSchema = z.object({
@@ -76,8 +63,7 @@ export const takeSchema = z.object({
 export const failedSchema = z.object({ message: z.string().exactOptional() })
 
 export type RecordedEvent = z.infer<typeof recordedEventSchema>
-export type RecordedFile = z.infer<typeof recordedSchema>
+export type Recorded = z.infer<typeof recordedSchema>
 export type ExpectResult = z.infer<typeof expectResultSchema>
-export type TranscriptWord = z.infer<typeof wordSchema>
-export type VoiceMeta = z.infer<typeof voiceMetaSchema>
+export type Word = z.infer<typeof wordSchema>
 export type Take = z.infer<typeof takeSchema>

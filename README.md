@@ -48,7 +48,7 @@ In the project:
 
 ```sh
 pnpm install
-pnpm exec playwright install chromium ffmpeg
+pnpm exec playwright install chrome ffmpeg
 pnpm record recordings/example.yaml
 pnpm voice --draft
 pnpm studio
@@ -85,7 +85,7 @@ expect:
   - `redact` masks every element a selector matches, in every captured frame.
   - `expect` checks the page after the steps. The results land in `events.json` `expects`, and a failure is reported.
 - Sign-in: save a session with `npx playwright codegen --save-storage=.auth/editor.json <url>`, and name it with `auth: editor`.
-- Environment: `HEADED=1` shows the browser. `CDP_URL=http://127.0.0.1:9333` records the first tab of a Chrome you started with remote debugging. `CHROME_PATH` and `CHROME_CHANNEL` pick the browser.
+- The recorder runs Google Chrome through Playwright (`channel: 'chrome'`; `npx playwright install chrome` installs it). `HEADED=1` shows the browser.
 - A failed take removes its footage and leaves `failed.json` with the command to run again. The video then fails to render with that message, so it never shows stale footage.
 
 ## Narrate
@@ -192,8 +192,6 @@ pnpm exec video-vibe master out/<video>.mp4 out/<video>.mastered.mp4
 
 The browser entries reach no Node built-in, Playwright or ElevenLabs, and read no `process.env`. `tests/boundary.test.mjs` bundles them with esbuild for the browser to enforce it. `tsconfig.json` type-checks them without Node's types. The build writes JSON Schemas for the config, recordings, includes and narration to `dist/`, for editor autocomplete.
 
-An older film made with `beats/<id>/record.mjs`, `vo.txt` and `public/` keeps working: `video-vibe record <dir> [beat]`, `voice <dir> [beat]`, and the parts and compositions read `public/<id>/` as before.
-
 ## What we adopted
 
 | Upstream | Used for | Licence |
@@ -217,4 +215,4 @@ pnpm lint && pnpm knip && pnpm dup
 pnpm test
 ```
 
-The integration tests use Chrome and FFmpeg. To try a build in a project, run `pnpm pack` and install the tarball there.
+The integration tests use Google Chrome and FFmpeg; Remotion downloads its own headless browser for the render tests. To try a build in a project, run `pnpm pack` and install the tarball there.

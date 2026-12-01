@@ -1,14 +1,9 @@
 import { getStaticFiles, staticFile } from 'remotion'
 import { z } from 'zod'
 import type { Part } from './timeline'
-import { captureFiles, failedSchema, recordedSchema, takeFilePattern, takeSchema, transcriptSchema, voiceMetaSchema, type RecordedFile, type TranscriptWord } from './artifacts'
-import { voiceFiles } from './voice-files.mjs'
+import { captureFiles, failedSchema, recordedSchema, takeFilePattern, takeSchema, type Recorded, type Word } from './artifacts'
 
-// events.json, as recordedSchema (src/artifacts.ts) parses it.
-export type Recorded = RecordedFile
-// A word of a voice-over, as public/<beat>/transcript.json gives it (seconds into vo.mp3).
-export type Word = TranscriptWord
-export type BeatProps = { beat: Beat; recs: Record<string, Recorded>; recorded?: Recorded | undefined }
+export type BeatProps = { beat: Beat; recs: Recs; recorded?: Recorded | undefined }
 
 export type Beat = { id: string; title: string; line: string; variant?: string; variants: Record<string, string>; sources: string[]; parts: (props: BeatProps) => Part[] }
 
@@ -18,24 +13,16 @@ export const beat = (id: string, title: string, line: string, parts: Beat['parts
 export type Recs = Record<string, Recorded>
 // Both the beat start and its ordered part starts are absolute frames of the composition.
 export type Segment = { beat: string; variant?: string; startFrame: number; parts: number[] }
-// voices: each beat's voice-over words when a take says the line it plays now, and audio: that take's file (a
-// project's tts/<key>-<hash8>.mp3, or an older film's <id>/vo.mp3); music: each beat's cue, public/<id>/music.mp3,
+// voices: each beat's voice-over words when a take says the line it plays now, and audio: that take's file
+// (tts/<key>-<hash8>.mp3); music: each beat's cue, public/<id>/music.mp3,
 // when music.json says it fits the beat.
 export type Props = { version: string; recs: Recs; voices: (Word[] | null)[]; audio?: (string | null)[]; music: (string | null)[]; segments?: Segment[] }
 
 // Whether the public dir has a file, and every file in it: the Studio and a render list them; a Player, which
 // cannot, passes its own.
-export type Has = (file: string) => boolean
+type Has = (file: string) => boolean
 const staticNames = () => getStaticFiles().map((f) => f.name)
 const studio: Has = (file) => staticNames().includes(file)
-
-// A recording's files: a project's captures/<id>/ (raw.mp4), else an older film's <id>/ (footage.mp4).
-export const recordingFiles = (id: string, has: Has = studio) => {
-  const project = captureFiles(id)
-  return has(project.events) || has(project.failed) ? project : { video: `${id}/footage.mp4`, events: `${id}/events.json`, failed: `${id}/failed.json` }
-}
-// The narration key of a beat as played: its id, or `<id>.<variant>`.
-export const narrationKey = (b: Pick<Beat, 'id' | 'variant'>) => (b.variant ? `${b.id}.${b.variant}` : b.id)
 
 export type FilmConfig = {
   beats: Record<string, Beat>
@@ -69,7 +56,7 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
     if (!b) throw new Error(`no beat "${id}"`)
     if (!variant) return b
     const line = b.variants[variant]
-    if (!line) throw new Error(`beat "${id}" has no line "${variant}" (beats/${id}/vo.${variant}.txt)`)
+    if (!line) throw new Error(`beat "${id}" has no line "${variant}" (narration key ${id}.${variant})`)
     return { ...b, line, variant }
   }
 
@@ -83,9 +70,10 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
     ])),
   }
 
-  // A project's take of the beat's line: of tts/<key>-<hash8>.json saying it, a paid take before a draft, then the newest.
-  const projectTake = async (b: Beat, files: string[], read: (file: string) => Promise<unknown>) => {
-    const key = narrationKey(b)
+  // The take of the beat's line (its narration key: its id, or `<id>.<variant>`): of tts/<key>-<hash8>.json saying it,
+  // a paid take before a draft, then the newest.
+  const takeOf = async (b: Beat, files: string[], read: (file: string) => Promise<unknown>) => {
+    const key = b.variant ? `${b.id}.${b.variant}` : b.id
     const takes = await Promise.all(files.filter((f) => takeFilePattern.exec(f)?.groups?.key === key)
       .map(async (f) => ({ audio: f.replace(/\.json$/u, '.mp3'), take: takeSchema.parse(await read(f)) })))
     const [best] = takes.filter((t) => t.take.text.trim() === b.line && files.includes(t.audio))
@@ -100,7 +88,7 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
     if (!list) throw new Error(`no version "${props.version}"`)
     const recs: Recs = {}
     await Promise.all([...new Set(list.flatMap(b => b.sources))].map(async id => {
-      const paths = recordingFiles(id, has)
+      const paths = captureFiles(id)
       const failed = await load(failedSchema, paths.failed)
       if (failed) throw new Error(failed.message || `Recording "${id}" failed. Record it again.`)
       const recording = await load(recordedSchema, paths.events)
@@ -108,10 +96,7 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
     }))
     const listed = files()
     const scenes = await Promise.all(list.map(async b => {
-      const older = voiceFiles(b.id, b.variant)
-      const made = has(older.audio) ? await load(voiceMetaSchema, older.metadata) : null
-      const words = made && !made.rejected && made.text?.trim() === b.line ? (await load(transcriptSchema, older.transcript))?.words ?? null : null
-      const take = words ? { audio: older.audio, words } : await projectTake(b, listed, read)
+      const take = await takeOf(b, listed, read)
       const { len, partStarts } = 'measure' in config ? config.measure(b, take?.words ?? null, recs) : { len: config.length(b, take?.words ?? null, recs), partStarts: [] }
       return { b, take, len, partStarts }
     }))

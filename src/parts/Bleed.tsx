@@ -6,7 +6,7 @@ import { Cursor } from './Cursor'
 import { cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
 import { autoCamera } from '../auto-camera'
 import { clipFrames, clipsOf, recordingTime, shotFrame } from '../clips'
-import { recordingFiles, type Recorded } from '../film'
+import { captureFiles, type Recorded } from '../artifacts'
 import { clamp, isStill, useFilmStyle } from '../style'
 import { Redact } from './Redact'
 import type { z } from 'zod'
@@ -20,7 +20,7 @@ import type { Mark, bleedSchema, liftSchema } from './schema'
 
 export type { Rect, BleedMove, Mark, Piece } from './schema'
 
-const fileOf = (src: string) => staticFile(isStill(src) ? src : recordingFiles(src).video)
+const fileOf = (src: string) => staticFile(isStill(src) ? src : captureFiles(src).video)
 const spaceOf = (rec: Recorded | undefined, scale: number, W: number, H: number) =>
   ({ w: (rec?.size.width ?? W) / scale, h: (rec?.size.height ?? H) / scale })
 

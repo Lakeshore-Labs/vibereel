@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Word } from './film'
+import type { Word } from './artifacts'
 import type { Caption } from '@remotion/captions'
 
 export type Kind = 'fade' | 'zoom' | 'whip' | 'rise' | 'collapse' | 'drop' | 'cut' | 'none'
@@ -77,8 +77,6 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
       return { ...part, at }
     })
   }
-  const starts = (parts: { len: number }[]) => place(parts).map((p) => p.at)
-
 
   // Each phrase's words in the transcript, in order, matched by their letters (case, punctuation, numbers and how
   // words are split aside: "sign-in" heard as one word, "99" heard as "ninety-nine"). A phrase the voice-over does
@@ -169,5 +167,5 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
   const wordSpans = (slices: Slice[]): [number, number][] => slices.filter((s) => !s.est).flatMap((s) =>
     s.words.map((w): [number, number] => [s.from + (w.startMs / 1000) * fps, s.from + (w.endMs / 1000) * fps]))
 
-  return { partsLength, place, starts, timeline, wordSpans }
+  return { partsLength, place, timeline, wordSpans }
 }

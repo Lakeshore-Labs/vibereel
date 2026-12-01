@@ -1,10 +1,10 @@
 import { Fragment, useMemo, type ComponentType, type ReactNode } from 'react'
 import { Composition, Sequence, staticFile } from 'remotion'
-import { createFilm, type Beat, type Props, type Recs, type Word } from './film'
+import type { Word } from './artifacts'
+import { createFilm, type Beat, type Props, type Recs } from './film'
 import { Music } from './music'
 import { FilmProviders } from './studio'
 import { Parts } from './scene'
-import { voiceFiles } from './voice-files.mjs'
 import { defaultFilmStyle, type FilmStyle } from './style'
 
 export type CompositionOptions = {
@@ -23,7 +23,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
     timing.timeline(beat.parts({ beat, recs, recorded: recs[beat.id] }), beat.line, words, beat.variant ? `${beat.id}:${beat.variant}` : beat.id)
   const measure = (beat: Beat, words: Word[] | null, recs: Recs) => {
     const { parts } = resolve(beat, recs, words)
-    return { len: timing.partsLength(parts), partStarts: timing.starts(parts) }
+    return { len: timing.partsLength(parts), partStarts: timing.place(parts).map((p) => p.at) }
   }
   const film = createFilm({ beats, versions, fps: FPS, overlap: OV, musicTail: sound.tail, measure })
   const scale = Math.min(output.width / layout.W, output.height / layout.H)
@@ -33,7 +33,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
     if (!list) throw new Error(`no version "${version}"`)
     const scenes = useMemo(() => timing.place(list.map((beat, i) => {
       const scene = resolve(beat, recs, voices[i])
-      return { beat, ...scene, len: timing.partsLength(scene.parts), music: music[i] ?? null, voice: voices[i] ? audio[i] ?? voiceFiles(beat.id, beat.variant).audio : null }
+      return { beat, ...scene, len: timing.partsLength(scene.parts), music: music[i] ?? null, voice: voices[i] ? audio[i] ?? null : null }
     })), [list, recs, voices, audio, music])
     // Every spoken word, in frames of the film: a music cue ducks under the narration across its beat's edges too.
     const words = scenes.flatMap((scene) => timing.wordSpans(scene.slices).map(([a, b]): [number, number] => [scene.at + a, scene.at + b]))

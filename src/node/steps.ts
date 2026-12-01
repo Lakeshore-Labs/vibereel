@@ -1,4 +1,4 @@
-// Runs a recording file's webreel steps with Playwright, inside the recorder's take. Each step is logged with its
+// Runs a recording file's webreel steps with Playwright, inside the recorder's take (./record). Each step is logged with its
 // start, end, action and target rect (recording CSS px), so a video can place its camera and highlights by label. Semantics follow webreel's runner (packages/webreel/src/lib/runner.ts): a target is the first element
 // with the text, or matching the selector, inside the first `within` match; `delay` waits after the step; scroll is
 // smooth and settles for 500 ms. Where webreel moves its drawn cursor (moveTo), we move the real mouse.
@@ -8,7 +8,7 @@ import type { Locator, Page } from 'playwright'
 import { parse } from 'yaml'
 import { includeFileSchema, recordingSchema, type Recording, type Step } from '../recording'
 import { messageOf, parseFile } from './load'
-import type { Act, Scene } from './record'
+import type { ExpectResult, RecordedEvent } from '../artifacts'
 import type { Rect } from '../parts/schema'
 
 type Target = { text?: string | undefined; selector?: string | undefined; within?: string | undefined }
@@ -43,8 +43,7 @@ const resolveUrl = (url: string, base: string | undefined) => {
 const modifierKeys = new Map<string, 'Alt' | 'Control' | 'Meta' | 'Shift'>([['ctrl', 'Control'], ['control', 'Control'], ['shift', 'Shift'], ['alt', 'Alt'], ['meta', 'Meta'], ['cmd', 'Meta']])
 
 // Runs one step. Returns its target's rect and, for a click, its point.
-async function runStep(step: Step, act: Act, base: string | undefined, dir: string): Promise<{ rect?: Rect; point?: { x: number; y: number } }> {
-  const { page } = act
+async function runStep(step: Step, page: Page, base: string | undefined, dir: string): Promise<{ rect?: Rect; point?: { x: number; y: number } }> {
   switch (step.action) {
     case 'pause':
       await page.waitForTimeout(step.ms)
@@ -146,45 +145,41 @@ export function readRecording(file: string): Recording {
   return { ...recording, steps: [...included, ...recording.steps] }
 }
 
-// A recording as a take: setup opens the first page, waits for it, and registers the selector redactions (masked
-// in Chrome for every frame); run executes the steps, logging each; expect checks run last, while still recording.
+// Opens the recording's first page and waits for it; returns its redactions, every element each selector matches.
+export async function openRecording(page: Page, recording: Recording, base: string | undefined): Promise<Locator[]> {
+  await page.goto(resolveUrl(recording.url, base), { waitUntil: 'domcontentloaded' })
+  const waitFor = recording.waitFor
+  if (waitFor !== undefined) await locate(page, typeof waitFor === 'string' ? { selector: waitFor } : waitFor).waitFor({ state: 'visible', timeout: 30000 })
+  return (recording.redact ?? []).map((rule) => locateAll(page, rule))
+}
+
+// Runs the steps, logging each on `now`'s clock, then the expect checks (while still recording); returns their results.
 // `dir`: where a screenshot step's output is relative to.
-export function stepsScene(id: string, recording: Recording, base: string | undefined, dir: string): Scene {
-  const viewport = recording.viewport
-  return {
-    ...(viewport ? { viewport } : {}),
-    async setup(act) {
-      await act.page.goto(resolveUrl(recording.url, base), { waitUntil: 'domcontentloaded' })
-      const waitFor = recording.waitFor
-      if (waitFor !== undefined) await locate(act.page, typeof waitFor === 'string' ? { selector: waitFor } : waitFor).waitFor({ state: 'visible', timeout: 30000 })
-      // Every element the selector matches is masked, not only the first.
-      for (const rule of recording.redact ?? []) await act.redact(locateAll(act.page, rule))
-    },
-    async run(act) {
-      for (const [i, step] of recording.steps.entries()) {
-        const t = act.now()
-        let result
-        try {
-          result = await runStep(step, act, base, dir)
-        } catch (error) {
-          throw new Error(`${id}: step ${i + 1} (${step.action}${step.label ? ` "${step.label}"` : ''}) failed: ${messageOf(error)}`, { cause: error })
-        }
-        act.log({
-          t, end: act.now(), type: 'step', action: step.action, name: step.label ?? `step-${i + 1}`,
-          ...(result.rect && { rect: result.rect }),
-          ...(result.point && { x: result.point.x, y: result.point.y }),
-        })
-        if (step.action !== 'pause' && step.delay) await act.page.waitForTimeout(step.delay)
-      }
-      for (const check of recording.expect ?? []) {
-        // Up to 5 s for the page to settle into the expected state.
-        const matches = locateAll(act.page, check)
-        const met = async () => { const n = await matches.count(); return check.count === undefined ? n > 0 : n === check.count }
-        for (let tries = 0; tries < 50 && !(await met()); tries++) await act.page.waitForTimeout(100)
-        const count = await matches.count()
-        const pass = check.count === undefined ? count > 0 : count === check.count
-        act.expectResults.push({ label: check.label, pass, ...(pass ? {} : { detail: `found ${count}` }) })
-      }
-    },
+export async function runSteps(page: Page, id: string, recording: Recording, base: string | undefined, dir: string, now: () => number, log: (event: RecordedEvent) => void): Promise<ExpectResult[]> {
+  for (const [i, step] of recording.steps.entries()) {
+    const t = now()
+    let result
+    try {
+      result = await runStep(step, page, base, dir)
+    } catch (error) {
+      throw new Error(`${id}: step ${i + 1} (${step.action}${step.label ? ` "${step.label}"` : ''}) failed: ${messageOf(error)}`, { cause: error })
+    }
+    log({
+      t, end: now(), type: 'step', action: step.action, name: step.label ?? `step-${i + 1}`,
+      ...(result.rect && { rect: result.rect }),
+      ...(result.point && { x: result.point.x, y: result.point.y }),
+    })
+    if (step.action !== 'pause' && step.delay) await page.waitForTimeout(step.delay)
   }
+  const results: ExpectResult[] = []
+  for (const check of recording.expect ?? []) {
+    // Up to 5 s for the page to settle into the expected state.
+    const matches = locateAll(page, check)
+    const met = async () => { const n = await matches.count(); return check.count === undefined ? n > 0 : n === check.count }
+    for (let tries = 0; tries < 50 && !(await met()); tries++) await page.waitForTimeout(100)
+    const count = await matches.count()
+    const pass = check.count === undefined ? count > 0 : count === check.count
+    results.push({ label: check.label, pass, ...(pass ? {} : { detail: `found ${count}` }) })
+  }
+  return results
 }

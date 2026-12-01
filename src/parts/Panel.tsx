@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { PulsingBorder } from '../components/snap-cn/pulsing-border'
 import { Video } from '@remotion/media'
 import { Freeze, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
-import { recordingFiles } from '../film'
+import { captureFiles } from '../artifacts'
 import { clamp, isStill, useFilmStyle, type FilmStyle } from '../style'
 import { Redact, type Region } from './Redact'
 
@@ -68,7 +68,7 @@ export const Panel = ({ src, view, box, from = 0, to, size: sourceSize, at = 0, 
       <div style={{ position: 'relative', width: box.w, height: box.h, overflow: 'hidden', borderRadius: radius.window, background: color.surface, boxShadow: shadow.window, outline: ring ? `3px solid ${color.accent}` : undefined, outlineOffset: 4, fontFamily: font.display }}>
         {isStill(src)
           ? <Img src={staticFile(src)} style={media} />
-          : <Freeze frame={Number.isFinite(run) ? run : 0} active={(fr) => fr >= run}><Video src={staticFile(recordingFiles(src).video)} trimBefore={sec(from)} muted style={media} /></Freeze>}
+          : <Freeze frame={Number.isFinite(run) ? run : 0} active={(fr) => fr >= run}><Video src={staticFile(captureFiles(src).video)} trimBefore={sec(from)} muted style={media} /></Freeze>}
         {redact && <div style={{ position: 'absolute', left: media.left, top: media.top, width: size.width, height: size.height, transform: `scale(${k})`, transformOrigin: '0 0' }}>
           <Redact regions={redact} t={from + Math.min(f, run) / fps} color={color.ink} />
         </div>}

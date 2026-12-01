@@ -9,9 +9,7 @@
     "test": "pnpm run build && node --test",
     "lint": "eslint .",
     "knip": "knip",
-    "dup": "jscpd",
-    "record": "node scripts/record.mjs",
-    "voice": "node scripts/voice.mjs"
+    "dup": "jscpd"
   },
   "dependencies": {
     "@elevenlabs/elevenlabs-js": "^2.80.0",
@@ -73,10 +71,6 @@
       "types": "./dist/timeline.d.ts",
       "import": "./dist/timeline.js"
     },
-    "./voice-files": {
-      "types": "./src/voice-files.d.mts",
-      "import": "./src/voice-files.mjs"
-    },
     "./components/*": {
       "types": "./dist/components/*.d.ts",
       "import": "./dist/components/*.js"
@@ -97,25 +91,15 @@
       "types": "./dist/style.d.ts",
       "import": "./dist/style.js"
     },
-    "./package.json": "./package.json",
-    "./browser": {
-      "types": "./scripts/browser.d.mts",
-      "import": "./scripts/browser.mjs",
-      "default": "./scripts/browser.mjs"
-    }
+    "./package.json": "./package.json"
   },
   "bin": {
-    "video-vibe-record": "./scripts/record.mjs",
-    "video-vibe-voice": "./scripts/voice.mjs",
     "video-vibe": "./scripts/cli.mjs"
   },
   "files": [
     "dist",
-    "src/voice-files.mjs",
-    "src/voice-files.d.mts",
     "templates/project",
-    "scripts/*.mjs",
-    "scripts/*.d.mts"
+    "scripts/cli.mjs"
   ],
   "version": "0.1.0"
 }

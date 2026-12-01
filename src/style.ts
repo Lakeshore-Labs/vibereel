@@ -2,7 +2,7 @@ import { createContext, useContext, type CSSProperties } from 'react'
 import { Easing } from 'remotion'
 import { defaultDarkTheme, defaultLightTheme, type SnapCnTheme } from './lib/snap-cn-ui/theme'
 import { createTimeline } from './timeline'
-import type { Recorded } from './film'
+import type { Recorded } from './artifacts'
 import { z } from 'zod'
 
 // interpolate() held at its ends, as every part animates.

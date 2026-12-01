@@ -6,7 +6,7 @@ import { ScreenRecording, cameraPoseAt, clampFocus, type CameraMove } from '../c
 import { PhoneFrame } from '../components/snap-cn/phone-frame'
 import { PulsingBorder } from '../components/snap-cn/pulsing-border'
 import { clamp, useFilmStyle, type FilmStyle } from '../style'
-import { recordingFiles, type Recorded } from '../film'
+import { captureFiles, type Recorded } from '../artifacts'
 import { Redact, type Region } from './Redact'
 
 // The shot: a whole recording as a floating window over the backdrop, at the footage's full resolution.
@@ -95,7 +95,7 @@ export const Shot = ({ id, rec, from, to, holdSeconds, box, tilt = [0, 0], tiltT
         <div style={{ position: 'relative', width: box.w, height: h, overflow: 'hidden' }}>
           <div style={{ position: 'absolute', left: 0, top: 0, width: srcW, height: srcH, transform: `scale(${k})`, transformOrigin: '0 0' }}>
             <Freeze frame={lastFrame} active={(fr) => fr >= lastFrame}>
-              <ScreenRecording src={staticFile(recordingFiles(id).video)} camera={moves} trimBefore={sec(from)} fit="contain" backdropColor={color.paper} radius={0} entrance="none" />
+              <ScreenRecording src={staticFile(captureFiles(id).video)} camera={moves} trimBefore={sec(from)} fit="contain" backdropColor={color.paper} radius={0} entrance="none" />
             </Freeze>
             {redact && (
               <div style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: `translate(${tx}%, ${ty}%) scale(${zoom})` }}>
@@ -122,7 +122,7 @@ export const PhoneShot = ({ id, from = 0, scale = 1, cam = [] }: { id: string; f
   const { color, sec, shadow } = style
   return (
     <PhoneFrame variant="flat" entrance="rise" scale={scale} floatLoop bezelColor={color.ink} screenColor={color.paper} radius={44} shadow={shadow.window}>
-      <ScreenRecording src={staticFile(recordingFiles(id).video)} trimBefore={sec(from)} camera={cameraOf(style, cam, from)} fit="contain" backdropColor={color.paper} entrance="none" />
+      <ScreenRecording src={staticFile(captureFiles(id).video)} trimBefore={sec(from)} camera={cameraOf(style, cam, from)} fit="contain" backdropColor={color.paper} entrance="none" />
     </PhoneFrame>
   )
 }

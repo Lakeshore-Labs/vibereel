@@ -7,7 +7,7 @@ description: Use when making or changing a product film with Video Vibe — a ne
 
 A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `video-vibe.config.yaml` holds the theme, voice and defaults. Generated files go to `.video-vibe/` and renders to `out/`; neither is committed. The README describes every file and command; docs/design.md explains why.
 
-Start a project with `pnpm exec video-vibe init <dir>`. Then run `pnpm install` and `pnpm exec playwright install chromium ffmpeg` there. Run every command below from the project directory.
+Start a project with `pnpm exec video-vibe init <dir>`. Then run `pnpm install` and `pnpm exec playwright install chrome ffmpeg` there. Run every command below from the project directory.
 
 ## Script and storyboard
 
@@ -26,7 +26,7 @@ Start a project with `pnpm exec video-vibe init <dir>`. Then run `pnpm install` 
 3. Privacy comes first. List every element that shows a name, email, account id or hostname under `redact: [{ selector }]`. Every match is masked in every frame, so the footage never holds it. Check the footage anyway.
 4. For a logged-in app, run `npx playwright codegen --save-storage=.auth/<app>.json <url>`, sign in, and close the browser. Then add `auth: <app>` to the recording. Relative urls resolve against the recording's `baseUrl`, then `HOST_ORIGIN`, then the config's `defaults.baseUrl`.
 5. Run `pnpm record recordings/<name>.yaml`. It writes `.video-vibe/captures/<name>/raw.mp4` and `events.json`, with each step's start, end and target rect.
-   - `HEADED=1` shows the browser. `CDP_URL=http://127.0.0.1:9333` uses an already signed-in Chrome started with `--remote-debugging-port=9333`.
+   - `HEADED=1` shows the browser.
    - A failed take leaves `failed.json` with the command to run again, and the video refuses to render until the take is redone.
 6. Review the take: open it in Studio, or extract stills at the labelled times with FFmpeg. Check each state is readable and nothing private shows. Re-record a take that shows a spinner, an error, a login page or the wrong result.
 

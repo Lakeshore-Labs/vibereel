@@ -1,4 +1,4 @@
-// Full-bleed parts in a packaged consumer: public/page/footage.mp4 is 320x200 with a 20 px red "browser chrome"
+// Full-bleed parts in a packaged consumer: public/captures/page/raw.mp4 is 320x200 with a 20 px red "browser chrome"
 // strip, a blue left half and a white right half, and a yellow box (260-300, 100-140) from 0.5 s.
 import { registerRoot } from 'remotion'
 import { beat } from '@lakeshore-labs/video-vibe/film'
