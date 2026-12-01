@@ -3,13 +3,11 @@ import {
   converter,
   formatRgb,
   interpolate,
-  type Oklch,
   parse,
   type Rgb,
 } from "culori";
 
 const toRgb = converter("rgb");
-const toOklch = converter("oklch");
 
 const BLACK: Rgb = { mode: "rgb", r: 0, g: 0, b: 0, alpha: 1 };
 
@@ -50,16 +48,6 @@ export function parseColor(c: string): Rgb {
   }
 
   return { mode: "rgb", r: rgb.r, g: rgb.g, b: rgb.b, alpha: rgb.alpha ?? 1 };
-}
-
-export function oklchToRgb(l: number, c: number, h: number): Rgb {
-  const mapped = clampChroma({ mode: "oklch", l, c, h }, "oklch", "rgb");
-  return toRgb(mapped);
-}
-
-export function rgbToOklch(rgb: Rgb): Oklch {
-  const { l, c, h } = toOklch(rgb);
-  return { mode: "oklch", l, c, h: Number.isFinite(h) ? h : 0 };
 }
 
 function resolveColorString(s: string): string {

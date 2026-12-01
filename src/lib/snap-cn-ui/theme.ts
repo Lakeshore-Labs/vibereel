@@ -116,8 +116,8 @@ export const defaultDarkTheme: SnapCnTheme = {
 };
 
 interface SnapCnThemeContextValue {
-  theme?: Partial<SnapCnTheme>;
-  mode?: "light" | "dark";
+  theme?: Partial<SnapCnTheme> | undefined;
+  mode?: "light" | "dark" | undefined;
 }
 
 const SnapCnThemeContext = createContext<SnapCnThemeContextValue>({});

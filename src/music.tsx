@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
 import { Html5Audio, interpolate, staticFile } from 'remotion'
-import { useFilmStyle } from './style'
+import { clamp, useFilmStyle } from './style'
 
-const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
 
 // A beat's music cue (public/<beat>/music.mp3), placed in its beat's Sequence. Its volume callback fades it in over the
 // first `fadeIn` frames and out over the last `fadeOut`, so neighbouring cues crossfade over the transition overlap, and

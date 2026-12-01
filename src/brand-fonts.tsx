@@ -13,7 +13,7 @@ export function BrandFonts({ font, children }: { font: FilmStyle['font']; childr
     let active = true
     Promise.all(families.map(loadBrandFont)).then(() => {
       if (active) setLoaded(families)
-    }, error => { if (active) cancelRender(error) })
+    }, (error: unknown) => { if (active) cancelRender(error) })
     return () => { active = false; continueRender(handle) }
   }, [families, delayRender, continueRender, cancelRender, loaded])
   return !families.length || loaded === families ? children : null

@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { PulsingBorder } from '../components/snap-cn/pulsing-border'
 import { Video } from '@remotion/media'
 import { Freeze, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion'
-import { useFilmStyle, type FilmStyle } from '../style'
+import { captureFiles } from '../artifacts'
+import { clamp, isStill, useFilmStyle, type FilmStyle } from '../style'
 import { Redact, type Region } from './Redact'
 
 // A panel: one region of a recording (or a still) lifted out of the screen and floated as a card, sharp at the
@@ -12,7 +13,7 @@ import { Redact, type Region } from './Redact'
 
 export type View = { t?: number; x: number; y: number; w: number }
 export type PanelProps = {
-  src: string // a recording's id (public/<id>/footage.mp4), or a still's path under public/
+  src: string // a recording's id, or a still's path in the public dir
   view: View | View[]
   box: { x: number; y: number; w: number; h: number }
   from?: number; to?: number // the stretch of the recording; it freezes on `to`
@@ -26,13 +27,12 @@ export type PanelProps = {
   redact?: Region[] // rectangles of the recording to cover or blur, in the same px as `view`
 }
 
-const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
-const isStill = (s: string) => /\.(png|jpe?g|webp)$/i.test(s)
 
 // Where the camera is at frame `f`: each view eases in over one camera move, starting at its `t`.
-const viewAt = ({ motion, sec }: FilmStyle, views: View[], f: number, from: number): View => {
-  let v = views[0]
-  for (const n of views.slice(1)) {
+const viewAt = ({ motion, sec }: FilmStyle, [first, ...rest]: View[], f: number, from: number): View => {
+  if (!first) throw new Error('A panel needs a view')
+  let v = first
+  for (const n of rest) {
     const start = sec((n.t ?? 0) - from)
     const q = motion.camEase(interpolate(f, [start, start + motion.cameraMove], [0, 1], clamp))
     if (q <= 0) break
@@ -68,7 +68,7 @@ export const Panel = ({ src, view, box, from = 0, to, size: sourceSize, at = 0, 
       <div style={{ position: 'relative', width: box.w, height: box.h, overflow: 'hidden', borderRadius: radius.window, background: color.surface, boxShadow: shadow.window, outline: ring ? `3px solid ${color.accent}` : undefined, outlineOffset: 4, fontFamily: font.display }}>
         {isStill(src)
           ? <Img src={staticFile(src)} style={media} />
-          : <Freeze frame={Number.isFinite(run) ? run : 0} active={(fr) => fr >= run}><Video src={staticFile(`${src}/footage.mp4`)} trimBefore={sec(from)} muted style={media} /></Freeze>}
+          : <Freeze frame={Number.isFinite(run) ? run : 0} active={(fr) => fr >= run}><Video src={staticFile(captureFiles(src).video)} trimBefore={sec(from)} muted style={media} /></Freeze>}
         {redact && <div style={{ position: 'absolute', left: media.left, top: media.top, width: size.width, height: size.height, transform: `scale(${k})`, transformOrigin: '0 0' }}>
           <Redact regions={redact} t={from + Math.min(f, run) / fps} color={color.ink} />
         </div>}

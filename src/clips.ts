@@ -1,6 +1,6 @@
 // Stretches of one recording played back to back in a shot, skipping the dead time between them. A clip is
 // [from, to] in recording seconds; the last one holds its last frame. Frames are shot-relative.
-import type { Recorded } from './film'
+import type { Recorded } from './artifacts'
 
 export type Clip = [number, number]
 
@@ -28,8 +28,8 @@ export const clipsLength = (clips: Clip[], fps: number) => clipFrames(clips, fps
 // The recording second on screen at shot frame `frame` (held on the last clip's end).
 export const recordingTime = (clips: Clip[], fps: number, frame: number) => {
   const spans = clipFrames(clips, fps)
-  const c = spans.find((s) => frame < s.start + s.frames) ?? spans[spans.length - 1]
-  return Math.min(c.b, c.a + Math.max(0, frame - c.start) / fps)
+  const c = spans.find((s) => frame < s.start + s.frames) ?? spans.at(-1)
+  return c ? Math.min(c.b, c.a + Math.max(0, frame - c.start) / fps) : 0
 }
 
 // The shot frame where recording second `t` plays, or undefined when it falls between clips.

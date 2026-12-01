@@ -17,5 +17,5 @@ const demo = beat('demo', 'Demo', 'Hello', ({ recorded }) => [{
   </>,
 }])
 
-const { Compositions } = createComposition({ style, beats: { demo }, versions: { tour: ['demo'] } })
+const { Compositions } = createComposition({ video: 'film', style, beats: { demo }, versions: { tour: ['demo'] } })
 registerRoot(Compositions)

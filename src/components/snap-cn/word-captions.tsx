@@ -99,9 +99,9 @@ export interface WordCaptionsProps {
   /** Words per page. Defaults per preset. */
   maxWords?: number;
   /** Character budget per page — what stops a page wrapping into a tower. */
-  maxChars?: number;
+  maxChars?: number | undefined;
   /** A pause longer than this (ms) starts a new page. */
-  pageBreakMs?: number;
+  pageBreakMs?: number | undefined;
   /**
    * Outline width, as a fraction of the font size. This is what makes a caption
    * legible on ANY footage, and it is why hand-rolled captions look cheap without
@@ -220,8 +220,8 @@ export function groupWords(
     const chunk = words.slice(i, i + size);
     groups.push({
       words: chunk,
-      startFrame: chunk[0].startFrame,
-      endFrame: chunk[chunk.length - 1].endFrame,
+      startFrame: chunk[0]!.startFrame,
+      endFrame: chunk[chunk.length - 1]!.endFrame,
     });
   }
   return groups;
@@ -233,7 +233,7 @@ export function activeGroupIndex(
   frame: number,
 ): number {
   for (let i = groups.length - 1; i >= 0; i--) {
-    if (frame >= groups[i].startFrame && frame < groups[i].endFrame) return i;
+    if (frame >= groups[i]!.startFrame && frame < groups[i]!.endFrame) return i;
   }
   return -1;
 }
@@ -424,8 +424,8 @@ export function parseSrt(srt: string): Caption[] {
     const timeLine = lines.find((l) => l.includes("-->"));
     if (!timeLine) continue;
     const [from, to] = timeLine.split("-->").map((t) => t.trim());
-    const startMs = srtTimeToMs(from);
-    const endMs = srtTimeToMs(to);
+    const startMs = srtTimeToMs(from!);
+    const endMs = srtTimeToMs(to!);
     if (startMs === null || endMs === null) continue;
     const text = lines
       .filter((l) => l !== timeLine && !/^\d+$/.test(l.trim()))
@@ -446,7 +446,7 @@ export function srtTimeToMs(stamp: string): number | null {
     Number(min) * 60000 +
     Number(sec) * 1000 +
     // `padEnd(3, "0")` without the ES2017 lib a stock Remotion project lacks.
-    Number(frac + "000".slice(frac.length))
+    Number(frac! + "000".slice(frac!.length))
   );
 }
 
@@ -514,8 +514,8 @@ export function buildPages(
     if (current.length === 0) return;
     pages.push({
       words: current,
-      startFrame: current[0].startFrame,
-      endFrame: current[current.length - 1].endFrame,
+      startFrame: current[0]!.startFrame,
+      endFrame: current[current.length - 1]!.endFrame,
     });
     current = [];
     chars = 0;

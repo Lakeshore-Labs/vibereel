@@ -3,13 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsup",
-    "prepare": "tsup",
-    "typecheck": "tsc -p .",
+    "build": "tsup && node scripts/schemas.mjs",
+    "prepare": "tsup && node scripts/schemas.mjs",
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
     "test": "pnpm run build && node --test",
-    "record": "node scripts/record.mjs",
-    "voice": "node scripts/voice.mjs",
-    "new": "node scripts/new.mjs"
+    "lint": "eslint .",
+    "knip": "knip",
+    "dup": "jscpd"
   },
   "dependencies": {
     "@elevenlabs/elevenlabs-js": "^2.80.0",
@@ -24,6 +24,7 @@
     "culori": "^4.0.2",
     "lucide-react": "^1.56.0",
     "playwright": "~1.65.1",
+    "yaml": "2.9.1",
     "zod": "4.5.4"
   },
   "peerDependencies": {
@@ -32,19 +33,36 @@
     "remotion": "4.0.535"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/culori": "^4.0.1",
+    "@types/node": "^22.20.7",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "0.28.2",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "jscpd": "^5.4.3",
+    "knip": "^6.49.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "remotion": "4.0.535",
     "tsup": "^9.0.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
   },
   "engines": {
     "node": ">=22.18.0"
   },
   "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    },
     "./film": {
       "types": "./dist/film.d.ts",
       "import": "./dist/film.js"
@@ -52,10 +70,6 @@
     "./timeline": {
       "types": "./dist/timeline.d.ts",
       "import": "./dist/timeline.js"
-    },
-    "./voice-files": {
-      "types": "./src/voice-files.d.mts",
-      "import": "./src/voice-files.mjs"
     },
     "./components/*": {
       "types": "./dist/components/*.d.ts",
@@ -77,25 +91,15 @@
       "types": "./dist/style.d.ts",
       "import": "./dist/style.js"
     },
-    "./package.json": "./package.json",
-    "./browser": {
-      "types": "./scripts/browser.d.mts",
-      "import": "./scripts/browser.mjs",
-      "default": "./scripts/browser.mjs"
-    }
+    "./package.json": "./package.json"
   },
   "bin": {
-    "video-vibe-record": "./scripts/record.mjs",
-    "video-vibe-voice": "./scripts/voice.mjs",
     "video-vibe": "./scripts/cli.mjs"
   },
   "files": [
     "dist",
-    "src/voice-files.mjs",
-    "src/voice-files.d.mts",
-    "templates/film",
-    "scripts/*.mjs",
-    "scripts/*.d.mts"
+    "templates/project",
+    "scripts/cli.mjs"
   ],
   "version": "0.1.0"
 }

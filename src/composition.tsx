@@ -1,13 +1,15 @@
 import { Fragment, useMemo, type ComponentType, type ReactNode } from 'react'
 import { Composition, Sequence, staticFile } from 'remotion'
-import { createFilm, type Beat, type Props, type Recs, type Word } from './film'
+import type { Word } from './artifacts'
+import { createFilm, type Beat, type Props, type Recs } from './film'
 import { Music } from './music'
 import { FilmProviders } from './studio'
 import { Parts } from './scene'
 import { defaultFilmStyle, type FilmStyle } from './style'
-import { voiceFiles } from './voice-files.mjs'
 
+// `video`: the video's directory name, videos/<video>/; its voice takes are .video-vibe/tts/<video>/.
 export type CompositionOptions = {
+  video: string
   beats: Record<string, Beat>
   versions: Record<string, string[]>
   style?: FilmStyle
@@ -16,25 +18,27 @@ export type CompositionOptions = {
   Wrapper?: ComponentType<{ children: ReactNode }>
 }
 
-export function createComposition({ beats, versions, style = defaultFilmStyle,
+export function createComposition({ video, beats, versions, style = defaultFilmStyle,
   output = { width: style.layout.W, height: style.layout.H }, Background, Wrapper = Fragment }: CompositionOptions) {
   const { FPS, layout, motion: { OV }, hold, sound, timing } = style
   const resolve = (beat: Beat, recs: Recs, words?: Word[] | null) =>
     timing.timeline(beat.parts({ beat, recs, recorded: recs[beat.id] }), beat.line, words, beat.variant ? `${beat.id}:${beat.variant}` : beat.id)
   const measure = (beat: Beat, words: Word[] | null, recs: Recs) => {
     const { parts } = resolve(beat, recs, words)
-    return { len: timing.partsLength(parts), partStarts: timing.starts(parts) }
+    return { len: timing.partsLength(parts), partStarts: timing.place(parts).map((p) => p.at) }
   }
-  const film = createFilm({ beats, versions, fps: FPS, overlap: OV, musicTail: sound.tail, measure })
+  const film = createFilm({ video, beats, versions, fps: FPS, overlap: OV, musicTail: sound.tail, measure })
   const scale = Math.min(output.width / layout.W, output.height / layout.H)
 
-  const Video = ({ version, recs, voices, music }: Props) => {
+  const Video = ({ version, recs, voices, audio = [], music }: Props) => {
     const list = film.lists[version]
-    const scenes = useMemo(() => list.map((beat, i) => resolve(beat, recs, voices[i])), [list, recs, voices])
-    const lengths = scenes.map(scene => ({ len: timing.partsLength(scene.parts) }))
-    const starts = timing.starts(lengths)
+    if (!list) throw new Error(`no version "${version}"`)
+    const scenes = useMemo(() => timing.place(list.map((beat, i) => {
+      const scene = resolve(beat, recs, voices[i])
+      return { beat, ...scene, len: timing.partsLength(scene.parts), music: music[i] ?? null, voice: voices[i] ? audio[i] ?? null : null }
+    })), [list, recs, voices, audio, music])
     // Every spoken word, in frames of the film: a music cue ducks under the narration across its beat's edges too.
-    const words = scenes.flatMap((scene, i) => timing.wordSpans(scene.slices).map(([a, b]): [number, number] => [starts[i] + a, starts[i] + b]))
+    const words = scenes.flatMap((scene) => timing.wordSpans(scene.slices).map(([a, b]): [number, number] => [scene.at + a, scene.at + b]))
     return (
       <FilmProviders style={style}>
         <Sequence width={layout.W} height={layout.H} style={{ width: layout.W, height: layout.H,
@@ -42,18 +46,18 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
           transform: `scale(${scale})`, transformOrigin: '0 0' }}>
           {Background && <Background />}
           <Wrapper>
-            {list.map((beat, i) => (
-              <Sequence key={i} from={starts[i]} durationInFrames={lengths[i].len}>
-                <Parts parts={scenes[i].parts} line={beat.line} slices={scenes[i].slices}
-                  voice={voices[i] ? staticFile(voiceFiles(beat.id, beat.variant).audio) : undefined} />
+            {scenes.map(({ beat, at, len, parts, slices, voice }, i) => (
+              <Sequence key={i} from={at} durationInFrames={len}>
+                <Parts parts={parts} line={beat.line} slices={slices}
+                  voice={voice ? staticFile(voice) : undefined} />
               </Sequence>
             ))}
           </Wrapper>
         </Sequence>
-        {music.map((file, i) => file && (
-          <Sequence key={i} from={starts[i]} durationInFrames={lengths[i].len}>
-            <Music file={file} len={lengths[i].len} words={words.map(([a, b]) => [a - starts[i], b - starts[i]])}
-              fadeIn={i ? OV : 0} fadeOut={i < list.length - 1 ? OV : hold(sound.fadeOut)} />
+        {scenes.map(({ at, len, music: file }, i) => file && (
+          <Sequence key={i} from={at} durationInFrames={len}>
+            <Music file={file} len={len} words={words.map(([a, b]) => [a - at, b - at])}
+              fadeIn={i ? OV : 0} fadeOut={i < scenes.length - 1 ? OV : hold(sound.fadeOut)} />
           </Sequence>
         ))}
       </FilmProviders>
@@ -62,7 +66,7 @@ export function createComposition({ beats, versions, style = defaultFilmStyle,
 
   const Compositions = () => <>{Object.keys(film.lists).map(version => (
     <Composition key={version} id={version} component={Video}
-      defaultProps={{ version, recs: {}, voices: [], music: [] } as Props}
+      defaultProps={{ version, recs: {}, voices: [], music: [] } satisfies Props}
       calculateMetadata={({ props }: { props: Props }) => film.metadata(props)}
       durationInFrames={1} fps={FPS} width={output.width} height={output.height} />
   ))}</>

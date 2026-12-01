@@ -18,5 +18,5 @@ const short = beat('short', 'Short', '', () => [{
   len: 48, enter: 'none', exit: 'none',
   el: <Headline lines={['Hi']} x={40} y={150} size={60} />,
 }])
-const { Compositions } = createComposition({ style, beats: { long, placed, short }, versions: { long: ['long'], placed: ['placed'], short: ['short'] } })
+const { Compositions } = createComposition({ video: 'title', style, beats: { long, placed, short }, versions: { long: ['long'], placed: ['placed'], short: ['short'] } })
 registerRoot(Compositions)

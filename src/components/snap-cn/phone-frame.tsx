@@ -234,8 +234,8 @@ function routeCumLengths(pts: ReadonlyArray<readonly [number, number]>) {
   const cum = [0];
   let total = 0;
   for (let i = 0; i < pts.length; i++) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
+    const a = pts[i]!;
+    const b = pts[(i + 1) % pts.length]!;
     total += Math.hypot(b[0] - a[0], b[1] - a[1]);
     cum.push(total);
   }
@@ -252,15 +252,15 @@ export function pointAtFraction(
   const { cum, total } = pts === ROUTE ? ROUTE_LEN : routeCumLengths(pts);
   const target = Math.max(0, Math.min(1, f)) * total;
   for (let i = 0; i < pts.length; i++) {
-    if (cum[i + 1] >= target) {
-      const seg = cum[i + 1] - cum[i] || 1;
-      const t = (target - cum[i]) / seg;
-      const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
+    if (cum[i + 1]! >= target) {
+      const seg = cum[i + 1]! - cum[i]! || 1;
+      const t = (target - cum[i]!) / seg;
+      const a = pts[i]!;
+      const b = pts[(i + 1) % pts.length]!;
       return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t };
     }
   }
-  const last = pts[pts.length - 1];
+  const last = pts[pts.length - 1]!;
   return { x: last[0], y: last[1] };
 }
 
@@ -269,7 +269,7 @@ export function smoothClosedPath(
   pts: ReadonlyArray<readonly [number, number]>,
 ): string {
   const n = pts.length;
-  const p = (i: number) => pts[((i % n) + n) % n];
+  const p = (i: number) => pts[((i % n) + n) % n]!;
   let d = `M ${p(0)[0]} ${p(0)[1]}`;
   for (let i = 0; i < n; i++) {
     const p0 = p(i - 1);

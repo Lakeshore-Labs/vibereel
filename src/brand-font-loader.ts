@@ -17,9 +17,9 @@ async function loadFace(family: string) {
     const link = document.createElement('link')
     link.rel = 'stylesheet'
     const query = new URLSearchParams({ family: family + ':' + weights.join(','), display: 'block' })
-    link.href = 'https://fonts.googleapis.com/css?' + query
+    link.href = `https://fonts.googleapis.com/css?${query.toString()}`
     await new Promise<void>((resolve, reject) => {
-      link.onload = () => resolve()
+      link.onload = () => { resolve() }
       link.onerror = () => {
         link.remove()
         reject(new Error(`Could not load brand font "${family}". Check its Google Fonts name and network access, or register a local @font-face in the film.`))
@@ -33,8 +33,12 @@ async function loadFace(family: string) {
 }
 
 export function loadBrandFont(family: string) {
-  if (!loads.has(family)) loads.set(family, loadFace(family).then(() => { ready.add(family) }).catch(error => { loads.delete(family); throw error }))
-  return loads.get(family)!
+  let load = loads.get(family)
+  if (!load) {
+    load = loadFace(family).then(() => { ready.add(family) }, (error: unknown) => { loads.delete(family); throw error })
+    loads.set(family, load)
+  }
+  return load
 }
 
 export function brandFamilies(display: string, mono: string) {

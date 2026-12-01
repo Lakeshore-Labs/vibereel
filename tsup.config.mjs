@@ -3,6 +3,8 @@ import { readdirSync } from 'node:fs'
 import { defineConfig } from 'tsup'
 
 const entry = {
+  index: 'src/core.ts', // @lakeshore-labs/video-vibe: browser-safe core
+  node: 'src/node.ts', // @lakeshore-labs/video-vibe/node
   film: 'src/film.ts',
   timeline: 'src/timeline.ts',
   theme: 'src/theme.ts',
@@ -13,5 +15,9 @@ const entry = {
 for (const file of readdirSync('src/components/snap-cn')) if (file.endsWith('.tsx')) entry[`components/${file.slice(0, -4)}`] = `src/components/snap-cn/${file}`
 
 // dependencies and peerDependencies stay external by default; relative imports are bundled, which is what makes the
-// extensionless `./timeline` style imports resolvable by Node.
-export default defineConfig({ entry, format: 'esm', platform: 'neutral', target: 'es2022', dts: true, clean: true, splitting: true, sourcemap: false })
+// extensionless `./timeline` style imports resolvable by Node. Node built-ins (always imported as node:*) stay
+// external; only the node entry reaches them (tests/boundary.test.mjs checks the core).
+export default defineConfig({
+  entry, format: 'esm', platform: 'neutral', target: 'es2022', external: [/^node:/],
+  dts: { compilerOptions: { types: ['node'] } }, clean: true, splitting: true, sourcemap: false,
+})

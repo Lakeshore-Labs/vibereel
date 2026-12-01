@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./node_modules/@lakeshore-labs/video-vibe/dist/config.schema.json
+# The project's look, voice and defaults. A value may use $VAR or ${VAR} from the environment (.env).
+theme:
+  mode: light
+  font: { display: Inter, mono: ui-monospace }
+  palette: { accent: "#2764ca" }
+voice:
+  id: 21m00Tcm4TlvDq8ikWAM # an ElevenLabs voice id
+  model: eleven_multilingual_v2
+defaults:
+  fps: 30
+  size: { width: 1920, height: 1080 }
+  baseUrl: $APP_ORIGIN # the app's origin, from .env: it stays out of the videos and the repo

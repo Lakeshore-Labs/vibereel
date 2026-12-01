@@ -67,7 +67,7 @@ export interface CursorTrackProps {
    * Cursor height in px. Omit it and the component computes 3.9% of the
    * composition height, so it stays the size a real cursor looks at any crop.
    */
-  size?: number;
+  size?: number | undefined;
   /**
    * The `dot` puck's fill. Defaults to the theme's `foreground` — so pass
    * `mode="dark"` when the recording underneath is dark. (The macOS arrow keeps
@@ -165,7 +165,7 @@ function ordered(path: CursorWaypoint[]): CursorWaypoint[] {
   return path
     .map((w, index) => ({ w, index }))
     .sort((a, b) => a.w.at - b.w.at || a.index - b.index)
-    .filter((e, i, arr) => i === arr.length - 1 || arr[i + 1].w.at !== e.w.at)
+    .filter((e, i, arr) => i === arr.length - 1 || arr[i + 1]!.w.at !== e.w.at)
     .map((e) => e.w);
 }
 
@@ -187,7 +187,7 @@ export function cursorPoseAt(
 
   // The cursor fades up over the first waypoint's own `duration`, so a track
   // tunes its arrival without another prop. `showBefore` overrides this.
-  const first = moves[0];
+  const first = moves[0]!;
   const firstDur = first.duration ?? TRAVEL_FRAMES;
   const opacity =
     firstDur > 0
@@ -203,14 +203,14 @@ export function cursorPoseAt(
   let x = first.x;
   let y = first.y;
   for (let i = 1; i < moves.length; i++) {
-    const m = moves[i];
+    const m = moves[i]!;
     if (frame < m.at) break;
     const dur = m.duration ?? TRAVEL_FRAMES;
     // Truncated, never blended: a leg that overruns the next move's `at` stops
     // contributing there, so the next leg starts from the pose actually on
     // screen and the cursor never averages two destinations.
     const until =
-      i + 1 < moves.length ? Math.min(frame, moves[i + 1].at) : frame;
+      i + 1 < moves.length ? Math.min(frame, moves[i + 1]!.at) : frame;
     const p =
       dur > 0
         ? interpolate(until, [m.at, m.at + dur], [0, 1], {
