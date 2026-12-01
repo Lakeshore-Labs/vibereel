@@ -99,6 +99,7 @@
   "files": [
     "dist",
     "templates/project",
+    "skills",
     "scripts/cli.mjs"
   ],
   "version": "0.1.0"

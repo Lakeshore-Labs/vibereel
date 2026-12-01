@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "skills experimental_sync -y -a claude-code codex",
     "studio": "remotion studio",
     "render": "remotion render",
     "record": "video-vibe record",
@@ -19,6 +20,10 @@
   "devDependencies": {
     "@remotion/cli": "4.0.535",
     "@types/react": "^19.3.0",
-    "typescript": "~6.0.3"
-  }
+    "typescript": "~6.0.3",
+    "skills": "1.9.1"
+  },
+  "skills": [
+    "@lakeshore-labs/video-vibe"
+  ]
 }
