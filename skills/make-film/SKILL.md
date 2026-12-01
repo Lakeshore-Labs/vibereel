@@ -44,7 +44,7 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
   - Establish the whole screen before an eased push. For a first cut, use `camera="auto"`.
   - `redact` covers or blurs rects in recording px, for anything still visible; `marks` highlights them.
 - End on evidence: `EndDim` darkens the end frame, and `Lift` floats regions of a recording frame on labelled cards.
-- To tune a shot by eye, register `<BleedStudio id="tune-…" style={style} defaultProps={{ src, clips, page, camera }} />` (or `LiftStudio`) beside the compositions. Edit it in Studio's props panel, then copy the values into the beat.
+- To tune a shot by eye, register (from `@lakeshore-labs/video-vibe/studio`) `<BleedStudio id="tune-…" style={style} defaultProps={{ src, clips, page, camera }} />` (or `LiftStudio`) beside the compositions. Edit it in Studio's props panel, then copy the values into the beat.
 - Titles: `Title` and `Headline`; `*word*` accents a word. They shrink to fit by themselves.
 - Any other component is plain Remotion: `npx shadcn@latest add @snapcn/<name>` installs into `components/`. Use only names listed at <https://snapcn.dev/llms.txt>.
 - Keep the look in the config's `theme`: `mode`, `font`, `palette`, `pace`, `sound`, `cue`. Keep logos, fonts and music in `assets/`, imported from the video.

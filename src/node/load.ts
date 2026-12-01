@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parse } from 'yaml'
-import type { z } from 'zod'
+import { z } from 'zod'
 import { configSchema, type Config } from '../config'
 
 // A beat, recording or composition name, safe as a directory name.
@@ -16,9 +16,9 @@ export const messageOf = (error: unknown) => (error instanceof Error ? error.mes
 const json = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'))
 
 // `file`, read with `read` (JSON by default) and parsed with `schema`.
-export function parseFile<S extends z.ZodType>(schema: S, file: string, read: (file: string) => unknown = json): z.output<S> {
+export function parseFile<S extends z.core.$ZodType>(schema: S, file: string, read: (file: string) => unknown = json): z.output<S> {
   if (!existsSync(file)) throw new Error(`No file at ${file}`)
-  const parsed = schema.safeParse(read(file))
+  const parsed = z.safeParse(schema, read(file))
   if (!parsed.success) throw new Error(`${file} is not valid: ${parsed.error.issues.map((i) => `${i.path.join('.') || '(top)'}: ${i.message}`).join('; ')}`)
   return parsed.data
 }

@@ -3,7 +3,7 @@ import { Easing, staticFile } from 'remotion'
 import { defaultDarkTheme, defaultLightTheme, type SnapCnTheme } from './lib/snap-cn-ui/theme'
 import { createTimeline } from './timeline'
 import type { Recorded } from './artifacts'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 // interpolate() held at its ends, as every part animates.
 export const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const
@@ -25,20 +25,21 @@ const defaultCue = { lead: 0.3, breath: 0.5, afterPhrase: 0.9, pad: 0.15, wordSe
 // click: volume of @remotion/sfx's mouse click on each cursor click; 0 (the default) is off.
 const defaultSound = { music: 0.35, ducked: 0.1, duck: 0.6, voice: 1, fadeOut: 2, tail: 1, click: 0 }
 
-const seconds = z.number().min(0)
-const color = z.string().min(1).describe('CSS colour')
-const partial = <T extends z.ZodRawShape>(shape: T) => z.object(shape).exactPartial()
+const seconds = z.number().check(z.gte(0))
+const color = z.string().check(z.minLength(1), z.describe('CSS colour'))
+const partial = <T extends z.core.$ZodLooseShape>(shape: T) => z.exactOptional(z.exactPartial(z.object(shape)))
 
-// createFilmStyle's serializable options: a project's theme (video-vibe.config.yaml `theme`).
-export const styleSchema = z.object({
-  tempo: z.number().positive().exactOptional(),
-  mode: z.enum(['light', 'dark']).exactOptional(),
-  font: z.union([z.string(), z.object({ display: z.string().exactOptional(), mono: z.string().exactOptional() })]).exactOptional(),
-  palette: partial({ background: color, surface: color, text: color, body: color, muted: color, line: color, accent: color, primary: color }).exactOptional(),
-  pace: partial({ transition: seconds, cameraMove: seconds, establish: seconds, uiHold: seconds, titleBase: seconds, titlePerWord: seconds, callout: seconds }).exactOptional(),
-  sound: partial({ music: seconds, ducked: seconds, duck: seconds, voice: seconds, fadeOut: seconds, tail: seconds, click: seconds }).exactOptional(),
-  cue: partial({ lead: seconds, breath: seconds, afterPhrase: seconds, pad: seconds, wordSec: seconds }).exactOptional(),
-}).strict()
+// createFilmStyle's serializable options: a project's theme (video-vibe.config.yaml `theme`). zod/mini, as config.ts:
+// a video parses it in the browser.
+export const styleSchema = z.strictObject({
+  tempo: z.exactOptional(z.number().check(z.positive())),
+  mode: z.exactOptional(z.enum(['light', 'dark'])),
+  font: z.exactOptional(z.union([z.string(), z.object({ display: z.exactOptional(z.string()), mono: z.exactOptional(z.string()) })])),
+  palette: partial({ background: color, surface: color, text: color, body: color, muted: color, line: color, accent: color, primary: color }),
+  pace: partial({ transition: seconds, cameraMove: seconds, establish: seconds, uiHold: seconds, titleBase: seconds, titlePerWord: seconds, callout: seconds }),
+  sound: partial({ music: seconds, ducked: seconds, duck: seconds, voice: seconds, fadeOut: seconds, tail: seconds, click: seconds }),
+  cue: partial({ lead: seconds, breath: seconds, afterPhrase: seconds, pad: seconds, wordSec: seconds }),
+})
 
 // The theme's options, plus the frame rate and stage size.
 export type FilmStyleOptions = z.input<typeof styleSchema> & {

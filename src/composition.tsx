@@ -1,11 +1,22 @@
 import { Fragment, useMemo, type ComponentType, type ReactNode } from 'react'
-import { Composition, Folder, Sequence, staticFile } from 'remotion'
+import { AbsoluteFill, Composition, Folder, Sequence, staticFile } from 'remotion'
 import type { Word } from './artifacts'
+import { BrandFonts } from './brand-fonts'
 import { createFilm, type Beat, type Props, type Recs } from './film'
+import { SnapCnUIProvider } from './lib/snap-cn-ui/theme'
 import { Music } from './music'
-import { FilmProviders } from './studio'
 import { Parts } from './scene'
-import { defaultFilmStyle, type FilmStyle } from './style'
+import { defaultFilmStyle, FilmStyleContext, type FilmStyle } from './style'
+
+// The film's style, fonts and snapcn theme around a part, on the film's paper.
+export const FilmProviders = ({ style, children }: { style: FilmStyle; children: ReactNode }) => (
+  <FilmStyleContext.Provider value={style}>
+    <BrandFonts font={style.font}><SnapCnUIProvider theme={style.snap} mode={style.mode}>
+      <AbsoluteFill style={{ background: style.color.paper }} />
+      {children}
+    </SnapCnUIProvider></BrandFonts>
+  </FilmStyleContext.Provider>
+)
 
 // `video`: the video's directory name, videos/<video>/; .video-vibe/tts/<video>/takes.json names its current takes.
 export type CompositionOptions = {
@@ -75,5 +86,3 @@ export function createComposition({ video, beats, versions, style = defaultFilmS
   ))}</Folder>
   return { ...film, Video, Compositions }
 }
-
-export { BleedStudio, LiftStudio } from './studio'

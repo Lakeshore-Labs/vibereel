@@ -4,7 +4,8 @@
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createTikTokStyleCaptions, type Caption } from '@remotion/captions'
-import { generatedDir, takeFiles, takeSchema, takesSchema, ttsFiles, type Word } from '../artifacts'
+import { generatedDir, takeFiles, ttsFiles } from '../artifacts'
+import { takeSchema, takesSchema, type Word } from './artifacts'
 import { parseFile } from './load'
 
 const sentenceEnd = /[.!?]["”’)]?$/u

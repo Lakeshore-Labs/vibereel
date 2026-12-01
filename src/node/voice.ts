@@ -11,7 +11,8 @@ import { ElevenLabsClient, ElevenLabsError, ElevenLabsTimeoutError } from '@elev
 import { VoiceSettings } from '@elevenlabs/elevenlabs-js/serialization/index.js'
 import { z } from 'zod'
 import { parse } from 'yaml'
-import { generatedDir, takeFiles, takeSchema, takesSchema, ttsFiles, type Take, type Word } from '../artifacts'
+import { generatedDir, takeFiles, ttsFiles } from '../artifacts'
+import { takeSchema, takesSchema, type Take, type Word } from './artifacts'
 import { narrationSchema, type Voice } from '../config'
 import { messageOf, parseFile, readConfig } from './load'
 
