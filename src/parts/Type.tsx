@@ -71,15 +71,15 @@ const fitLine = (text: string, within: number, font: { fontFamily: string; fontW
   return size
 }
 
-// A full-frame title: eyebrow, headline centred, an optional mono line under it.
-export const Title = ({ eyebrow, lines, sub, size: requestedSize }: { eyebrow?: string; lines: string[]; sub?: string; size?: number }) => {
+// A full-frame title: eyebrow, headline centred, an optional mono line under it. `wrap` as for Headline.
+export const Title = ({ eyebrow, lines, sub, size: requestedSize, wrap = false }: { eyebrow?: string; lines: string[]; sub?: string; size?: number; wrap?: boolean }) => {
   const { color, hold, layout, type } = useFilmStyle()
   const size = requestedSize ?? type.sizes.title
   const f = useCurrentFrame()
   const subQ = interpolate(f, [hold(0.9), hold(1.4)], [0, 1], clamp)
   return (
     <AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', flexDirection: 'column', padding: layout.margin }}>
-      <Headline lines={lines} eyebrow={eyebrow} size={size} w={layout.W - layout.margin * 2} align="center" weight={type.title.fontWeight as number} />
+      <Headline lines={lines} eyebrow={eyebrow} size={size} w={layout.W - layout.margin * 2} align="center" weight={type.title.fontWeight as number} wrap={wrap} />
       {sub && <div style={{ ...type.mono, fontSize: type.sizes.eyebrow + 4, color: color.body, marginTop: size * 0.2, opacity: subQ }}>{sub}</div>}
     </AbsoluteFill>
   )
