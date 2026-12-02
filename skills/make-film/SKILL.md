@@ -33,6 +33,14 @@ The vibereel plugin (Claude Code or Codex) adds two MCP servers, pinned. If this
 - **shadcn MCP**: to find and install components. Search it before writing a component by hand; it searches the registries in `components.json`, `@snapcn` (Remotion video components) included, and shows a component's files and its `npx shadcn@latest add @snapcn/<name>` command.
 - **Playwright MCP**: to look at the app before writing a recording. Open the page, take a snapshot, and read the roles and accessible names it shows; those are the selectors to use (`role=button[name="Run"]`). Check the page a step leads to, and what to redact. Never use it to make footage: `vibereel record` does that.
 
+## Brief
+
+Before writing anything, learn the product from what is already there: its README, docs, UI and code. Then draft the brief: audience, one-line pitch, length, what the film must show, and the look.
+
+1. Show the user the drafted brief and ask them to confirm or correct it, in one message. Ask only what the repository cannot tell you: which environment or account to record, its sign-in, and whether to spend on voice or music. Never ask what the product's own docs answer.
+2. Always ask before spending ElevenLabs credits (`voice` without `--draft`, music), recording a signed-in app, or pushing or publishing anything.
+3. If no one can answer (a run without a user), go ahead with the drafted brief, use `--draft` voice, spend nothing, and list the assumptions you made at the end.
+
 ## Script and storyboard
 
 1. In `script.md`, write the audience, the one-line pitch, and the story in beats. Give each beat a `Screen:` description and a `VO:` line.
