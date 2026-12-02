@@ -1,46 +1,20 @@
 import { ArrowUpRightIcon } from "lucide-react"
 import type { Board } from "../../../src/board"
-import { count, joined, when } from "@/lib/format"
+import { count, when } from "@/lib/format"
 
-// Where the film stands, in sentences: what waits on the reviewer, what is approved, what is in progress.
+// Where the film stands: one line, read from the handoff files by the server, and what is approved so far.
 export function Standing({ board }: { board: Board }) {
-  const done = board.steps.filter((s) => s.status === "approved").map((s) => s.name)
-  const working = board.steps.filter((s) => s.status === "draft" || (s.status === "ready" && !board.waiting)).map((s) => s.name)
-  const ahead = board.steps.filter((s) => s.status === "missing").map((s) => s.name)
-  const finished = done.length === board.steps.length
-
-  const headline = board.waiting
-    ? "Waiting on you."
-    : finished
-      ? "Finished. Every step is approved."
-      : working.length
-        ? `In progress: ${lower(joined(working))}.`
-        : "Not started yet."
-
+  const { line, detail, finished } = board.standing
   return (
     <div className="flex flex-col gap-4">
-      <p className="type-title">{headline}</p>
-      {board.waiting && <p className="type-read">{board.waiting}</p>}
-      {finished && <p className="type-body">Nothing waits on you. Watch the final film, and send a note if anything should change.</p>}
-      <dl className="flex flex-col gap-2 type-body">
-        {done.length > 0 && !finished && <Line term="Approved" text={sentence(done)} />}
-        {working.length > 0 && board.waiting && <Line term="In progress" text={sentence(working)} />}
-        {ahead.length > 0 && <Line term="Still to come" text={sentence(ahead)} />}
-        {board.open > 0 && <Line term="Your notes" text={`${count(board.open, "note")} sent earlier ${board.open === 1 ? "is" : "are"} still open.`} />}
-      </dl>
-    </div>
-  )
-}
-
-const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
-// Step names as a list in a sentence: "Brief, script and storyboard."
-const sentence = (names: string[]) => `${joined(names.map((n, i) => (i ? lower(n) : n)))}.`
-
-function Line({ term, text }: { term: string; text: string }) {
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <dt className="shrink-0 text-muted-foreground sm:w-28">{term}</dt>
-      <dd className="text-pretty">{text}</dd>
+      <p className="type-title">{line}</p>
+      {detail && <p className="text-muted-foreground type-body">{detail}</p>}
+      {finished && board.film && <p className="type-body">Watch the final film, and send a note if anything should change.</p>}
+      {board.open > 0 && (
+        <p className="text-muted-foreground type-body">
+          {count(board.open, "note")} you sent earlier {board.open === 1 ? "is" : "are"} still open.
+        </p>
+      )}
     </div>
   )
 }

@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { parse } from 'yaml'
-import type { Beat, Board, BriefField, BriefTable, Step, Still } from '../board'
+import type { Beat, Board, BriefField, BriefTable, Still } from '../board'
 import { stages } from './status'
 
 const read = (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : '')
@@ -177,31 +177,57 @@ function lastFrame(reviewDir: string): number | undefined {
   }
 }
 
-// The step names the user knows, for the pipeline's stages.
+// The step names the user knows, for the pipeline's stages, as they read in a sentence.
 const stepNames: Record<string, string> = {
-  research: 'Brief', script: 'Script', direct: 'Storyboard', frames: 'Style frames', footage: 'Footage', build: 'Cut', critique: 'Review', finish: 'Final film',
+  research: 'the brief', script: 'the script', direct: 'the storyboard', frames: 'the style frames', footage: 'the footage', build: 'the cut', critique: 'the review', finish: 'the final film',
 }
-// What the user is asked at each gate.
-const asks: Record<string, string> = {
-  'the brief': 'Approve the brief, or say what to change.',
-  'the script and storyboard': 'Approve the script, the storyboard and the style frames, or say what to change.',
-  spending: 'Approve what the final voice and music cost, or say what to change.',
-}
+const order = ['missing', 'draft', 'ready', 'approved'] as const
+type Status = (typeof order)[number]
+const listed = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
+const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`
 
-function standing(dir: string): Pick<Board, 'steps' | 'waiting'> & { finish?: string } {
-  const order = ['missing', 'draft', 'ready', 'approved'] as const
+// Where the film stands, as one line from the handoff files' headers. The pipeline runs in order, so the first stage
+// not approved is where the film is: the stages before it are approved, and those after it, whatever their headers
+// say, wait on it (an approval made before it was reopened no longer holds). The line says what that stage waits for:
+// the user's approval at a gate, the user's answers, or the role's work.
+function standing(dir: string): { standing: Board['standing']; finish?: string; reopened?: { at: number; name: string } } {
   const header = new Map(stages.flatMap((s) => s.files).map((f) => [f, existsSync(path.join(dir, f)) ? handoff(read(path.join(dir, f))) : undefined]))
-  const statusOf = (file: string) => {
+  const statusOf = (file: string): Status => {
     const h = header.get(file)
     if (!h) return 'missing'
-    return (order as readonly string[]).includes(h.status ?? '') ? (h.status as Step['status']) : 'draft'
+    return (order as readonly string[]).includes(h.status ?? '') ? (h.status as Status) : 'draft'
   }
-  const steps: Step[] = stages.map((s) => ({ name: stepNames[s.name] ?? s.name, status: order[Math.min(...s.files.map((f) => order.indexOf(statusOf(f))))] ?? 'missing' }))
-  // The first gate whose files are all done and some still wait for the user.
-  const gate = stages.find((s, i) => s.gate && steps[i]?.status === 'ready' && stages.filter((g) => g.gate === s.gate).every((g) => ['ready', 'approved'].includes(steps[stages.indexOf(g)]?.status ?? '')))?.gate
-  const waiting = gate && asks[gate]
-  const finish = header.get('finish.md')
-  return { steps, ...(waiting && { waiting }), ...(finish?.status === 'approved' && finish.output && { finish: finish.output }) }
+  const stageStatus = (s: (typeof stages)[number]) => order[Math.min(...s.files.map((f) => order.indexOf(statusOf(f))))] ?? 'missing'
+  const finishFile = header.get('finish.md')
+  const finish = finishFile?.status === 'approved' ? finishFile.output : undefined
+  const at = stages.findIndex((s) => stageStatus(s) !== 'approved')
+  const stage = stages[at]
+  if (!stage) return { standing: { line: 'Finished. Every step is approved.', finished: true }, ...(finish && { finish }) }
+
+  const status = stageStatus(stage)
+  const before = [...new Set(stages.slice(0, at).map((s) => stepNames[s.name] ?? s.name))]
+  const later = stages.slice(at + 1).some((s) => stageStatus(s) !== 'missing')
+  const name = stepNames[stage.name] ?? stage.name
+  let line: string
+  if (status === 'ready' && stage.gate) {
+    // The stages of the gate that are done and wait for the user's yes.
+    const gate = stages.filter((s) => s.gate === stage.gate)
+    const ready = gate.filter((s) => stageStatus(s) === 'ready')
+    const done = gate.every((s) => stageStatus(s) !== 'missing' && stageStatus(s) !== 'draft')
+    line = !done ? `In progress: ${listed(gate.filter((s) => stageStatus(s) !== 'approved').map((s) => stepNames[s.name] ?? s.name))}.`
+      : stage.gate === 'spending' ? 'Waiting on you: approve what the final voice and music cost.'
+      : `Waiting on you: approve ${listed(ready.map((s) => stepNames[s.name] ?? s.name))}.`
+  } else if (status === 'draft' && stage.files.some((f) => /^## Questions[ \t]*\r?\n\s*\S/mu.test(header.get(f)?.body ?? ''))) {
+    line = `Waiting on you: answer the questions in ${name}.`
+  } else if (status === 'missing') {
+    line = at === 0 ? 'Not started yet.' : `Next: ${name}.`
+  } else {
+    line = `In progress: ${name}.`
+  }
+  const detail = before.length ? sentence(`Approved so far: ${listed(before)}`) : undefined
+  // When the stage was reopened: its files' last change, for saying a cut made before it is out of date.
+  const reopened = later ? { at: Math.max(...stage.files.filter((f) => header.get(f)).map((f) => statSync(path.join(dir, f)).mtimeMs)), name } : undefined
+  return { standing: { line, ...(detail && { detail }), finished: false }, ...(reopened && { reopened }) }
 }
 
 // The newest MP4 of the film in out/: the final film when finish delivered it and it is the newest.
@@ -265,9 +291,10 @@ export function boardData(project: string, video: string, src: (file: string) =>
     }
   })
 
-  const { finish, ...where } = standing(dir)
+  const where = standing(dir)
   // The final film only while every step stays approved: a change upstream makes it the current cut again.
-  const film = newestFilm(project, video, where.steps.every((s) => s.status === 'approved') ? finish : undefined)
+  const film = newestFilm(project, video, where.standing.finished ? where.finish : undefined)
+  const outdated = Boolean(film && where.reopened && Date.parse(film.at) < where.reopened.at)
   const feedback = read(path.join(dir, 'feedback.md'))
   const entries = [...feedback.matchAll(/^## (\d+)\./gmu)].map((m) => Number(m[1]))
   return {
@@ -275,7 +302,7 @@ export function boardData(project: string, video: string, src: (file: string) =>
     fps,
     ...brief(dir),
     beats,
-    ...where,
+    standing: outdated ? { ...where.standing, detail: [where.standing.detail, `The cut below was made before ${where.reopened?.name ?? 'this step'} changed.`].filter(Boolean).join(' ') } : where.standing,
     ...(film && { film: { ...film, src: src(film.path) } }),
     open: [...feedback.matchAll(/^- Status:\s*open\b/gmu)].length,
     next: Math.max(0, ...entries) + 1,

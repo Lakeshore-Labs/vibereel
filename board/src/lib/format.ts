@@ -8,8 +8,6 @@ export function timecode(time: number) {
 
 export const beatName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1).replace(/[-_]/g, " ")
 
-const list = new Intl.ListFormat(undefined, { style: "long", type: "conjunction" })
-export const joined = (items: string[]) => list.format(items)
 
 export const when = (iso: string) =>
   new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso))

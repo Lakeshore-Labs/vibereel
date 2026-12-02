@@ -4,9 +4,6 @@
 // A still the page shows: its src (a URL or, in a snapshot, a data URL), its path in the project and its frame.
 export type Still = { src: string; path: string; frame?: number }
 
-// A step of the pipeline in the user's words, and where it is.
-export type Step = { name: string; status: 'missing' | 'draft' | 'ready' | 'approved' }
-
 export type BriefField = { label: string; text: string }
 export type BriefTable = { label: string; header: string[]; rows: string[][] }
 
@@ -33,9 +30,9 @@ export type Board = {
   fields: BriefField[]
   tables: BriefTable[]
   beats: Beat[]
-  steps: Step[]
-  // What waits on the user, in plain words, when something does.
-  waiting?: string
+  // Where the film stands, in one line from the handoff files ("Waiting on you: approve the storyboard."), with what is
+  // approved so far; finished when every step is.
+  standing: { line: string; detail?: string; finished: boolean }
   // The newest MP4 of the film in out/, and when it was written (ISO).
   film?: { src: string; path: string; at: string; final: boolean }
   // Entries in feedback.md still open.

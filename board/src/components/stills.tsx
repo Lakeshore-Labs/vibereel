@@ -36,15 +36,21 @@ export function StillPanel({
   const [index, setIndex] = React.useState(() => (panel.part === "cut" ? Math.floor((panel.stills.length - 1) / 2) : 0))
   const [noting, setNoting] = React.useState(false)
   const [open, setOpen] = React.useState(false)
-  const i = Math.min(index, panel.stills.length - 1)
-  const still = panel.stills.at(i)
+  // Stills that failed to load: never shown as an empty box.
+  const [broken, setBroken] = React.useState<ReadonlySet<string>>(new Set())
+  // The panel shows once its first still has loaded, so a slow load never leaves an empty frame.
+  const [loaded, setLoaded] = React.useState(false)
+  const shown = panel.stills.filter((s) => !broken.has(s.src))
+  const view = { ...panel, stills: shown }
+  const i = Math.min(index, shown.length - 1)
+  const still = shown.at(i)
   if (!still) return null
 
   const step = (by: number) => {
     setNoting(false)
-    setIndex(Math.max(0, Math.min(panel.stills.length - 1, i + by)))
+    setIndex(Math.max(0, Math.min(view.stills.length - 1, i + by)))
   }
-  const where = describe(panel, still, i, fps)
+  const where = describe(view, still, i, fps)
   const name = `${panel.label.toLowerCase()} ${where}`.trim()
   const target = { kind: "beat" as const, beat, part: panel.part, still: still.path, ...(still.frame !== undefined && { frame: still.frame }) }
   const place = `${beatLabel}, ${name}`
@@ -65,7 +71,7 @@ export function StillPanel({
   )
 
   return (
-    <figure className="flex min-w-0 flex-col gap-2.5">
+    <figure className={cn("flex min-w-0 flex-col gap-2.5", !loaded && "hidden")}>
       <figcaption className="flex min-h-7 items-center gap-2">
         <span className={cn("type-label", primary ? "text-foreground" : "text-muted-foreground")}>{panel.label}</span>
         {where && <span className="text-muted-foreground tabular-nums type-small">{where}</span>}
@@ -81,7 +87,7 @@ export function StillPanel({
         type="button"
         onClick={() => { setOpen(true) }}
         className={cn(
-          "group/still relative block overflow-hidden rounded-md bg-surround outline-none",
+          "group/still relative block overflow-hidden rounded-md outline-none",
           "ring-1 ring-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/60",
           note && "ring-2 ring-mark"
         )}
@@ -92,8 +98,13 @@ export function StillPanel({
           alt={`${beatLabel}: the ${name}`}
           width={1920}
           height={1080}
-          loading="lazy"
-          decoding="async"
+          ref={(img) => {
+            if (img?.complete && img.naturalWidth > 0) setLoaded(true)
+          }}
+          onLoad={() => { setLoaded(true) }}
+          onError={() => {
+            setBroken((b) => new Set(b).add(still.src))
+          }}
           className="aspect-video h-auto w-full object-contain"
         />
         <span className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-md bg-background/80 text-foreground opacity-0 backdrop-blur-sm transition-opacity duration-150 group-hover/still:opacity-100 group-focus-visible/still:opacity-100">
@@ -101,7 +112,7 @@ export function StillPanel({
         </span>
       </button>
 
-      {panel.stills.length > 1 && (
+      {view.stills.length > 1 && (
         <ToggleGroup
           value={[String(i)]}
           onValueChange={(v: string[]) => {
@@ -112,14 +123,14 @@ export function StillPanel({
           className="max-w-full flex-wrap"
           aria-label={`${panel.label} stills`}
         >
-          {panel.stills.map((s, j) => (
+          {view.stills.map((s, j) => (
             <ToggleGroupItem
               key={s.path}
               value={String(j)}
-              aria-label={`Show the ${panel.label.toLowerCase()} ${describe(panel, s, j, fps)}`}
+              aria-label={`Show the ${panel.label.toLowerCase()} ${describe(view, s, j, fps)}`}
               className="relative h-auto min-w-0 rounded-sm p-0.5 opacity-60 hover:opacity-100 data-pressed:bg-transparent data-pressed:opacity-100 data-pressed:ring-2 data-pressed:ring-foreground"
             >
-              <img src={s.src} alt="" width={64} height={36} loading="lazy" className="h-9 w-16 rounded-[3px] object-cover" />
+              <img src={s.src} alt="" width={64} height={36} decoding="async" className="h-9 w-16 rounded-[3px] object-cover" />
               {noted(s) && <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-mark ring-2 ring-background" aria-hidden="true" />}
             </ToggleGroupItem>
           ))}
@@ -133,7 +144,7 @@ export function StillPanel({
         <DialogContent
           className="max-h-[calc(100svh-2rem)] gap-3 overflow-y-auto overscroll-contain p-3 sm:max-w-[min(94vw,1500px)] sm:p-4"
           onKeyDown={(e) => {
-            if (e.target instanceof HTMLTextAreaElement || panel.stills.length < 2) return
+            if (e.target instanceof HTMLTextAreaElement || view.stills.length < 2) return
             if (e.key === "ArrowLeft") step(-1)
             if (e.key === "ArrowRight") step(1)
           }}
@@ -142,22 +153,22 @@ export function StillPanel({
             <DialogTitle className="type-label">
               {beatLabel}: {panel.label.toLowerCase()} {where}
             </DialogTitle>
-            {panel.stills.length > 1 && (
+            {view.stills.length > 1 && (
               <div className="ml-auto flex items-center gap-1">
                 <Button variant="ghost" size="icon-sm" onClick={() => { step(-1) }} disabled={i === 0} aria-label={`Previous ${panel.label.toLowerCase()} still`}>
                   <ChevronLeftIcon aria-hidden="true" />
                 </Button>
                 <span className="text-muted-foreground tabular-nums type-small">
-                  {i + 1} of {panel.stills.length}
+                  {i + 1} of {view.stills.length}
                 </span>
-                <Button variant="ghost" size="icon-sm" onClick={() => { step(1) }} disabled={i === panel.stills.length - 1} aria-label={`Next ${panel.label.toLowerCase()} still`}>
+                <Button variant="ghost" size="icon-sm" onClick={() => { step(1) }} disabled={i === view.stills.length - 1} aria-label={`Next ${panel.label.toLowerCase()} still`}>
                   <ChevronRightIcon aria-hidden="true" />
                 </Button>
               </div>
             )}
             <DialogDescription className="sr-only">The still at full size, with a note on it.</DialogDescription>
           </DialogHeader>
-          <img src={still.src} alt={`${beatLabel}: the ${name}`} width={1920} height={1080} className="aspect-video h-auto w-full rounded-md bg-surround object-contain" />
+          <img src={still.src} alt={`${beatLabel}: the ${name}`} width={1920} height={1080} className="aspect-video h-auto w-full rounded-md object-contain" />
           {note && !noting && <NoteMark note={note} onEdit={() => { setNoting(true) }} onRemove={() => { edits.removeNote(target, place) }} />}
           {noting ? (
             editor

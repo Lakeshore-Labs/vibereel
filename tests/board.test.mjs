@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -62,9 +62,30 @@ test('board reads the film into one page: brief, beats, stills, where it stands'
     assert.deepEqual([end.start, end.end, end.cut.map((s) => s.frame)], [3, 5, [95, 149]])
     assert.equal(end.studio, 'http://localhost:3000/launch-beat-end')
     // Script, storyboard and style frames wait on the user together.
-    assert.match(board.waiting, /Approve the script, the storyboard and the style frames/)
+    assert.equal(board.standing.line, 'Waiting on you: approve the script, the storyboard and the style frames.')
+    assert.equal(board.standing.detail, 'Approved so far: the brief.')
+    assert.equal(board.standing.finished, false)
     assert.equal(board.film.path, 'out/launch.mp4')
     assert.ok(board.snapshot)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('board says where the film stands in one line, even when a step before the last approvals is reopened', () => {
+  const dir = film()
+  try {
+    const handoff = (stage, status) => `---\nstage: ${stage}\nstatus: ${status}\n---\n`
+    const write = (file, text) => writeFileSync(path.join(dir, 'videos/launch', file), text)
+    write('script.md', readFileSync(path.join(dir, 'videos/launch/script.md'), 'utf8').replace('status: ready', 'status: approved'))
+    for (const [file, stage] of [['footage.md', 'footage'], ['build.md', 'build'], ['critique.md', 'critique'], ['finish.md', 'finish']]) write(file, handoff(stage, 'approved'))
+    // The storyboard changed after the cut was made: later approvals no longer hold.
+    const later = new Date(Date.now() + 60_000)
+    utimesSync(path.join(dir, 'videos/launch/storyboard.md'), later, later)
+    const board = snapshotData(dir)
+    assert.equal(board.standing.line, 'Waiting on you: approve the storyboard and the style frames.')
+    assert.equal(board.standing.detail, 'Approved so far: the brief and the script. The cut below was made before the storyboard changed.')
+    assert.equal(board.film.final, false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
