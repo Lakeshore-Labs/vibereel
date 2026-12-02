@@ -71,6 +71,7 @@ Prefer to drive it yourself? [Try it by hand in 10 minutes](skills/make-film/ref
 - **Pay once per line.** Voice takes are cached by content: unchanged lines are never voiced (or billed) again. Draft for free with the macOS voice.
 - **Plain Remotion.** A video is a TSX composition: use vibereel's parts, [snapcn](https://snapcn.dev) and shadcn components, or anything React renders. Preview in Remotion Studio.
 - **Built for agents to review.** `vibereel review` turns a cut into labelled contact sheets of the frames that changed, so an agent (or you) can check a film without watching it.
+- **A review board for you.** `vibereel board` shows the brief, every beat's lines and frames, and the current cut in one page; edit any line in place, leave a note on any frame, and send it all at once to whoever made that part.
 - **Typed end to end.** Every file has a zod schema and a JSON Schema for editor autocomplete.
 
 ## How it works

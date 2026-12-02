@@ -24,7 +24,7 @@ type Header = z.infer<typeof headerSchema>
 type Stage = { name: StageName, files: string[], role: string, gate?: string }
 
 // Who runs each stage, and the gate whose approval it waits for (docs/pipeline.md, The orchestrator and the gates).
-const stages: Stage[] = [
+export const stages: Stage[] = [
   { name: 'research', files: ['brief.md', 'facts.md'], role: 'research', gate: 'the brief' },
   { name: 'script', files: ['script.md'], role: 'script', gate: 'the script and storyboard' },
   { name: 'direct', files: ['storyboard.md'], role: 'direct', gate: 'the script and storyboard' },

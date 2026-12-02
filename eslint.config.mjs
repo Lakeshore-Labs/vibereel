@@ -6,7 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig(
-  { ignores: ['.agents', '.claude', 'dist', 'node_modules', 'templates', 'src/components/snap-cn', 'src/lib/snap-cn-ui', '**/*.d.mts'] },
+  { ignores: ['.agents', '.claude', 'dist', 'node_modules', 'templates', 'src/components/snap-cn', 'src/lib/snap-cn-ui', 'board/src/components/ui', 'board/src/components/theme-provider.tsx', '**/*.d.mts'] },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   tseslint.configs.stylisticTypeChecked,
@@ -26,6 +26,8 @@ export default defineConfig(
       '@typescript-eslint/unbound-method': ['error', { ignoreStatic: true }],
     },
   },
+  // The board's page (board/), a Vite app with its own tsconfigs; its shadcn components are vendored, like snapcn's.
+  { files: ['board/**/*.{ts,tsx}'], languageOptions: { parserOptions: { project: ['./board/tsconfig.app.json', './board/tsconfig.node.json'], tsconfigRootDir: import.meta.dirname } } },
   // The plain-JS scripts and tests, and the fixture films the package test copies into a consumer, are not in a tsconfig.
   { files: ['**/*.mjs', 'tests/fixtures/*.tsx'], extends: [tseslint.configs.disableTypeChecked], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 )

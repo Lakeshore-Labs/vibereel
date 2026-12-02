@@ -48,6 +48,22 @@ Under `## Defects`, one row per defect, worst first, each owned by the role whos
 
 The orchestrator sends each owner its rows, upstream first, then runs again the roles downstream of a change (script, then direct, then footage, then build), then critique.
 
+## `feedback.md`
+
+What the user sends from `vibereel board`: one entry per edit or note, appended, under the header `stage: feedback`, `status: open`. Each entry names its target (a brief section or table cell; a beat's voice-over, on-screen line, shot, style frame, take or cut, with the frame and still), the change (`Change: "X" to "Y"`) or the note, and its owner:
+
+```markdown
+## 4. beat connect, cut, frame 359 (out/review/databox/359.png)
+
+- Owner: build
+- Note: the caption covers the Connect button
+- Author: user
+- Status: open
+- At: 2026-12-02T16:28:40.266Z
+```
+
+The owner is the role whose file it is: research (the brief), script (voice-over, on-screen line), direct (shot, style frame), footage (take), build (cut). The orchestrator sends open entries to their owners like critique's defects, upstream first; an applied entry becomes `Status: done`, and when none is open the header's `status` becomes `done`. A change to an approved file goes through its gate again. The board never edits a role's file.
+
 ## `decisions.md`
 
 Every choice a role makes, appended, never edited: what was decided, what else was considered and why. A role reads it before deciding, so a resumed or fresh agent does not reopen a settled choice without a reason, and critique knows what was deliberate. A revised decision is a new entry with the same subject; the latest wins.

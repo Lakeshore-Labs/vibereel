@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsup && node scripts/schemas.mjs",
-    "prepare": "tsup && node scripts/schemas.mjs",
-    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
+    "build": "tsup && node scripts/schemas.mjs && pnpm --dir board build",
+    "prepare": "tsup && node scripts/schemas.mjs && pnpm --dir board build",
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json && pnpm --dir board typecheck",
     "test": "pnpm run build && node --test",
     "lint": "eslint .",
     "knip": "knip",
@@ -18,6 +18,7 @@
     "@remotion/google-fonts": "4.0.535",
     "@remotion/layout-utils": "4.0.535",
     "@remotion/mac-cursors": "4.0.535",
+    "@remotion/player": "4.0.535",
     "@remotion/renderer": "4.0.535",
     "@remotion/sfx": "4.0.535",
     "@remotion/zod-types": "4.0.535",
@@ -108,7 +109,7 @@
     "skills",
     "scripts/cli.mjs"
   ],
-  "version": "0.2.1",
+  "version": "0.3.0",
   "skills": [
     {
       "source": "coreyhaines31/marketingskills",
