@@ -6,6 +6,7 @@
         "src/{core,node,film,timeline,theme,style}.ts",
         "src/composition.tsx",
         "src/studio.tsx",
+        "src/board-player.tsx",
         "src/parts/index.ts",
         "src/components/snap-cn/*.tsx",
         "scripts/*.mjs",

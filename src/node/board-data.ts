@@ -306,8 +306,10 @@ export function boardData(project: string, video: string, src: (file: string) =>
     ...brief(dir),
     beats,
     studio: `${studio}/${video}`,
-    standing: outdated ? { ...where.standing, detail: [where.standing.detail, `The cut below was made before ${where.reopened?.name ?? 'this step'} changed.`].filter(Boolean).join(' ') } : where.standing,
+    standing: outdated ? { ...where.standing, detail: [where.standing.detail, `The last rendered cut was made before ${where.reopened?.name ?? 'this step'} changed.`].filter(Boolean).join(' ') } : where.standing,
     ...(film && { film: { ...film, src: src(film.path) } }),
+    // The render the beats' times are from (the timeline is written with it), for a beat that cannot play live.
+    ...(existsSync(path.join(project, 'out', `${video}.preview.mp4`)) && { preview: src(path.join('out', `${video}.preview.mp4`)) }),
     open: [...feedback.matchAll(/^- Status:\s*open\b/gmu)].length,
     next: Math.max(0, ...entries) + 1,
   }

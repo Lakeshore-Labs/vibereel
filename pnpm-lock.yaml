@@ -26,6 +26,9 @@ importers:
       '@remotion/mac-cursors':
         specifier: 4.0.535
         version: 4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@remotion/player':
+        specifier: 4.0.535
+        version: 4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@remotion/renderer':
         specifier: 4.0.535
         version: 4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -909,6 +912,12 @@ packages:
 
   '@remotion/mac-cursors@4.0.535':
     resolution: {integrity: sha512-SoCgunMrcjSC+2XN974cNZMup7IaO8qbXF+wgCN93Wfqjf2EzkT17tP4nXipKyznxmqxtTo6HmF8WwP6Zw1R+w==}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+
+  '@remotion/player@4.0.535':
+    resolution: {integrity: sha512-FYbw2frv8M49LB9NrAmc6A9LCRqZhI6QxeJ9tJKGB9JZg+DLaz8x3zrhuqC3tHfkbsqZOauRZSK6FbT7f8uXgg==}
     peerDependencies:
       react: '>=16.8.0'
       react-dom: '>=16.8.0'
@@ -3486,6 +3495,12 @@ snapshots:
   '@remotion/licensing@4.0.535': {}
 
   '@remotion/mac-cursors@4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
+    dependencies:
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
+      remotion: 4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+
+  '@remotion/player@4.0.535(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:
       react: 19.3.0
       react-dom: 19.3.0(react@19.3.0)

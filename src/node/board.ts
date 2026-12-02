@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { feedbackEntries, feedbackHeader, type Edit } from '../board'
 import { boardData } from './board-data'
+import { startPlayer } from './board-player'
 import { startStudio } from './board-studio'
 import { projectId } from './load'
 
@@ -78,14 +79,26 @@ const send = (res: ServerResponse, status: number, type: string, body: string | 
   res.end(body)
 }
 const types: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp4': 'video/mp4' }
+// What the player's bundle and the project's public dir hold, besides stills and video.
+const playerTypes: Record<string, string> = {
+  ...types, '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.webm': 'video/webm', '.mov': 'video/quicktime',
+  '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf', '.wasm': 'application/wasm', '.pdf': 'application/pdf', '.txt': 'text/plain', '.html': 'text/html',
+}
 
-// A file under out/, with byte ranges for the MP4 so the player can seek.
-function sendFile(req: IncomingMessage, res: ServerResponse, file: string) {
-  const type = types[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
+// The player's page (it tells the board when its bundle does not load): the bundle, with staticFile() and getStaticFiles() on the project's public dir, as Studio sets them.
+const playerPage = (files: unknown) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;background:#000;overflow:hidden}</style>
+<script>window.remotion_staticBase='/player/public';window.remotion_envVariables='{}';window.remotion_staticFiles=${JSON.stringify(files).replace(/</gu, '\\u003c')}</script></head>
+<body><div id="player"></div><script src="bundle.js" onerror="parent.postMessage({type:'vibereel-player',composition:new URLSearchParams(location.search).get('composition'),status:'error',message:'The player did not load.'},'*')"></script></body></html>`
+
+// A file, with byte ranges so video and audio can seek.
+function sendFile(req: IncomingMessage, res: ServerResponse, file: string, cache = 'no-cache') {
+  const type = playerTypes[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
   const size = statSync(file).size
   const range = /^bytes=(\d*)-(\d*)$/u.exec(req.headers.range ?? '')
   if (!range) {
-    res.writeHead(200, { 'content-type': type, 'content-length': size, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' })
+    res.writeHead(200, { 'content-type': type, 'content-length': size, 'accept-ranges': 'bytes', 'cache-control': cache })
     createReadStream(file).pipe(res)
     return
   }
@@ -96,7 +109,7 @@ function sendFile(req: IncomingMessage, res: ServerResponse, file: string) {
     res.end()
     return
   }
-  res.writeHead(206, { 'content-type': type, 'content-length': end - start + 1, 'content-range': `bytes ${start}-${end}/${size}`, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' })
+  res.writeHead(206, { 'content-type': type, 'content-length': end - start + 1, 'content-range': `bytes ${start}-${end}/${size}`, 'accept-ranges': 'bytes', 'cache-control': cache })
   createReadStream(file, { start, end }).pipe(res)
 }
 
@@ -105,7 +118,11 @@ function serve(project: string, video: string, port: number) {
   const clients = new Set<ServerResponse>()
   const out = path.join(project, 'out')
   let studio: string | undefined
-  const data = () => boardData(project, video, (f) => `/file/${f.split(path.sep).map(encodeURIComponent).join('/')}?v=${statSync(path.join(project, f)).mtimeMs.toFixed(0)}`, studio)
+  let built: string | undefined
+  const data = () => ({
+    ...boardData(project, video, (f) => `/file/${f.split(path.sep).map(encodeURIComponent).join('/')}?v=${statSync(path.join(project, f)).mtimeMs.toFixed(0)}`, studio),
+    ...(built && { player: `/player/${built}/` }),
+  })
 
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost')
@@ -128,6 +145,27 @@ function serve(project: string, video: string, port: number) {
       // Only stills and renders under out/.
       const file = path.resolve(project, decodeURIComponent(url.pathname.slice('/file/'.length)))
       if (types[path.extname(file).toLowerCase()] && file.startsWith(out + path.sep) && existsSync(file) && statSync(file).isFile()) sendFile(req, res, file)
+      else send(res, 404, 'text/plain', 'Not found')
+      return
+    }
+    if (req.method === 'GET' && url.pathname.startsWith('/player/')) {
+      // The live player: the project's public dir (staticFile) under public/, and each build under its version, its
+      // page at the folder's root.
+      const [version = '', ...rest] = decodeURIComponent(url.pathname.slice('/player/'.length)).split('/')
+      const name = rest.join('/')
+      // The page for any build: one already removed fails to load its bundle, and says so to the board.
+      if (player && version !== 'public' && /^\w+$/u.test(version) && !name) {
+        send(res, 200, 'text/html; charset=utf-8', playerPage(player.staticFiles('/player/public')))
+        return
+      }
+      const root = !player ? undefined : version === 'public' ? player.publicDir : player.build(version)
+      if (!root) {
+        send(res, 404, 'text/plain', 'Not found')
+        return
+      }
+      const file = path.resolve(root, name)
+      // A build never changes, so its files are cached; the public dir's are not.
+      if (file.startsWith(root + path.sep) && existsSync(file) && statSync(file).isFile()) sendFile(req, res, file, version === 'public' ? 'no-cache' : 'max-age=31536000, immutable')
       else send(res, 404, 'text/plain', 'Not found')
       return
     }
@@ -160,14 +198,29 @@ function serve(project: string, video: string, port: number) {
     studio = url
     changed()
   })
+  // The live player, rebuilt as the project changes; each build tells the pages to load it again.
+  const player = startPlayer(project, {
+    built: (hash) => {
+      if (!built) console.log('vibereel board: the film plays live from the project\'s compositions')
+      built = hash
+      changed()
+    },
+    failed: (message) => {
+      console.log(`vibereel board: the film can't play live (${message}); the board shows the rendered MP4`)
+      built = undefined
+      changed()
+    },
+  })
   server.on('close', () => {
     for (const w of watchers) w.close()
     clearInterval(ping)
     stopStudio()
+    player?.stop()
   })
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
       stopStudio()
+      player?.stop()
       process.exit(0)
     })
   }

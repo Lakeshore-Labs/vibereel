@@ -1,20 +1,25 @@
-import type { Beat } from "../../../src/board"
+import type { Beat, Board } from "../../../src/board"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { LivePlayer } from "@/components/live"
 import { ReviewText } from "@/components/review-text"
 import { StillPanel, type Panel } from "@/components/stills"
 import { StudioButton } from "@/components/studio"
 import { beatName, timecode } from "@/lib/format"
 
 // One beat: its words on the left, its pictures on the right; the cut (or the newest picture there is) large.
-export function BeatSection({ beat, number, fps }: { beat: Beat; number: number; fps: number }) {
+// On the live board the beat plays live first (its own composition, <video>-beat-<id>), with every still beside it;
+// if it cannot, the rendered cut's stretch for the beat plays instead.
+export function BeatSection({ beat, number, board }: { beat: Beat; number: number; board: Board }) {
+  const fps = board.fps
   const label = beatName(beat.id)
   const panels: Panel[] = [
     { part: "cut" as const, label: "Cut", stills: beat.cut },
     { part: "take" as const, label: "Take", stills: beat.take },
     { part: "storyboard" as const, label: "Storyboard", stills: beat.storyboard },
   ].filter((p) => p.stills.length)
-  const main = panels.at(0)
-  const rest = panels.slice(1)
+  const live = board.player
+  const main = live ? undefined : panels.at(0)
+  const rest = live ? panels : panels.slice(1)
   const headingId = `beat-${beat.id}-title`
 
   return (
@@ -71,9 +76,26 @@ export function BeatSection({ beat, number, fps }: { beat: Beat; number: number;
             <p className="text-muted-foreground type-small">Play this beat frame by frame in Remotion Studio</p>
             <StudioButton href={beat.studio} what={`the ${label} beat`} className="bg-background" />
           </div>
-          {main ? (
+          {live && (
+            <div className="flex flex-col gap-2.5">
+              <LivePlayer
+                key={live}
+                src={live}
+                composition={`${board.video}-beat-${beat.id}`}
+                title={`${label}, playing live`}
+                fallback={<RenderedBeat beat={beat} board={board} label={label} />}
+                caption={
+                  <p className="text-muted-foreground type-small">
+                    <span className="font-medium text-foreground">Live</span>
+                    <span className="ml-3">This beat as the project has it now</span>
+                  </p>
+                }
+              />
+            </div>
+          )}
+          {main || rest.length ? (
             <>
-              <StillPanel key={`${beat.id}-${main.part}`} beat={beat.id} beatLabel={label} panel={main} fps={fps} primary />
+              {main && <StillPanel key={`${beat.id}-${main.part}`} beat={beat.id} beatLabel={label} panel={main} fps={fps} primary />}
               {rest.length > 0 && (
                 <div className="grid gap-6 sm:grid-cols-2">
                   {rest.map((p) => (
@@ -82,7 +104,7 @@ export function BeatSection({ beat, number, fps }: { beat: Beat; number: number;
                 </div>
               )}
             </>
-          ) : (
+          ) : live ? null : (
             <Empty className="aspect-video rounded-md border border-dashed bg-surround/40">
               <EmptyHeader>
                 <EmptyTitle>No pictures yet</EmptyTitle>
@@ -93,6 +115,33 @@ export function BeatSection({ beat, number, fps }: { beat: Beat; number: number;
         </div>
       </div>
     </section>
+  )
+}
+
+// The beat's stretch of the preview render (the one its times come from), when it cannot play live.
+function RenderedBeat({ beat, board, label }: { beat: Beat; board: Board; label: string }) {
+  if (!board.preview || beat.start === undefined) return null
+  const range = `#t=${beat.start.toFixed(2)}${beat.end === undefined ? "" : `,${beat.end.toFixed(2)}`}`
+  return (
+    <>
+      <video
+        src={`${board.preview}${range}`}
+        controls
+        preload="metadata"
+        playsInline
+        width={1920}
+        height={1080}
+        className="aspect-video h-auto w-full rounded-lg bg-black ring-1 ring-foreground/10"
+        aria-label={`${label}, in the preview render`}
+      />
+      <p className="text-muted-foreground type-small">
+        <span className="font-medium text-foreground">The preview render</span>
+        <span className="ml-3">
+          {timecode(beat.start)}
+          {beat.end !== undefined && <>&ndash;{timecode(beat.end)}</>}
+        </span>
+      </p>
+    </>
   )
 }
 

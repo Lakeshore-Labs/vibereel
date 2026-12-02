@@ -167,7 +167,7 @@ function BoardPage({ board }: { board: Board }) {
             {board.beats.length ? (
               <div className="divide-y">
                 {board.beats.map((b, i) => (
-                  <BeatSection key={b.id} beat={b} number={i + 1} fps={board.fps} />
+                  <BeatSection key={b.id} beat={b} number={i + 1} board={board} />
                 ))}
               </div>
             ) : (

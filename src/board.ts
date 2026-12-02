@@ -35,8 +35,15 @@ export type Board = {
   // Where the film stands, in one line from the handoff files ("Waiting on you: approve the storyboard."), with what is
   // approved so far; finished when every step is.
   standing: { line: string; detail?: string; finished: boolean }
+  // On the live board, once the project's compositions are bundled: the page that plays one of them
+  // (`${player}?composition=<id>`), rendered from the project's code as it is now. Absent in a snapshot, or when the
+  // bundle fails: the MP4 plays instead.
+  player?: string
   // The newest MP4 of the film in out/, and when it was written (ISO).
   film?: { src: string; path: string; at: string; final: boolean }
+  // out/<video>.preview.mp4, the render the beats' times come from (its timeline): what a beat plays when it cannot
+  // play live.
+  preview?: string
   // Entries in feedback.md still open.
   open: number
   // The number the next feedback.md entry gets.

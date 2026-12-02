@@ -67,7 +67,11 @@ test('board reads the film into one page: brief, beats, stills, where it stands'
     assert.equal(board.standing.detail, 'Approved so far: the brief.')
     assert.equal(board.standing.finished, false)
     assert.equal(board.film.path, 'out/launch.mp4')
+    // No preview render, whose timeline the beats' times are: no stretch of a render for a beat.
+    assert.equal(board.preview, undefined)
     assert.ok(board.snapshot)
+    // A snapshot has no live player: it shows the stills and the MP4.
+    assert.equal(board.player, undefined)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -85,7 +89,7 @@ test('board says where the film stands in one line, even when a step before the 
     utimesSync(path.join(dir, 'videos/launch/storyboard.md'), later, later)
     const board = snapshotData(dir)
     assert.equal(board.standing.line, 'Waiting on you: approve the storyboard and the style frames.')
-    assert.equal(board.standing.detail, 'Approved so far: the brief and the script. The cut below was made before the storyboard changed.')
+    assert.equal(board.standing.detail, 'Approved so far: the brief and the script. The last rendered cut was made before the storyboard changed.')
     assert.equal(board.film.final, false)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -104,6 +108,8 @@ test('board Send appends edits and notes to feedback.md, for the role that owns 
     const base = `http://127.0.0.1:${port}`
     const data = await (await fetch(`${base}/api/board`)).json()
     assert.match(data.beats[0].cut[0].src, /^\/file\/out\/review\/launch\/0\.png\?v=/u)
+    // No Remotion installed here, so nothing to play live: the board shows the rendered MP4.
+    assert.equal(data.player, undefined)
     assert.equal((await fetch(`${base}/file/videos/launch/brief.md`)).status, 404)
     const range = await fetch(`${base}/file/out/launch.mp4`, { headers: { range: 'bytes=1-2' } })
     assert.deepEqual([range.status, await range.text()], [206, 'p4'])
