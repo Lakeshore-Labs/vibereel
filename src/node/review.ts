@@ -12,10 +12,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { openBrowser, renderStill, selectComposition } from '@remotion/renderer'
-import { chromium } from 'playwright'
 import { z } from 'zod'
 import { parseFile, projectId } from './load'
 import { ffmpeg } from './master'
+import { launchChrome, needTools } from './prereq'
 import { previewFiles, render, timelineSchema, withBundle } from './render'
 
 const usage = 'Usage: vibereel review <video> [--changed] [--scene <0-1>] | vibereel review <video> --frame <n> ...'
@@ -139,6 +139,7 @@ async function exactFrames(video: string, frames: number[]) {
 export async function review(args: string[]) {
   const { video, changed, scene, frames } = parse(args)
   if (frames.length) return exactFrames(video, frames)
+  needTools('ffmpeg', 'ffprobe')
   const files = previewFiles(video)
   if (!existsSync(files.video) || statSync(files.video).mtimeMs < newest()) await render(['--preview', video])
   const timeline = existsSync(files.timeline) ? parseFile(timelineSchema, files.timeline) : undefined
@@ -169,7 +170,7 @@ export async function review(args: string[]) {
   const shown = changed ? stills.filter((s) => s.status !== 'same') : stills
   const sheets = Array.from({ length: Math.ceil(shown.length / perSheet) }, (_, i) => path.join(dir, `sheet-${i + 1}.jpg`))
   if (sheets.length) {
-    const browser = await chromium.launch({ channel: 'chrome' })
+    const browser = await launchChrome()
     try {
       for (const [i, out] of sheets.entries()) await sheet(browser, shown.slice(i * perSheet, (i + 1) * perSheet), out)
     } finally {

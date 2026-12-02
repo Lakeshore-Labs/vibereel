@@ -5,13 +5,14 @@ import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
+import { missingTool, needTools } from './prereq'
 
 const target = 'I=-16:TP=-1.5:LRA=11'
 
 // Runs the system ffmpeg and returns its stderr, where its filters (loudnorm, showinfo, ssim) print.
 export function ffmpeg(args: string[]) {
   const run = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', ...args], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: 1 << 26 })
-  if (run.error && 'code' in run.error && run.error.code === 'ENOENT') throw new Error('vibereel needs FFmpeg on PATH.')
+  if (run.error && 'code' in run.error && run.error.code === 'ENOENT') throw new Error(missingTool('ffmpeg'))
   if (run.status !== 0) throw new Error(`ffmpeg failed: ${run.stderr.trim().split('\n').at(-1)}`)
   return run.stderr
 }
@@ -26,6 +27,7 @@ const loudnorm = (stderr: string) => measurement.parse(JSON.parse(stderr.slice(s
 export function master(args: string[]) {
   if (args.length !== 2) throw new Error('Usage: vibereel master <in.mp4> <out.mp4>')
   const [input = '', output = ''] = args
+  needTools('ffmpeg')
   if (!existsSync(input)) throw new Error(`No such file: ${input}`)
   if (path.resolve(input) === path.resolve(output)) throw new Error('Write the mastered film to a new file.')
   const m = loudnorm(ffmpeg(['-i', input, '-vn', '-af', `loudnorm=${target}:print_format=json`, '-f', 'null', '-']))

@@ -15,6 +15,7 @@ import { generatedDir, takeFiles, ttsFiles } from '../artifacts'
 import { takeSchema, takesSchema, type Take, type Word } from './artifacts'
 import { narrationSchema, type Voice } from '../config'
 import { messageOf, parseFile, readConfig } from './load'
+import { draftNeedsMac, missingTool, needTools } from './prereq'
 
 type Rule = NonNullable<Voice['pronunciations']>[number]
 
@@ -66,7 +67,7 @@ function draftVoice(text: string, voice: string, rate: string) {
       return execFileSync(command, args, { cwd: dir, ...(input === undefined ? {} : { input }), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     } catch (error) {
       const e = z.object({ code: z.string().optional(), stderr: z.string().optional(), message: z.string().optional() }).loose().safeParse(error)
-      if (e.success && e.data.code === 'ENOENT') throw new Error(`Draft voice needs macOS say and FFmpeg (ffmpeg and ffprobe) on PATH. Missing ${command}.`, { cause: error })
+      if (e.success && e.data.code === 'ENOENT') throw new Error(command === 'say' ? draftNeedsMac : missingTool(command), { cause: error })
       const fix = command === 'say' ? " Choose an installed SAY_VOICE from say -v '?' and a positive SAY_RATE." : ''
       throw new Error(`${command} failed: ${(e.success && (e.data.stderr?.trim() || e.data.message)) || String(error)}.${fix}`, { cause: error })
     }
@@ -106,7 +107,7 @@ function draftVoice(text: string, voice: string, rate: string) {
 let client: ElevenLabsClient | undefined
 function elevenlabs(voice: Voice) {
   const apiKey = process.env.ELEVENLABS_API_KEY
-  if (!apiKey) throw new Error(`Set ELEVENLABS_API_KEY to use ElevenLabs voice ${voice.id}, or use --draft.`)
+  if (!apiKey) throw new Error(`ELEVENLABS_API_KEY is not set: add it to .env to use ElevenLabs voice ${voice.id}, or use --draft for a free macOS draft.`)
   return client ??= new ElevenLabsClient({ apiKey, maxRetries: 3 })
 }
 
@@ -264,6 +265,8 @@ export async function voice(argv: string[]) {
   })
   const { draft = false, preflight = false, restore = [] } = values
   if ([draft, preflight, restore.length].filter(Boolean).length > 1 || !existsSync('vibereel.config.yaml')) throw new Error(usage)
+  if (draft && process.platform !== 'darwin') throw new Error(draftNeedsMac)
+  if (draft) needTools('ffmpeg', 'ffprobe')
   const config = draft ? undefined : readConfig().voice
   if (!draft && !config) throw new Error('Configure voice.id in vibereel.config.yaml, or use --draft.')
   const at = (file: string) => path.join(generatedDir, file)
@@ -328,7 +331,7 @@ export async function voice(argv: string[]) {
   for (const { video, index } of plans) writeIndex(video, index)
   if (todo.size && !say && !process.env.ELEVENLABS_API_KEY) {
     const credits = [...todo.values()].reduce((n, c) => n + c, 0)
-    throw new Error(`${todo.size} line${todo.size > 1 ? 's' : ''} to voice (~${credits} credits). Set ELEVENLABS_API_KEY to use ElevenLabs voice ${config?.id ?? ''}, or use --draft.`)
+    throw new Error(`${todo.size} line${todo.size > 1 ? 's' : ''} to voice (~${credits} credits). ELEVENLABS_API_KEY is not set: add it to .env to use ElevenLabs voice ${config?.id ?? ''}, or use --draft for a free macOS draft.`)
   }
   for (const { video, takes, index } of plans) {
     for (const { key, text, name, made: exists } of takes) {
