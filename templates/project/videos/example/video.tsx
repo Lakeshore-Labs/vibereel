@@ -1,4 +1,4 @@
-// A video: a Remotion composition. Its title and close are snapcn components (npx shadcn@latest add @snapcn/<name>,
+// A video: a Remotion composition. Its title and close are snapcn components (npx shadcn@4.23.1 add @snapcn/<name>,
 // installed into components/snap-cn), and the product beat is the product itself: here a React component
 // (components/task-list.tsx) filmed with vibereel's Live. It needs no app and no recording. Build a film the same way:
 // every beat that is not the product is a snapcn component, picked with snapcn's skill; the product is footage

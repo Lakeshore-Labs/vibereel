@@ -30,7 +30,7 @@ Agents load skills when a session starts, from the directory they start in. Inst
 | `vibereel.config.yaml` | theme, voice, defaults; `$VAR` from `.env` | yes |
 | `recordings/<name>.yaml` | what the browser does (webreel steps), `include/` for shared steps; `app.yaml` is an example | yes |
 | `videos/<slug>/video.tsx`, `narration.yaml` | the video and its narration | yes |
-| `components/`, `lib/`, `assets/` | project and snapcn components (`npx shadcn@latest add @snapcn/<name>`: `components/snap-cn/`, their core in `lib/snap-cn-ui/`), logo, fonts, music | yes |
+| `components/`, `lib/`, `assets/` | project and snapcn components (`npx shadcn@4.23.1 add @snapcn/<name>`: `components/snap-cn/`, their core in `lib/snap-cn-ui/`), logo, fonts, music | yes |
 | `.auth/<name>.json` | browser sign-ins (Playwright storageState) | no: holds session cookies |
 | `.vibereel/` | captures and voice takes (generated) | no |
 | `out/` | renders | no |

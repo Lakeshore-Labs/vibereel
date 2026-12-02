@@ -13,7 +13,9 @@ export type Role = {
   // Claude Code's model for the role (agents/<role>.md): opus where judgement is the work, sonnet where it is code.
   model: 'opus' | 'sonnet'
   // Claude Code's turn cap for one run of the role: it stops without a report when it hits it, and make-film stops too.
-  maxTurns: number
+  // None for footage and build: their work (takes, a whole film) has no fair bound, and the critique loop's 3 rounds and
+  // the spend gate still hold.
+  maxTurns?: number
 }
 
 export const roles: Role[] = [
@@ -31,11 +33,11 @@ export const roles: Role[] = [
     description: 'The direct stage of a vibereel film: writes storyboard.md (a snapcn component or product shot per beat) from the brief and script. Start it only from the make-film skill.',
   },
   {
-    name: 'footage', maxTurns: 80, model: 'sonnet', effort: 'medium', skills: ['film-footage'], reads: [],
+    name: 'footage', model: 'sonnet', effort: 'medium', skills: ['film-footage'], reads: [],
     description: 'The footage stage of a vibereel film: records the product or films its components with Live, and writes footage.md. Start it only from the make-film skill.',
   },
   {
-    name: 'build', maxTurns: 120, model: 'sonnet', effort: 'medium', skills: ['film-build', 'remotion-best-practices', 'snapcn'],
+    name: 'build', model: 'sonnet', effort: 'medium', skills: ['film-build', 'remotion-best-practices', 'snapcn'],
     reads: ['remotion-markup', 'remotion-interactivity', 'remotion-captions', 'remotion-docs', 'remotion-multimedia'],
     description: 'The build stage of a vibereel film: style frames, then the video from the storyboard, script and footage, with draft voice and review sheets; fixes what critique lists. Start it only from the make-film skill.',
   },
@@ -63,7 +65,7 @@ const toml = (value: string) => JSON.stringify(value)
 // A Codex role file: the role's skill does the work, and every other vibereel skill is off for it.
 export function codexRole(role: Role, all = projectSkills()): string {
   const on = new Set([...role.skills, ...role.reads])
-  const instructions = `You are the ${role.name} role of a vibereel film. Use the $film-${role.name} skill (.agents/skills/film-${role.name}/SKILL.md): read it first and follow it. Work from the input paths in your task. Never ask the user anything: write questions into your file with status: draft. End with the path of the file you wrote and a one-line status.`
+  const instructions = `You are the ${role.name} role of a vibereel film. Use the $film-${role.name} skill (.agents/skills/film-${role.name}/SKILL.md): read it first and follow it. Read only the input paths in your task, the files they name and your skills; anything else you need is a question in your file. Never ask the user anything: write questions into your file with status: draft. End with the path of the file you wrote and a one-line status.`
   return [
     `# Written by vibereel init --agents: the ${role.name} role of the film pipeline. make-film starts it with spawn_agent.`,
     `name = ${toml(role.name)}`,

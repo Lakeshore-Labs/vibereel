@@ -11,7 +11,7 @@ You are the orchestrator. You do not write the film: each stage is a role, a fre
 
 The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, read [getting started](references/getting-started.md), then make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
 
-1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.0/lakeshore-labs-vibereel-0.2.0.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
+1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.1/lakeshore-labs-vibereel-0.2.1.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
 2. `cd <dir> && pnpm install`. It installs vibereel, the role skills and the upstream skills (snapcn, Remotion, ElevenLabs, `copywriting`, `ad-creative`) into `.claude/skills/` and `.agents/skills/`.
 
 Run every command from the project directory ([CLI](references/cli.md)). The example video from `init` is a smoke test that the tools work; a film replaces it, it is not built by editing it. Pick the film's slug (`videos/<slug>/`) from the request.
@@ -45,7 +45,7 @@ When the role returns, open its file: check the header (`stage`, `status`), that
 
 ## Caps
 
-- Each Claude Code role has a turn cap (`maxTurns`): research 40, script 30, direct 40, footage 80, build 120, critique 30, finish 40. A role that hits it stops without a report and leaves its file `draft` or unchanged.
+- Claude Code roles have a turn cap (`maxTurns`): research 40, script 30, direct 40, critique 30, finish 40; footage and build have none. A role that hits its cap stops without a report and leaves its file `draft` or unchanged.
 - The critique loop runs at most 3 rounds.
 - A role that stopped at its cap, failed, or left its file `draft` without questions: stop. Show the user what is left (the file's state, the open defects, `pnpm vibereel status`) and ask how to go on. Do not start it again on your own.
 - Spending stays behind the user's yes (the spend gate), whatever the caps.
@@ -53,7 +53,7 @@ When the role returns, open its file: check the header (`stage`, `status`), that
 ## The gates
 
 1. **Brief**: after research, show the user `brief.md` and `facts.md` in one message and ask them to confirm or correct them. On their yes, set both to `status: approved`; on a correction, write it into the file and resume research. If no one can answer, end your turn with the brief: never build on a brief nobody confirmed.
-2. **Script and storyboard**: after script, direct and the style frames (build renders 3-4 key beats as stills), show the user the storylines and the pick, the script, the storyboard and the frames (`out/review/<slug>/frames/*.png`). On their yes, set `script.md`, `storyboard.md` and `frames.md` to `approved`. Footage and the full build start only after this.
+2. **Script and storyboard**: after script, direct and the style frames (build renders 3-4 key beats as stills), show the user the storylines and the pick, the script, the storyboard and the frames (`out/review/<slug>/frames/*.png`). On their yes, set `script.md`, `storyboard.md` and `frames.md` to `approved`. A yes "with fixes" is not yet an approval: send each fix to its owner (resume script or direct); if a fix changes how a beat looks (its layout, its component, its camera), resume build to render those beats' style frames again, and show the user the new frames before setting anything `approved`. A fix only to words that are not on screen needs no new frames. Footage and the full build start only after this.
 3. **Critique loop**: build, then critique. Critique lists each defect with its owner (`script`, `direct`, `footage`, `build`). Send each owner only its rows, upstream first, resuming its agent; then resume the roles downstream of what changed, so they re-check against it: a script change goes to direct, then build; a storyboard change to footage (if a product beat's shot changed), then build; a footage change to build. Build always runs last (its `round` goes up by one), then critique again. Fixes inside the loop keep their files `approved`; their `decisions.md` entries show the user what changed. At most 3 rounds: after the third without a pass, stop and show the user `critique.md` and the sheets. On a pass, set `build.md` to `approved`.
 4. **Spend**: finish first writes `finish.md` with what it would spend (voice characters, music) and stops. Ask the user, showing it and the decisions changed in the critique loop; on their yes, set it to `approved` and resume finish to voice, render and master. Nothing spends ElevenLabs credits, records a signed-in app, or pushes or publishes without the user's yes.
 
@@ -67,4 +67,4 @@ Find the stage that owns the change (a fact or the audience: research; a line: s
 
 ## Tools the roles share
 
-The vibereel plugin adds two MCP servers: shadcn's (search and install components, `@snapcn` included) and Playwright's (look at the app and find selectors before recording; never to make footage). Without them, [getting started](references/getting-started.md) gives their config.
+The vibereel plugin adds two MCP servers: shadcn's (search and install components, `@snapcn` included) and Playwright's (look at the app and find selectors before recording; never to make footage). Without them, [getting started](references/getting-started.md) gives their config. shadcn's MCP reads `components.json` from the folder the session started in, so it knows `@snapcn` only when that is the project; the roles search and view snapcn with shadcn's CLI from the project directory (`npx shadcn@4.23.1 search @snapcn -q "..."`, `npx shadcn@4.23.1 view @snapcn/<name>`), wherever the session started.

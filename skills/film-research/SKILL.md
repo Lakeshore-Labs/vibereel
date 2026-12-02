@@ -11,7 +11,7 @@ Learn the product from what is already there and write the brief and the facts e
 
 ## Inputs
 
-The product's directory, the film's directory (`videos/<slug>/` in the vibereel project), the user's request in their words, and `decisions.md` if it exists. On a correction: the user's answers, written under `## Questions` in your file.
+The product's directory, the film's directory (`videos/<slug>/` in the vibereel project), the user's request in their words, and `decisions.md` if it exists. On a correction: the user's answers, written under `## Questions` in your file. You are the one role that reads the product: everything the later roles know about it is what you write down, since they read only their input files. Read nothing outside these (other films, other repositories); what they do not answer goes under `## Questions`.
 
 ## Output
 

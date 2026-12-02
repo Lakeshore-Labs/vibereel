@@ -5,7 +5,10 @@
 // they changed since the last review: each is compared by SSIM with the previous run's still of the same frame, kept in
 // previous/. sheet-1.jpg, sheet-2.jpg, … show them twelve to a sheet, labelled (only the changed ones with --changed).
 // `vibereel review <video> --frame <n> ...` instead renders exact frames full size from the composition, to
-// out/review/<video>/frames/<n>.png, for checking one moment.
+// out/review/<video>/frames/<n>.png, for checking one moment. `vibereel review <video> --beat <id>` renders only that
+// beat's frames, as a preview, and reviews them the same way into out/review/<video>/beat-<id>/. With `--rects "<selector>,..."` each Live beat on the frame
+// also prints where those elements are in its stage (stage px, as its camera measures a target), or that they are not
+// in the page.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,9 +19,10 @@ import { z } from 'zod'
 import { parseFile, projectId } from './load'
 import { ffmpeg } from './master'
 import { launchChrome, needTools } from './prereq'
-import { previewFiles, render, timelineSchema, withBundle } from './render'
+import { previewFiles, render, renderBeat, timelineSchema, withBundle } from './render'
+import { rectsLog, rectsProp, splitSelectors, type RectsReport } from '../parts/probe'
 
-const usage = 'Usage: vibereel review <video> [--changed] [--threshold <1-255>] | vibereel review <video> --frame <n> ...'
+const usage = 'Usage: vibereel review <video> [--beat <id>] [--changed] [--threshold <1-255>] | vibereel review <video> --frame <n> ... [--rects "<selector>,..."]'
 
 // mpdecimate compares each frame with the last one it kept, in 8×8 blocks, so a gradual change (a crossfade, a row
 // sliding in, a slow camera move) adds up until it counts. A frame is kept when one block differs by more than the
@@ -46,15 +50,20 @@ function parse(args: string[]) {
   let changed = false
   let threshold = defaultThreshold
   const frames: number[] = []
+  let rects: string[] | undefined
+  let beat: string | undefined
   for (let i = 0; i < rest.length; i++) {
     const flag = rest[i]
     if (flag === '--changed') { changed = true; continue }
+    if (flag === '--rects' && rest[i + 1] !== undefined) { rects = splitSelectors(rest[++i] ?? ''); continue }
+    if (flag === '--beat' && rest[i + 1] && !rest[i + 1]?.startsWith('-')) { beat = rest[++i]; continue }
     const value = Number(rest[++i])
     if (flag === '--threshold' && value >= 1 && value <= 255) threshold = value
     else if (flag === '--frame' && Number.isInteger(value) && value >= 0) frames.push(value)
     else throw new Error(usage)
   }
-  return { video: projectId(video, 'video'), changed, threshold, frames }
+  if ((rects && (!rects.length || !frames.length)) || (beat && frames.length)) throw new Error(usage)
+  return { video: projectId(video, 'video'), changed, threshold, frames, rects, beat }
 }
 
 // When the project's files last changed: every file but node_modules/, out/ and dot directories other than .vibereel/.
@@ -91,11 +100,12 @@ export function changes(file: string, fps: number, frames: number, threshold: nu
   return [...new Set([0, ...kept, frames - 1])].sort((a, b) => a - b)
 }
 
-// The frames, from one pass of FFmpeg over the video, to dir/<frame>.png.
-function extract(file: string, frames: number[], dir: string) {
+// The frames, from one pass of FFmpeg over the video, to dir/<frame>.png, numbered in the film: the video's frame n is
+// the film's offset + n (a beat's preview starts at the beat).
+function extract(file: string, frames: number[], dir: string, offset: number) {
   const staged = mkdtempSync(path.join(dir, '.frames-'))
   ffmpeg(['-i', file, '-an', '-vf', `select='${frames.map((f) => `eq(n,${f})`).join('+')}'`, '-fps_mode', 'passthrough', path.join(staged, '%d.png')])
-  frames.forEach((frame, i) => { renameSync(path.join(staged, `${i + 1}.png`), path.join(dir, `${frame}.png`)) })
+  frames.forEach((frame, i) => { renameSync(path.join(staged, `${i + 1}.png`), path.join(dir, `${frame + offset}.png`)) })
   rmSync(staged, { recursive: true, force: true })
 }
 
@@ -122,8 +132,20 @@ async function sheet(browser: import('playwright').Browser, stills: Still[], out
   }
 }
 
+const at = (r: RectsReport['rects'][number]) => r.error ?? (r.count ? `x ${r.x} y ${r.y} w ${r.w} h ${r.h}${r.count > 1 ? ` (first of ${r.count})` : ''}` : 'not in the page')
+
+// What each Live beat on the frame logged for --rects.
+function printRects(frame: number, reports: RectsReport[]) {
+  if (!reports.length) console.log(`  no Live beat at frame ${frame}`)
+  for (const [i, report] of reports.entries()) {
+    console.log(`  Live${reports.length > 1 ? ` ${i + 1}` : ''}, stage ${report.width}x${report.height}, its frame ${report.frame}:`)
+    const pad = Math.max(...report.rects.map((r) => r.selector.length))
+    for (const r of report.rects) console.log(`    ${r.selector.padEnd(pad)}  ${at(r)}`)
+  }
+}
+
 // Exact frames, full size, from the composition: no preview needed.
-async function exactFrames(video: string, frames: number[]) {
+async function exactFrames(video: string, frames: number[], rects?: string[]) {
   const dir = path.join('out', 'review', video, 'frames')
   mkdirSync(dir, { recursive: true })
   await withBundle(async (bundle) => {
@@ -134,8 +156,19 @@ async function exactFrames(video: string, frames: number[]) {
     try {
       for (const frame of frames) {
         const output = path.join(dir, `${frame}.png`)
-        await renderStill({ serveUrl: bundle, composition, frame, output, puppeteerInstance: browser, logLevel: 'error' })
+        const reports: RectsReport[] = []
+        await renderStill({
+          serveUrl: bundle, composition, frame, output, puppeteerInstance: browser, logLevel: 'error',
+          ...(rects && {
+            inputProps: { [rectsProp]: rects },
+            onBrowserLog: ({ text }) => {
+              if (!text.startsWith(rectsLog)) return
+              reports.push(JSON.parse(text.slice(rectsLog.length)) as RectsReport)
+            },
+          }),
+        })
         console.log(output)
+        if (rects) printRects(frame, reports)
       }
     } finally {
       await browser.close({ silent: true })
@@ -143,34 +176,45 @@ async function exactFrames(video: string, frames: number[]) {
   })
 }
 
+type Segments = z.infer<typeof timelineSchema>['segments']
+
 export async function review(args: string[]) {
-  const { video, changed, threshold, frames } = parse(args)
-  if (frames.length) return exactFrames(video, frames)
+  const { video, changed, threshold, frames, rects, beat } = parse(args)
+  if (frames.length) return exactFrames(video, frames, rects)
   needTools('ffmpeg', 'ffprobe')
+  if (beat) {
+    const part = await renderBeat(video, beat)
+    return reviewStills({ file: part.file, offset: part.start, segments: part.segments, dir: path.join('out', 'review', video, `beat-${part.name.replace(':', '.')}`), threshold, changed })
+  }
   const files = previewFiles(video)
   if (!existsSync(files.video) || statSync(files.video).mtimeMs < newest()) await render(['--preview', video])
   const timeline = existsSync(files.timeline) ? parseFile(timelineSchema, files.timeline) : undefined
-  const { fps, frames: length } = probe(files.video)
-  const picked = changes(files.video, fps, length, threshold)
+  return reviewStills({ file: files.video, offset: 0, segments: timeline?.segments, dir: path.join('out', 'review', video), threshold, changed })
+}
+
+// The stills of a preview (the film's, or one beat's whose first frame is the film's `offset`), their index and sheets.
+async function reviewStills({ file, offset, segments, dir, threshold, changed }: { file: string; offset: number; segments: Segments | undefined; dir: string; threshold: number; changed: boolean }) {
+  const { fps, frames: length } = probe(file)
+  const picked = changes(file, fps, length, threshold)
 
   // This run's stills replace the last run's, which move to previous/ to compare with.
-  const dir = path.join('out', 'review', video)
   const previous = path.join(dir, 'previous')
   rmSync(previous, { recursive: true, force: true })
   mkdirSync(previous, { recursive: true })
-  for (const file of readdirSync(dir)) {
-    if (file.endsWith('.png') || file === 'index.json') renameSync(path.join(dir, file), path.join(previous, file))
-    else if (/^sheet-\d+\.jpg$/u.test(file)) rmSync(path.join(dir, file))
+  for (const entry of readdirSync(dir)) {
+    if (entry.endsWith('.png') || entry === 'index.json') renameSync(path.join(dir, entry), path.join(previous, entry))
+    else if (/^sheet-\d+\.jpg$/u.test(entry)) rmSync(path.join(dir, entry))
   }
-  extract(files.video, picked, dir)
+  extract(file, picked, dir, offset)
 
-  const stills: Still[] = picked.map((frame) => {
-    const file = path.join(dir, `${frame}.png`)
+  const stills: Still[] = picked.map((n) => {
+    const frame = n + offset
+    const still = path.join(dir, `${frame}.png`)
     const before = path.join(previous, `${frame}.png`)
-    const segment = timeline?.segments.findLast((s) => s.startFrame <= frame)
-    const score = existsSync(before) ? ssim(before, file) : undefined
+    const segment = segments?.findLast((s) => s.startFrame <= frame)
+    const score = existsSync(before) ? ssim(before, still) : undefined
     const status: Status = score === undefined ? 'new' : score < unchanged ? 'changed' : 'same'
-    return { frame, time: Number((frame / fps).toFixed(3)), ...(segment && { beat: segment.variant ? `${segment.beat}:${segment.variant}` : segment.beat, line: segment.line }), file, status, ...(score !== undefined && { ssim: score }) }
+    return { frame, time: Number((frame / fps).toFixed(3)), ...(segment && { beat: segment.variant ? `${segment.beat}:${segment.variant}` : segment.beat, line: segment.line }), file: still, status, ...(score !== undefined && { ssim: score }) }
   })
   writeFileSync(path.join(dir, 'index.json'), `${JSON.stringify(stills, null, 2)}\n`)
 

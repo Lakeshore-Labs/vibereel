@@ -11,7 +11,7 @@ Write the film's words: the narration (heard once) and the on-screen copy (read 
 
 ## Inputs
 
-`videos/<slug>/brief.md`, `facts.md` and `decisions.md`, each in full. On a fix: the rows of `critique.md` whose Owner is `script`.
+`videos/<slug>/brief.md`, `facts.md` and `decisions.md`, each in full, and nothing else: not the product, its code or docs, not other films. On a fix: the rows of `critique.md` whose Owner is `script`. Anything else you need (a fact, a number, how a feature works) goes under `## Questions`, or is a `[NEED: ...]`: research reads the product, you do not.
 
 ## Output
 
@@ -29,7 +29,7 @@ Write the film's words: the narration (heard once) and the on-screen copy (read 
 ## Boundaries
 
 - Every claim from `facts.md`. One that is not there is `[NEED: what, and where it would come from]` in the script and a question; never a line that still has one in `narration.yaml`.
-- Write only `script.md`, `narration.yaml` and `decisions.md`. No storyboard, no code.
+- Read only your inputs and your skills; write only `script.md`, `narration.yaml` and `decisions.md`. No storyboard, no code.
 - On a fix: change only what the defects name, and say in `decisions.md` what changed and why.
 - Never ask the user: questions go under `## Questions`.
 
