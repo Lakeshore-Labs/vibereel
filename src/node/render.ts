@@ -46,6 +46,25 @@ export const timelineSchema = z.object({
 type Timeline = z.input<typeof timelineSchema>
 export const previewFiles = (video: string) => ({ video: path.join('out', `${video}.preview.mp4`), timeline: path.join('out', `${video}.preview.json`) })
 
+const beatName = (s: { beat: string; variant?: string | undefined }) => s.variant ? `${s.beat}:${s.variant}` : s.beat
+
+// One beat of a video as a preview, for `vibereel review <video> --beat <id>`: its frames only (from its start to the
+// next beat's), rendered at the preview's size to out/<video>.beat-<id>.preview.mp4, which holds them from 0.
+export async function renderBeat(video: string, beat: string) {
+  return withBundle(async (bundle) => {
+    const { fps, durationInFrames, props } = await selectComposition({ serveUrl: bundle, id: video, logLevel: 'error' })
+    const segments = (props as Props).segments ?? []
+    const i = segments.findIndex((s) => s.beat === beat || beatName(s) === beat)
+    const segment = segments[i]
+    if (!segment) throw new Error(`${video} has no beat ${beat}${segments.length ? `; its beats: ${segments.map(beatName).join(', ')}` : ': it is not a film'}.`)
+    const start = segment.startFrame
+    const end = (segments[i + 1]?.startFrame ?? durationInFrames) - 1
+    const file = path.join('out', `${video}.beat-${beatName(segment).replace(':', '.')}.preview.mp4`)
+    remotion(['render', bundle, video, file, ...preview, `--frames=${start}-${end}`])
+    return { file, start, end, fps, segments, name: beatName(segment) }
+  })
+}
+
 export async function render(args: string[]) {
   const mastered = args.includes('--master')
   const previewed = args.includes('--preview')

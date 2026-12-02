@@ -26,6 +26,8 @@ const usage = `Usage: vibereel <command> [arguments]
   review <video> [--changed] [--threshold <1-255>]
                                      From the preview, the frames where the picture changes: out/review/<video>/sheet-N.jpg,
                                      <frame>.png, index.json, each marked new, changed or same since the last review
+  review <video> --beat <id> [--changed]
+                                     The same for one beat: only its frames rendered, to out/review/<video>/beat-<id>/
   review <video> --frame <n> ... [--rects "<selector>,..."]
                                      Exact frames, full size, to out/review/<video>/frames/<n>.png; --rects prints where
                                      each element is in a Live beat's stage at that frame (stage px), or that it is not there

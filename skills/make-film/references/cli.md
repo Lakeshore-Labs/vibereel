@@ -15,6 +15,7 @@
 | `captions [video ...]` | `@remotion/captions` | a `.vtt` beside each current take |
 | `render [video ...] [--master \| --preview]` | `remotion bundle`, then `remotion render` per video | every video version in `remotion.ts` when none is named (not the beats alone or Studio tuning shots), one bundle for all, `out/<video>.mp4`; `--master` masters each to `out/<video>.mastered.mp4`; `--preview` renders half size with x264's `ultrafast` preset to `out/<video>.preview.mp4`, with its timeline (each beat's start and line) in `out/<video>.preview.json` |
 | `review <video> [--changed] [--threshold <1-255>]` | FFmpeg `mpdecimate`, `ssim`; Chrome lays out the sheets | the preview (rendered first when missing or older than the project's files), its frames where the picture has changed since the last one picked, plus the first and last, to `out/review/<video>/<frame>.png`, `index.json` (frame, time, beat, line, `new`/`changed`/`same` against the last review, kept in `previous/`) and `sheet-N.jpg`, twelve labelled stills a sheet; `--changed`: only changed frames on the sheets |
+| `review <video> --beat <id> [--changed] [--threshold <1-255>]` | `remotion render --frames` at the preview's size, then as `review` | one beat's frames only (its start to the next beat's), to `out/<video>.beat-<id>.preview.mp4`, reviewed into `out/review/<video>/beat-<id>/`, the frames numbered as in the film |
 | `review <video> --frame <n> ... [--rects "<selector>,..."]` | `remotion bundle`, `@remotion/renderer` `renderStill` | exact frames, full size, from the composition, to `out/review/<video>/frames/<n>.png`; with `--rects`, each `Live` beat on the frame prints each selector's first match in its stage px (as its camera measures a target) and how many match, or `not in the page` |
 | `master <in.mp4> <out.mp4>` | FFmpeg `loudnorm`, two passes | -16 LUFS integrated, -1.5 dBTP, the picture copied |
 
@@ -24,6 +25,7 @@ Studio has no command: `remotion.config.ts` already gives `remotion studio` the 
 
 ```sh
 pnpm vibereel review <video> [--changed] [--threshold <1-255>]
+pnpm vibereel review <video> --beat <id> [--changed]
 pnpm vibereel review <video> --frame <n> ... [--rects "<selector>,..."]
 pnpm vibereel render <video> --preview
 pnpm vibereel render [video ...] [--master]
@@ -36,7 +38,7 @@ pnpm vibereel master out/<video>.mp4 out/<video>.mastered.mp4
 - `index.json`: each frame's time, beat, narration line, and `new`, `changed` or `same`
 - `sheet-1.jpg`, `sheet-2.jpg`, …: twelve stills a sheet, each labelled with its frame, time, status and line. With `--changed` the sheets hold only the frames that changed.
 
-The last run moves to `previous/`. `review <video> --frame <n> ...` renders exact frames full size from the composition, to `out/review/<video>/frames/`, without a preview. With `--rects "<selector>,..."` it also prints, for each `Live` beat on the frame, where each selector's first match is in the stage (x, y, w, h in stage px, the camera's units) and how many match, or that it is not in the page: see the page at a frame without adding probes or debug outlines to the film. On the databox film (70 s, 2100 frames, its UI as `Live` components, 14 cores), `render --preview` took 5 min 21 s against about 16 min for the full render. `review` then took 4 s for 24 frames on two sheets. After a one-word title edit, it marked one frame, that title's, as changed.
+The last run moves to `previous/`. `review <video> --beat <id>` does the same for one beat: it renders only that beat's frames at the preview's size (`remotion render --frames`, always, not the cached preview) and reviews them into `out/review/<video>/beat-<id>/`, numbered as in the film, so checking a beat never needs a whole preview or `remotion render` by hand. `review <video> --frame <n> ...` renders exact frames full size from the composition, to `out/review/<video>/frames/`, without a preview. With `--rects "<selector>,..."` it also prints, for each `Live` beat on the frame, where each selector's first match is in the stage (x, y, w, h in stage px, the camera's units) and how many match, or that it is not in the page: see the page at a frame without adding probes or debug outlines to the film. On the databox film (70 s, 2100 frames, its UI as `Live` components, 14 cores), `render --preview` took 5 min 21 s against about 16 min for the full render. `review` then took 4 s for 24 frames on two sheets. After a one-word title edit, it marked one frame, that title's, as changed.
 
 A render's tabs are Remotion's concurrency, half the cores by default. Set `Config.setConcurrency()` in `remotion.config.ts` to what `pnpm exec remotion benchmark` finds best: on the databox film, 3 of 14 cores rendered faster than 7 or 14.
 
