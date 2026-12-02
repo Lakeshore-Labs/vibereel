@@ -7,6 +7,17 @@ description: Use when making or changing a product film with vibereel — a new 
 
 A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. The references beside this file describe every file and command: [getting started](references/getting-started.md), [recording](references/recording.md), [narration](references/narration.md), [composing](references/composing.md), [framing](references/framing.md), [CLI](references/cli.md) and [library](references/library.md). Each step below names the one to read before it: read it then, not from memory.
 
+## Order of work
+
+Follow these in order. Do not skip ahead to writing a video.
+
+1. **Learn the product.** Read its README and docs, then its UI code (the pages and components a film would show), and open the running app or its demo with the Playwright MCP if there is one. Note what is worth showing and how the real UI can appear in the film: the choices are at the top of Record.
+2. **Write the brief** (see Brief) and show it to the user. **Stop and wait** for them to confirm or correct it. If no one can answer, end your turn with the brief: do not build a film on a brief nobody confirmed.
+3. Script and storyboard, then record or set up `Live`, compose, voice with `--draft`, and review against [framing](references/framing.md) until every beat shows the real product, framed and readable.
+4. Full render, then ask before anything that spends or publishes.
+
+The example video from `init` is a smoke test that the tools work. Do not build the film by editing it: replace it.
+
 ## Find or make the project
 
 This skill works from any folder. The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, read [getting started](references/getting-started.md), then make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
@@ -41,7 +52,6 @@ Before writing anything, learn the product from what is already there: its READM
 
 1. Show the user the drafted brief and ask them to confirm or correct it, in one message. Ask only what the repository cannot tell you: which environment or account to record, its sign-in, and whether to spend on voice or music. Never ask what the product's own docs answer.
 2. Always ask before spending ElevenLabs credits (`voice` without `--draft`, music), recording a signed-in app, or pushing or publishing anything.
-3. If no one can answer (a run without a user), go ahead with the drafted brief, use `--draft` voice, spend nothing, and list the assumptions you made at the end.
 
 ## Script and storyboard
 
