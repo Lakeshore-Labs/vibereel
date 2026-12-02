@@ -25,7 +25,7 @@ Read each in full, with the files it points to (the components index is their ca
 - `snapcn`, then its `references/anatomy.md`, `references/archetypes/index.md` (and the archetype it routes you to) and `references/components/index.md`.
 - The film skill for the brief's film type: `remotion-launch-video` for a product film (the default), `remotion-explainer-video` for an explainer, `remotion-product-demo` only for a walkthrough; `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` for those beats.
 - [framing](../film-critique/references/framing.md): how critique will judge a product beat.
-- A worked example of a product film made this way, if the user has one (e.g. another product's `product/video/components/beats/`): read it before storyboarding.
+- snapcn's own references before storyboarding: `references/archetypes/index.md` and the matching archetype, `references/components/index.md` and each chosen component's page (snapcn.dev, `.md`), `anatomy`, `design`, `motion-principles`, `anti-patterns`; and the film skill's example composition.
 - shadcn's CLI, run from the project directory (the one with `components.json` and `vibereel.config.yaml`), to search and read snapcn: `npx shadcn@4.23.1 search @snapcn -q "<words>"` (`-l`, `-o` to page) and `npx shadcn@4.23.1 view @snapcn/<name>`. The shadcn MCP does the same when the session started in the project; started anywhere else it does not know `@snapcn`, so use the CLI. Read, Grep, Glob, Write, Edit. Headers and decisions: [handoff files](../make-film/references/handoff.md).
 
 ## Boundaries
