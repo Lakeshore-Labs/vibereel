@@ -1,4 +1,4 @@
-// `reelvibe init [dir]`: a project's skeleton (docs/design.md section 10), copied from templates/project: the config,
+// `vibereel init [dir]`: a project's skeleton (docs/design.md section 10), copied from templates/project: the config,
 // the Remotion entry and config, components.json, .gitignore, .env.example, an example recording and video, and the
 // assets/ and components/ directories. It never overwrites a file.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -10,7 +10,7 @@ const renamed: Record<string, string> = { gitignore: '.gitignore', 'env.example'
 
 export function init(argv: string[]) {
   const [dir = '.', ...extra] = argv
-  if (extra.length || dir.startsWith('-')) throw new Error('Usage: reelvibe init [directory]')
+  if (extra.length || dir.startsWith('-')) throw new Error('Usage: vibereel init [directory]')
   const dest = path.resolve(dir)
   const template = fileURLToPath(new URL('../templates/project/', import.meta.url))
   const files = readdirSync(template, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
@@ -21,7 +21,7 @@ export function init(argv: string[]) {
   for (const file of files) cpSync(path.join(template, file), target(file))
   for (const empty of ['assets', 'components']) mkdirSync(path.join(dest, empty), { recursive: true })
   const pkg = path.join(dest, 'package.json')
-  const name = path.basename(dest).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'reelvibe-project'
-  writeFileSync(pkg, readFileSync(pkg, 'utf8').replace('"reelvibe-project"', JSON.stringify(name)))
-  console.log(`Created ${dest}. Then: pnpm install, npx playwright install chrome (if Google Chrome is not installed), pnpm reelvibe record recordings/example.yaml, pnpm studio.`)
+  const name = path.basename(dest).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'vibereel-project'
+  writeFileSync(pkg, readFileSync(pkg, 'utf8').replace('"vibereel-project"', JSON.stringify(name)))
+  console.log(`Created ${dest}. Then: pnpm install, npx playwright install chrome (if Google Chrome is not installed), pnpm vibereel record recordings/example.yaml, pnpm studio.`)
 }

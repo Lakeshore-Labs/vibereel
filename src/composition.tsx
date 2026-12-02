@@ -18,7 +18,7 @@ export const FilmProviders = ({ style, children }: { style: FilmStyle; children:
   </FilmStyleContext.Provider>
 )
 
-// `video`: the video's directory name, videos/<video>/; .reelvibe/tts/<video>/takes.json names its current takes.
+// `video`: the video's directory name, videos/<video>/; .vibereel/tts/<video>/takes.json names its current takes.
 export type CompositionOptions = {
   video: string
   beats: Record<string, Beat>

@@ -1,4 +1,4 @@
-// reelvibe master <in.mp4> <out.mp4>: normalise a render's loudness to -16 LUFS integrated, -1.5 dBTP true peak and
+// vibereel master <in.mp4> <out.mp4>: normalise a render's loudness to -16 LUFS integrated, -1.5 dBTP true peak and
 // LRA 11 with FFmpeg's loudnorm in two passes: measure, then apply one linear gain from those measurements so the mix
 // (voice over ducked music) keeps its dynamics. The picture is copied untouched; the audio is re-encoded as AAC.
 import { spawnSync } from 'node:child_process'
@@ -11,7 +11,7 @@ const target = 'I=-16:TP=-1.5:LRA=11'
 // Runs the system ffmpeg and returns its stderr, where its filters (loudnorm, showinfo, ssim) print.
 export function ffmpeg(args: string[]) {
   const run = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', ...args], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: 1 << 26 })
-  if (run.error && 'code' in run.error && run.error.code === 'ENOENT') throw new Error('reelvibe needs FFmpeg on PATH.')
+  if (run.error && 'code' in run.error && run.error.code === 'ENOENT') throw new Error('vibereel needs FFmpeg on PATH.')
   if (run.status !== 0) throw new Error(`ffmpeg failed: ${run.stderr.trim().split('\n').at(-1)}`)
   return run.stderr
 }
@@ -24,7 +24,7 @@ const measurement = z.object({
 const loudnorm = (stderr: string) => measurement.parse(JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1)))
 
 export function master(args: string[]) {
-  if (args.length !== 2) throw new Error('Usage: reelvibe master <in.mp4> <out.mp4>')
+  if (args.length !== 2) throw new Error('Usage: vibereel master <in.mp4> <out.mp4>')
   const [input = '', output = ''] = args
   if (!existsSync(input)) throw new Error(`No such file: ${input}`)
   if (path.resolve(input) === path.resolve(output)) throw new Error('Write the mastered film to a new file.')

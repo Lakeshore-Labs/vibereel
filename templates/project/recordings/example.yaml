@@ -1,6 +1,6 @@
-# yaml-language-server: $schema=../node_modules/@lakeshore-labs/reelvibe/dist/recording.schema.json
-# What Playwright opens and does while it records, in webreel's step vocabulary. `reelvibe record
-# recordings/example.yaml` captures it to .reelvibe/captures/example/ (raw.mp4 and events.json, with each labelled
+# yaml-language-server: $schema=../node_modules/@lakeshore-labs/vibereel/dist/recording.schema.json
+# What Playwright opens and does while it records, in webreel's step vocabulary. `vibereel record
+# recordings/example.yaml` captures it to .vibereel/captures/example/ (raw.mp4 and events.json, with each labelled
 # step's start, end and target rect).
 url: /
 waitFor: h1

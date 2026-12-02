@@ -1,10 +1,10 @@
-// `reelvibe review <video> [--changed] [--scene <score>]`: what an agent reads to check its film. From the video's preview
+// `vibereel review <video> [--changed] [--scene <score>]`: what an agent reads to check its film. From the video's preview
 // (`render --preview`, rendered again first when it is missing or older than the project's files), FFmpeg's scene
 // detection picks the frames where the picture changes, plus the first and last. They are extracted at the preview's
 // size to out/review/<video>/<frame>.png and listed in index.json with their time, the beat's narration line and whether
 // they changed since the last review: each is compared by SSIM with the previous run's still of the same frame, kept in
 // previous/. sheet-1.jpg, sheet-2.jpg, … show them twelve to a sheet, labelled (only the changed ones with --changed).
-// `reelvibe review <video> --frame <n> ...` instead renders exact frames full size from the composition, to
+// `vibereel review <video> --frame <n> ...` instead renders exact frames full size from the composition, to
 // out/review/<video>/frames/<n>.png, for checking one moment.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -18,7 +18,7 @@ import { parseFile, projectId } from './load'
 import { ffmpeg } from './master'
 import { previewFiles, render, timelineSchema, withBundle } from './render'
 
-const usage = 'Usage: reelvibe review <video> [--changed] [--scene <0-1>] | reelvibe review <video> --frame <n> ...'
+const usage = 'Usage: vibereel review <video> [--changed] [--scene <0-1>] | vibereel review <video> --frame <n> ...'
 
 // FFmpeg's scene score (0–1) above which a frame is a change. Its docs' 0.3–0.4 finds cuts between shots; a product film
 // changes within one screen (a panel opens, a title lands), which scores 0.05–0.2.
@@ -51,11 +51,11 @@ function parse(args: string[]) {
   return { video: projectId(video, 'video'), changed, scene, frames }
 }
 
-// When the project's files last changed: every file but node_modules/, out/ and dot directories other than .reelvibe/.
+// When the project's files last changed: every file but node_modules/, out/ and dot directories other than .vibereel/.
 function newest(dir = '.'): number {
   let time = 0
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || (dir === '.' && entry.name === 'out') || (entry.name.startsWith('.') && entry.name !== '.reelvibe')) continue
+    if (entry.name === 'node_modules' || (dir === '.' && entry.name === 'out') || (entry.name.startsWith('.') && entry.name !== '.vibereel')) continue
     const file = path.join(dir, entry.name)
     time = Math.max(time, entry.isDirectory() ? newest(file) : statSync(file).mtimeMs)
   }
@@ -103,7 +103,7 @@ async function sheet(browser: import('playwright').Browser, stills: Still[], out
     body { margin: 0; padding: 12px; width: 1896px; background: #fff; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 12px; font: 20px/1.3 ui-monospace, Menlo, monospace }
     figure { margin: 0 } img { width: 100%; display: block; border: 1px solid #bbb } figcaption { padding-top: 4px } b { color: #c00 } i { font: italic 19px/1.3 Georgia, serif }
   </style>${stills.map((s) => `<figure><img src="${pathToFileURL(path.resolve(s.file)).href}"><figcaption>${s.frame} · ${s.time.toFixed(2)} s${s.status === 'same' ? '' : ` · <b>${s.status}</b>`}${s.line === undefined ? '' : `<br>${escape(s.beat ?? '')}: <i>${escape(s.line)}</i>`}</figcaption></figure>`).join('')}`
-  const dir = mkdtempSync(path.join(tmpdir(), 'reelvibe-sheet-'))
+  const dir = mkdtempSync(path.join(tmpdir(), 'vibereel-sheet-'))
   try {
     writeFileSync(path.join(dir, 'sheet.html'), html)
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } })

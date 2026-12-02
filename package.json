@@ -1,5 +1,5 @@
 {
-  "name": "@lakeshore-labs/reelvibe",
+  "name": "@lakeshore-labs/vibereel",
   "private": true,
   "type": "module",
   "scripts": {
@@ -98,7 +98,7 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "reelvibe": "./scripts/cli.mjs"
+    "vibereel": "./scripts/cli.mjs"
   },
   "files": [
     "dist",

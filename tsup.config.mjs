@@ -3,8 +3,8 @@ import { readdirSync } from 'node:fs'
 import { defineConfig } from 'tsup'
 
 const entry = {
-  index: 'src/core.ts', // @lakeshore-labs/reelvibe: browser-safe core
-  node: 'src/node.ts', // @lakeshore-labs/reelvibe/node
+  index: 'src/core.ts', // @lakeshore-labs/vibereel: browser-safe core
+  node: 'src/node.ts', // @lakeshore-labs/vibereel/node
   film: 'src/film.ts',
   timeline: 'src/timeline.ts',
   theme: 'src/theme.ts',

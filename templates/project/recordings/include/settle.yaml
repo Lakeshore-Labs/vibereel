@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../node_modules/@lakeshore-labs/reelvibe/dist/include.schema.json
+# yaml-language-server: $schema=../../node_modules/@lakeshore-labs/vibereel/dist/include.schema.json
 # Steps shared by recordings (webreel include): let the page settle before the recording's own steps.
 steps:
   - { action: pause, ms: 800 }

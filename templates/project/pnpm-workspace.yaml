@@ -1,4 +1,4 @@
 packages:
   - '.'
 onlyBuiltDependencies:
-  - '@lakeshore-labs/reelvibe'
+  - '@lakeshore-labs/vibereel'

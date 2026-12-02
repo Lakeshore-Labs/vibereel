@@ -40,13 +40,13 @@ export function toWebVtt(captions: Caption[], { combineMs = 3000, silenceMs = 60
   return ['WEBVTT', ...cues].join('\n\n') + '\n'
 }
 
-// `reelvibe captions [video ...]` in a project: a .vtt beside each current take (as tts/<video>/takes.json names it)
+// `vibereel captions [video ...]` in a project: a .vtt beside each current take (as tts/<video>/takes.json names it)
 // of the videos given, or of all. A take several videos share is written once.
 export function captions(videos: string[]) {
   const tts = path.join(generatedDir, 'tts')
   const voiced = existsSync(tts) ? readdirSync(tts).filter((v) => existsSync(path.join(generatedDir, ttsFiles(v).takes))) : []
-  for (const v of videos) if (!voiced.includes(v)) throw new Error(`No voice takes for ${v} in ${tts}. Run reelvibe voice ${v} first.`)
-  if (!voiced.length) throw new Error(`No voice takes in ${tts}. Run reelvibe voice first.`)
+  for (const v of videos) if (!voiced.includes(v)) throw new Error(`No voice takes for ${v} in ${tts}. Run vibereel voice ${v} first.`)
+  if (!voiced.length) throw new Error(`No voice takes in ${tts}. Run vibereel voice first.`)
   const names = new Set((videos.length ? videos : voiced).flatMap((video) => Object.values(parseFile(takesSchema, path.join(generatedDir, ttsFiles(video).takes)))))
   for (const name of names) {
     const files = takeFiles(name)

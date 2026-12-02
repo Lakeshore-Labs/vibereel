@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=./node_modules/@lakeshore-labs/reelvibe/dist/config.schema.json
+# yaml-language-server: $schema=./node_modules/@lakeshore-labs/vibereel/dist/config.schema.json
 # The project's look, voice and defaults. A value may use $VAR or ${VAR} from the environment (.env).
 theme:
   mode: light

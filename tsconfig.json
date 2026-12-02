@@ -12,7 +12,7 @@
     "allowJs": true,
     "checkJs": false,
     "types": [],
-    "paths": { "@lakeshore-labs/reelvibe": ["./src/core.ts"] }
+    "paths": { "@lakeshore-labs/vibereel": ["./src/core.ts"] }
   },
   "include": ["src"],
   "exclude": ["src/node", "src/node.ts", "src/cli.ts"]
