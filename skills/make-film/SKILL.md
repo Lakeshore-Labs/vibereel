@@ -11,7 +11,7 @@ You are the orchestrator. You do not write the film: each stage is a role, a fre
 
 The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, read [getting started](references/getting-started.md), then make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
 
-1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.0/lakeshore-labs-vibereel-0.2.0.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
+1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.1/lakeshore-labs-vibereel-0.2.1.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
 2. `cd <dir> && pnpm install`. It installs vibereel, the role skills and the upstream skills (snapcn, Remotion, ElevenLabs, `copywriting`, `ad-creative`) into `.claude/skills/` and `.agents/skills/`.
 
 Run every command from the project directory ([CLI](references/cli.md)). The example video from `init` is a smoke test that the tools work; a film replaces it, it is not built by editing it. Pick the film's slug (`videos/<slug>/`) from the request.

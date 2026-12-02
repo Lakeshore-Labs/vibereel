@@ -7,7 +7,7 @@
     "studio": "remotion studio"
   },
   "dependencies": {
-    "@lakeshore-labs/vibereel": "https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.0/lakeshore-labs-vibereel-0.2.0.tgz",
+    "@lakeshore-labs/vibereel": "https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.1/lakeshore-labs-vibereel-0.2.1.tgz",
     "@remotion/google-fonts": "4.0.535",
     "culori": "^4.0.2",
     "playwright": "~1.65.1",

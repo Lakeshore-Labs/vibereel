@@ -23,7 +23,7 @@ The commands the agent runs, to try vibereel yourself. No app, no recording and 
 1. **Make a project** with the vibereel release, packed and attached to its GitHub Release (nothing to build):
 
    ```sh
-   pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.0/lakeshore-labs-vibereel-0.2.0.tgz init my-films
+   pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.1/lakeshore-labs-vibereel-0.2.1.tgz init my-films
    ```
 
 2. **Install it**. Its `package.json` depends on the same release tarball, and `pnpm install` also installs the agent skills:
@@ -60,7 +60,7 @@ When the product's UI is React, film its components instead of recording the app
 ## Start a project
 
 ```sh
-pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.0/lakeshore-labs-vibereel-0.2.0.tgz init my-product-videos
+pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.1/lakeshore-labs-vibereel-0.2.1.tgz init my-product-videos
 ```
 
 From a vibereel checkout (`pnpm install --frozen-lockfile && pnpm build`), `node scripts/cli.mjs init <dir>` does the same.
