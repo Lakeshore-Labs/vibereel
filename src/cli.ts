@@ -7,6 +7,7 @@ import { login } from './node/login'
 import { master } from './node/master'
 import { recordFiles } from './node/record'
 import { render } from './node/render'
+import { review } from './node/review'
 import { voice } from './node/voice'
 
 const usage = `Usage: reelvibe <command> [arguments]
@@ -16,7 +17,13 @@ const usage = `Usage: reelvibe <command> [arguments]
   record <recordings/name.yaml> ...  Run each recording's steps in Chrome; capture to .reelvibe/captures/<name>/
   voice [video ...] [--draft]        Voice each narration line into .reelvibe/tts/ (ElevenLabs, or macOS say)
   captions [video ...]               WebVTT beside each current voice take
-  render [video ...] [--master]      Each video (default: every one in remotion.ts) to out/<video>.mp4; --master masters each
+  render [video ...] [--master | --preview]
+                                     Each video (default: every one in remotion.ts) to out/<video>.mp4; --master masters each;
+                                     --preview: half size, fast, to out/<video>.preview.mp4
+  review <video> [--changed] [--scene <0-1>]
+                                     From the preview, the frames where the picture changes: out/review/<video>/sheet-N.jpg,
+                                     <frame>.png, index.json, each marked new, changed or same since the last review
+  review <video> --frame <n> ...     Exact frames, full size, to out/review/<video>/frames/<n>.png
   master <in.mp4> <out.mp4>          Loudness to -16 LUFS, -1.5 dBTP
 
 Preview in Remotion Studio: pnpm studio (remotion studio)`
@@ -35,6 +42,9 @@ async function main(argv: string[]): Promise<number> {
       return await recordFiles(args) ? 0 : 1
     case 'voice':
       await voice(args)
+      return 0
+    case 'review':
+      await review(args)
       return 0
     case 'render':
       await render(args)

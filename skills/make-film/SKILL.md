@@ -76,8 +76,16 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
 4. A phrase the take does not say fails the render, naming the beat and the phrase. Fix the phrase, or re-voice the line.
 5. For WebVTT files, run `pnpm reelvibe captions [slug]`. Each file is written beside its take, with times in seconds of that take.
 
+## Review
+
+Do not wait for a full render to see a change. After each change:
+
+1. Run `pnpm reelvibe review <version> --changed`. It renders the half-size preview again if anything changed, picks the frames where the picture changes, and prints the paths of `out/review/<version>/sheet-N.jpg` with a summary (`N frames, M changed since the last review`). The first run shows every frame.
+2. Read the sheets one at a time. Each still is labelled with its frame, time, status and the line being said. Check each beat against its storyboard row: footage present, text fitting, nothing private on screen, and only the frames you meant to change marked changed. `index.json` lists every frame.
+3. For a detail, run `pnpm reelvibe review <version> --frame <n> ...`: exact frames, full size, in `out/review/<version>/frames/`.
+4. For motion, timing and sound, watch `out/<version>.preview.mp4`. `pnpm studio` is for tuning a shot by hand.
+
 ## Render and deliver
 
-1. Preview with `pnpm studio`. Check each beat against its storyboard row: footage present, no cue errors, nothing private on screen.
-2. Render with `pnpm reelvibe render <version>` (to `out/<version>.mp4`; with no version named, every version in `remotion.ts`). Check single frames with `pnpm exec remotion still <version> out/f.png --frame=<n>`.
-3. Master for -16 LUFS and -1.5 dBTP: render with `--master` (writes `out/<version>.mastered.mp4`), or run `pnpm reelvibe master <in.mp4> <out.mp4>`. Heed its warning if the mix needs evening out (`theme.sound.music`, `ducked`).
+1. Render in full only at the end: `pnpm reelvibe render <version>` (to `out/<version>.mp4`; with no version named, every version in `remotion.ts`).
+2. Master for -16 LUFS and -1.5 dBTP: render with `--master` (writes `out/<version>.mastered.mp4`), or run `pnpm reelvibe master <in.mp4> <out.mp4>`. Heed its warning if the mix needs evening out (`theme.sound.music`, `ducked`).

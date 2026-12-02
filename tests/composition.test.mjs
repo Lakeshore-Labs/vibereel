@@ -40,11 +40,11 @@ test('metadata exposes absolute part starts after voice timing, trim and overlap
   // First line is estimated at 14 frames, second is voiced for 40. Both end on 50 frames of footage and hold.
   assert.equal(result.durationInFrames, 139)
   assert.deepEqual(result.props.segments, [
-    { beat: 'demo', startFrame: 0, parts: [0, 9] },
-    { beat: 'demo', variant: 'short', startFrame: 54, parts: [54, 89] },
+    { beat: 'demo', line: 'Full line', startFrame: 0, parts: [0, 9] },
+    { beat: 'demo', variant: 'short', line: 'Hello', startFrame: 54, parts: [54, 89] },
   ])
   assert.deepEqual((await metadata('beat-demo-short')).props.segments, [
-    { beat: 'demo', variant: 'short', startFrame: 0, parts: [0, 35] },
+    { beat: 'demo', variant: 'short', line: 'Hello', startFrame: 0, parts: [0, 35] },
   ])
   files.set('captures/capture/failed.json', { message: 'Recording failed. Run reelvibe record . capture again.' })
   await assert.rejects(metadata('tour'), /reelvibe record \. capture/)

@@ -10,8 +10,8 @@ export const beat = (id: string, title: string, line: string, parts: Beat['parts
   ({ id, title, line: line.trim(), sources, parts, variants: Object.fromEntries(Object.entries(variants).map(([k, v]) => [k, v.trim()])) })
 
 export type Recs = Record<string, Recorded>
-// Both the beat start and its ordered part starts are absolute frames of the composition.
-export type Segment = { beat: string; variant?: string; startFrame: number; parts: number[] }
+// Both the beat start and its ordered part starts are absolute frames of the composition; line is what the beat says.
+export type Segment = { beat: string; variant?: string; line: string; startFrame: number; parts: number[] }
 // voices: each beat's voice-over words when a take says the line it plays now, and audio: that take's file
 // (tts/<hash8>.mp3); music: each beat's cue, public/<id>/music.mp3,
 // when music.json says it fits the beat.
@@ -101,7 +101,7 @@ export function createFilm(config: FilmConfig | MeasuredFilmConfig) {
     const segments: Segment[] = scenes.map(({ b, len, partStarts }) => {
       const startFrame = nextStart
       nextStart += len - overlap
-      return { beat: b.id, ...(b.variant && { variant: b.variant }), startFrame, parts: partStarts.map(at => startFrame + at) }
+      return { beat: b.id, ...(b.variant && { variant: b.variant }), line: b.line, startFrame, parts: partStarts.map(at => startFrame + at) }
     })
     const music = await Promise.all(scenes.map(async ({ b, len }) => {
       const file = `${b.id}/music.mp3`

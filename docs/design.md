@@ -40,7 +40,7 @@ Entry points (one package, subpath exports):
 - `@lakeshore-labs/reelvibe`: browser-safe core. Parts (Bleed, Lift, Marker, EndDim, Title, captions, cursor), the `Video`/`Beat` composition helpers, cue timing, autoCamera, the config and narration schemas (zod/mini). No fs/process/Playwright/TTS SDK; enforced by an esbuild browser-bundle test.
 - `@lakeshore-labs/reelvibe/node`: recorder, voice providers and cache, captions writer, master, sign-in, render, file loader, the schemas of the files the tools write and of recordings
 - `@lakeshore-labs/reelvibe/studio`: BleedStudio and LiftStudio, Studio-only shots with zod schemas for the props panel
-- `reelvibe` CLI, the one entry point of a project: `init`, `login`, `record`, `voice`, `captions`, `render`, `master`. Each command calls the upstream tool directly (Playwright, Remotion's CLI and renderer, ElevenLabs, FFmpeg) and adds a project convention (paths, defaults, which compositions are videos); a command that would only forward to an upstream CLI is left out (Studio is `remotion studio`, whose entry and public dir come from `remotion.config.ts`).
+- `reelvibe` CLI, the one entry point of a project: `init`, `login`, `record`, `voice`, `captions`, `render`, `review`, `master`. Each command calls the upstream tool directly (Playwright, Remotion's CLI and renderer, ElevenLabs, FFmpeg) and adds a project convention (paths, defaults, which compositions are videos); a command that would only forward to an upstream CLI is left out (Studio is `remotion studio`, whose entry and public dir come from `remotion.config.ts`).
 
 ## 5. Data formats (zod, JSON Schema emitted for editor autocomplete)
 
@@ -93,10 +93,11 @@ export default (
 
 ## 9. Rendering, captions, theme, review
 
-- Render: `reelvibe render [video ...] [--master]`: `remotion bundle` once, `@remotion/renderer`'s `getCompositions` to find the video versions when none is named, `remotion render` each to `out/<video>.mp4`; master: two-pass ffmpeg `loudnorm`, to `out/<video>.mastered.mp4`.
+- Render: `reelvibe render [video ...] [--master | --preview]`: `remotion bundle` once, `@remotion/renderer`'s `getCompositions` to find the video versions when none is named, `remotion render` each to `out/<video>.mp4`; master: two-pass ffmpeg `loudnorm`, to `out/<video>.mastered.mp4`. `--preview` is `--scale=0.5 --x264-preset=ultrafast` to `out/<video>.preview.mp4`, plus the timeline `calculateMetadata` worked out (each beat's start frame and line) in `out/<video>.preview.json`. It keeps Remotion's concurrency: on a film of Live components, more tabs were slower, so the project sets it (`Config.setConcurrency`).
+- Review: `reelvibe review <video>` is what an agent reads to check its own film, in place of each project's frame and contact-sheet scripts. The frames come from the film, not from a guess about it: FFmpeg's scene score on the preview (`select='gt(scene,T)'`, T 0.05 by default, the last frame of a burst under half a second, as PySceneDetect's minimum scene length), plus the first and last. Each is compared by `ssim` with the last run's still of the same frame (kept in `previous/`), so after a change `--changed` shows only what moved. Stills go twelve to a labelled sheet because an agent reads one image at a time. Chrome (Playwright) lays out the sheets because FFmpeg builds without `drawtext` (Homebrew's, Remotion's) cannot write labels. `--frame` renders exact frames full size with `renderStill` for one moment. The loop is `review --changed` after each change, `--frame` for a detail, and a full `render` only to deliver.
 - Captions: `@remotion/captions` from the take's words; WebVTT export.
 - Theme: the config's tokens go straight to snapcn's theme (`SnapCnTheme`) plus fonts; our own style system shrinks to what snapcn's theme lacks.
-- Review stills: Remotion Studio and `remotion still`; the custom contact-sheet scripts go.
+- Studio for tuning a shot by hand; `review` for checking a change.
 
 ## 10. Project layout (researched; each piece follows a named convention)
 
@@ -150,7 +151,7 @@ Ours, because nothing provides it: the step runner (webreel format on Playwright
 
 ## 12. Removed
 
-json-render; the YAML video spec, `compile` and the shot/overlay registry; the phrase matcher and number normalisation; `sized()`; render-time covers for recorded footage; estimated draft word timings; the old custom login and contact-sheet scripts; brand.json/pronunciation.json as separate files; the old `beats/<id>/record.mjs` project mode.
+json-render; the YAML video spec, `compile` and the shot/overlay registry; the phrase matcher and number normalisation; `sized()`; render-time covers for recorded footage; estimated draft word timings; the old custom login script; each project's own still and contact-sheet scripts (now `reelvibe review`); brand.json/pronunciation.json as separate files; the old `beats/<id>/record.mjs` project mode.
 
 ## 13. Scope now: minimal extendable core
 
