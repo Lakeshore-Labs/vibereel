@@ -9,9 +9,10 @@
 // animations and transitions in the project's CSS (`animation: none; transition: none` under the stage), so a frame
 // never depends on wall time.
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { useCurrentFrame, useDelayRender, useVideoConfig } from 'remotion'
+import { getInputProps, useCurrentFrame, useDelayRender, useVideoConfig } from 'remotion'
 import { CursorTrack, type CursorWaypoint } from '../components/snap-cn/cursor-track'
 import { cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
+import { rectsLog, rectsProp, type Measured, type RectsReport } from './probe'
 
 export type Target = string | ((root: HTMLElement) => Element | null | undefined)
 export type Act = {
@@ -103,6 +104,22 @@ const rectIn = (stage: HTMLElement, el: Element): Rect => {
   for (const [a, t] of undo) a.style.transform = t
   const k = s.width / stage.offsetWidth || 1
   return { x: (e.left - s.left) / k, y: (e.top - s.top) / k, w: e.width / k, h: e.height / k }
+}
+// `review --frame <n> --rects`: each selector's first match in the stage, in stage px, and how many match.
+const measure = (stage: HTMLElement, selector: string): Measured => {
+  try {
+    const all = stage.querySelectorAll(selector)
+    const el = all[0]
+    if (!el) return { selector, count: 0 }
+    const r = rectIn(stage, el)
+    return { selector, count: all.length, x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.w), h: Math.round(r.h) }
+  } catch {
+    return { selector, count: 0, error: 'not a valid selector' }
+  }
+}
+const requestedRects = (): string[] | undefined => {
+  const value = getInputProps()[rectsProp]
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : undefined
 }
 const centreIn = (stage: HTMLElement, el: Element) => {
   const r = rectIn(stage, el)
@@ -258,6 +275,11 @@ export function Live({ acts, width, height, children, idle, ready, camera = STIL
     })
     setSeen({ aims: new Map(state.aims), shots: new Map(state.shots) })
     await settle(root, idle, ready)
+    const selectors = requestedRects()
+    if (selectors) {
+      const report: RectsReport = { frame, width: root.offsetWidth, height: root.offsetHeight, rects: selectors.map((sel) => measure(root, sel)) }
+      console.log(rectsLog + JSON.stringify(report))
+    }
   }, [epoch, idle, ready, sorted, moves])
 
   useLayoutEffect(() => {
