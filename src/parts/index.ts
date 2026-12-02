@@ -8,4 +8,4 @@ export { Bleed, Lift, Marker, EndDim, type BleedProps, type BleedMove, type Lift
 export { clipsOf, clipFrames, clipsLength, recordingTime, shotFrame, type Clip } from '../clips'
 export { autoCamera, zoomTransitionMs, type AutoCameraOptions } from '../auto-camera'
 export { Cursor } from './Cursor'
-export { Live, settle, find, byText, click, dblclick, point, run, typeText, type Act, type Target, type LiveProps } from './Live'
+export { Live, settle, find, byText, click, dblclick, point, run, typeText, type Act, type Target, type LiveMove, type LiveProps } from './Live'

@@ -113,6 +113,7 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
   // The beat as voiced (or, unvoiced, as its phrases would be spoken at cue.wordSec a word): each phrase plays when
   // its cue comes (never over the last); a part with a phrase holds it plus a breath and ends `afterPhrase` after its
   // last one, unless it `keep`s (true: as designed; a number: at least that many frames, where footage finishes an action).
+  // A part the line holds past its `len` holds its last frame.
   // `beat` names the beat in errors.
   const timeline = <P extends Part>(input: P[], line: string, words?: Word[] | null, beat = 'beat'): { parts: ResolvedPart<P>[]; slices: Slice[] } => {
     const parts = input.map((part): ResolvedPart<P> => {
@@ -144,7 +145,7 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
       : cues.map((c) => ({ ...c, a: 0, b: tokens(c.say).length * cue.wordSec, words: [], est: true }))
     const slices: Slice[] = []
     let start = 0, end = 0
-    const out = parts.map((p, i) => {
+    const out = parts.map((p, i): ResolvedPart<P> => {
       let len = p.len
       const mine = ph.filter((s) => s.part === i)
       if (mine.length) {
@@ -158,7 +159,9 @@ export function createTimeline({ fps, overlap: OV, cue }: Timing) {
         if (p.keep !== true) len = Math.min(len, Math.max(spoken + sec(cue.afterPhrase), typeof p.keep === 'number' ? p.keep : 0))
       }
       start += len - OV
-      return { ...p, len }
+      // A line longer than the part holds the part's last frame: a component runs its own length (a snapcn
+      // component's natural length) and is never run past it, where it was not designed to be seen.
+      return len > p.len && p.freezeAt === undefined ? { ...p, len, freezeAt: p.len - 1 } : { ...p, len }
     })
     return { parts: out, slices }
   }

@@ -40,3 +40,14 @@ test('the evidence hold freezes the final picture without an exit across voice d
   assert.equal(timing.timeline([{ ...part, endHoldFrames: 0 }], '').parts[0].len, 24)
   assert.throws(() => timing.timeline([{ ...part, endHoldFrames: -1 }], ''), /endHoldFrames/)
 })
+
+test('a part the line outlasts holds its own last frame rather than running past its length', () => {
+  const timing = createTimeline({fps: 20, overlap: 4, cue: {lead: 0, breath: 0, afterPhrase: 0, pad: 0, wordSec: 0.3}})
+  const said = (end) => [{ text: 'Proof', type: 'word', start: 0, end }]
+  const long = timing.timeline([{ len: 24, keep: true, say: 'Proof', el: null }], 'Proof', said(3)).parts[0]
+  assert.equal(long.len, 60)
+  assert.equal(long.freezeAt, 23)
+  const short = timing.timeline([{ len: 24, keep: true, say: 'Proof', el: null }], 'Proof', said(0.5)).parts[0]
+  assert.equal(short.len, 24)
+  assert.equal(short.freezeAt, undefined)
+})
