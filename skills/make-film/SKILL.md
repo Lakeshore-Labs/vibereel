@@ -9,12 +9,24 @@ A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playw
 
 Start a project with `pnpm exec reelvibe init <dir>`. Then run `pnpm install` and `pnpm exec playwright install chrome ffmpeg` there. Run every command below from the project directory. Every reelvibe command is `pnpm reelvibe <command>`; `pnpm reelvibe` alone lists them.
 
+Work from the project directory, where `pnpm install` put the skills (`.claude/skills`, `.agents/skills`); an agent started at a parent repository's root does not see them. Load these as you reach them:
+
+| Step | Skill | reelvibe parts |
+| --- | --- | --- |
+| Record | (this one) | recording files, `login`, `record` |
+| Compose, animate | `remotion-best-practices` (it routes to `remotion-markup`, `remotion-interactivity`, …) | `beat`, `createComposition`, `Bleed`, `Lift`, `Marker`, `EndDim`, `Title`, `Headline`, `Captions`, `Live` |
+| Components | `snapcn` | `npx shadcn@latest add @snapcn/<name>` into `components/` |
+| Voice, music, sound | `text-to-speech`, `music`, `sound-effects` (`setup-api-key` for a bad key) | `voice`, `captions`, `theme.sound` |
+| Render | `remotion-render` | `render`, `master` |
+
 ## Script and storyboard
 
 1. In `script.md`, write the audience, the one-line pitch, and the story in beats. Give each beat a `Screen:` description and a `VO:` line.
 2. In `storyboard.md`, make one row per beat: Beat, Recording, Shot, Motion, Parts (`Bleed`, `Lift`, `Marker`, `EndDim`, `Title`, or a snapcn component). Get the user's review of the script and storyboard before recording.
 
 ## Record
+
+When the product's UI is React components you can import, skip recording: film the real components with `Live` (see Compose) instead.
 
 1. Write `recordings/<name>.yaml` in webreel's step vocabulary, with `url` and `waitFor`. Give a `label` to every step a video will point at.
    - Steps: `click`, `type`, `key`, `scroll`, `hover`, `moveTo`, `drag`, `select`, `wait`, `navigate`, `pause`. Targets: `text`, `selector`, `within`.
@@ -45,6 +57,7 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
   - `redact` covers or blurs rects in recording px, for anything still visible; `marks` highlights them.
 - End on evidence: `EndDim` darkens the end frame, and `Lift` floats regions of a recording frame on labelled cards.
 - To tune a shot by eye, register (from `@lakeshore-labs/reelvibe/studio`) `<BleedStudio id="tune-…" style={style} defaultProps={{ src, clips, page, camera }} />` (or `LiftStudio`) beside the compositions. Edit it in Studio's props panel, then copy the values into the beat.
+- For a product whose UI is React components, `Live` (from `@lakeshore-labs/reelvibe/parts`; `src/parts/Live.tsx` in reelvibe documents it) films them instead of a recording: import them from the product's source, replace its data layer with an in-memory fake (a webpack `NormalModuleReplacementPlugin` in `remotion.config.ts`), and drive them with acts at frames (`click`, `dblclick`, `typeText`, `point`, `run`). Freeze their CSS animations and transitions in the project's CSS.
 - Titles: `Title` and `Headline`; `*word*` accents a word. They shrink to fit by themselves.
 - Any other component is plain Remotion: `npx shadcn@latest add @snapcn/<name>` installs into `components/`. Use only names listed at <https://snapcn.dev/llms.txt>.
 - Keep the look in the config's `theme`: `mode`, `font`, `palette`, `pace`, `sound`, `cue`. Keep logos, fonts and music in `assets/`, imported from the video.

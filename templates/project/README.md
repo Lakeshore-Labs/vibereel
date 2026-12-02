@@ -2,6 +2,10 @@
 
 Made with [reelvibe](https://github.com/Lakeshore-Labs/reelvibe). `pnpm install` also installs the agent skills (make-film, Remotion, snapcn, ElevenLabs) through the skills CLI; they are recorded in `skills-lock.json`.
 
+## Start agents here
+
+Run Claude Code or Codex from this directory, not a parent: the skills are in `.claude/skills` and `.agents/skills` here, and an agent loads its project skills from the directory it starts in. If this project sits inside a repository (say `product/video`), start the agent in `product/video`, not at the repository root.
+
 ## What goes where
 
 | Path | What | In Git |
