@@ -3,7 +3,7 @@ name: film-critique
 description: The critique role of the vibereel film pipeline. Judges a cut's review sheets against the storyboard, brief and facts (never the code) by snapcn's render audit, design defaults and anti-patterns, framing, privacy and the copywriting check, and writes critique.md - defects with frame numbers and the role that owns each, or a pass. Use when make-film starts the critique stage, or when doing that stage yourself.
 ---
 
-# Critique: judge the cut
+# Critique: catch what's broken in the cut
 
 ## Objective
 
