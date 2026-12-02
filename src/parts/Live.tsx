@@ -3,12 +3,15 @@
 // host does (an upload's progress); by frame f every act at or before f has run, in order, and the frame is taken once
 // the components have settled after them. A seek backwards mounts the components again and replays, so a frame shows
 // the same thing however it is reached: in order, from the middle of a render's chunk, or scrubbed in Studio. An act
-// may aim the cursor at an element: it travels there and clicks as the act runs. Freeze the components' own CSS
+// may aim the cursor at an element: it travels there and clicks as the act runs. A camera (snapcn screen-recording's
+// moves, in the stage's px) establishes the whole UI and pushes in on the element that matters: a move may name its
+// target instead of a point, and frames that element as each frame shows it. Freeze the components' own CSS
 // animations and transitions in the project's CSS (`animation: none; transition: none` under the stage), so a frame
 // never depends on wall time.
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useCurrentFrame, useDelayRender, useVideoConfig } from 'remotion'
 import { CursorTrack, type CursorWaypoint } from '../components/snap-cn/cursor-track'
+import { cameraPoseAt, clampFocus, type CameraMove } from '../components/snap-cn/screen-recording'
 
 export type Target = string | ((root: HTMLElement) => Element | null | undefined)
 export type Act = {
@@ -82,9 +85,11 @@ export const typeText = (at: number, target: Target, value: string, every = 1.2)
   })),
 ]
 
-// Where an element's centre is in the stage's own px: measured with any 3D transform around the stage (a tilt, a
-// perspective entrance) taken off for the moment, and the 2D scale above it divided out.
-const centreIn = (stage: HTMLElement, el: Element) => {
+type Rect = { x: number; y: number; w: number; h: number }
+
+// Where an element is in the stage's own px: measured with any 3D transform around the stage (a tilt, a perspective
+// entrance) taken off for the moment, and the 2D scale above it (the film's, the camera's) divided out.
+const rectIn = (stage: HTMLElement, el: Element): Rect => {
   const undo: [HTMLElement, string][] = []
   for (let a: HTMLElement | null = stage; a; a = a.parentElement) {
     const t = a.style.transform
@@ -97,7 +102,50 @@ const centreIn = (stage: HTMLElement, el: Element) => {
   const e = el.getBoundingClientRect()
   for (const [a, t] of undo) a.style.transform = t
   const k = s.width / stage.offsetWidth || 1
-  return { x: (e.left + e.width / 2 - s.left) / k, y: (e.top + e.height / 2 - s.top) / k }
+  return { x: (e.left - s.left) / k, y: (e.top - s.top) / k, w: e.width / k, h: e.height / k }
+}
+const centreIn = (stage: HTMLElement, el: Element) => {
+  const r = rectIn(stage, el)
+  return { x: r.x + r.w / 2, y: r.y + r.h / 2 }
+}
+
+/** A camera move: snapcn screen-recording's `{ at, duration, zoom, x, y }`, with the focus in the stage's px. With
+ *  `target` (an element, or several: their union) the move frames that element: the focus is its centre and, unless
+ *  `zoom` is given, the zoom fits it with `pad` px around it. The element must be there by `at`; it is measured in
+ *  every frame, as that frame shows it, so the camera follows it as it grows or moves (and keeps its last place if it
+ *  goes). */
+export type LiveMove = {
+  at: number
+  /** Frames the move takes (default 25). */
+  duration?: number | undefined
+  zoom?: number | undefined
+  x?: number | undefined
+  y?: number | undefined
+  target?: Target | Target[] | undefined
+  /** Stage px kept around a target (default 32). */
+  pad?: number | undefined
+  /** The most a target's fit may zoom (default 2.5). */
+  maxZoom?: number | undefined
+}
+
+const PAD = 32
+const STILL: LiveMove[] = []
+const MAX_ZOOM = 2.5
+// The union of the targets' rects; undefined while one of them is missing.
+const targetRect = (root: HTMLElement, target: Target | Target[]): Rect | undefined => {
+  const els = (Array.isArray(target) ? target : [target]).map((t) => lookup(root, t))
+  const found = els.filter((e): e is Element => !!e)
+  if (found.length < els.length) return undefined
+  const rects = found.map((e) => rectIn(root, e))
+  const x = Math.min(...rects.map((r) => r.x)), y = Math.min(...rects.map((r) => r.y))
+  return { x, y, w: Math.max(...rects.map((r) => r.x + r.w)) - x, h: Math.max(...rects.map((r) => r.y + r.h)) - y }
+}
+/** The move's pose in the stage's px: its own, or its target's framing. */
+const framing = (move: LiveMove, r: Rect | undefined, width: number, height: number) => {
+  if (!r) return { zoom: move.zoom, x: move.x, y: move.y }
+  const pad = move.pad ?? PAD
+  const fit = Math.min(width / (r.w + 2 * pad), height / (r.h + 2 * pad), move.maxZoom ?? MAX_ZOOM)
+  return { zoom: move.zoom ?? Math.max(1, fit), x: move.x ?? r.x + r.w / 2, y: move.y ?? r.y + r.h / 2 }
 }
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0))
@@ -141,6 +189,8 @@ export type LiveProps = {
   idle?: () => Promise<void>
   /** Whether the stage is ready to be filmed (no skeleton, a PDF drawn): polled after each settle. */
   ready?: (root: HTMLElement) => boolean
+  /** Camera moves over the stage: establish the whole UI, push in on what matters, pull back. */
+  camera?: LiveMove[]
   /** The cursor's height in stage px; 0: no cursor. */
   cursor?: number
   /** Where the cursor enters from, in stage px. */
@@ -151,23 +201,26 @@ export type LiveProps = {
 
 type Point = { x: number; y: number }
 
-export function Live({ acts, width, height, children, idle, ready, cursor = 30, cursorFrom, className, style }: LiveProps) {
+export function Live({ acts, width, height, children, idle, ready, camera = STILL, cursor = 30, cursorFrom, className, style }: LiveProps) {
   const f = useCurrentFrame()
   const { width: W, height: H } = useVideoConfig()
   const { delayRender, continueRender, cancelRender } = useDelayRender()
   const rootRef = useRef<HTMLDivElement>(null)
   const [epoch, setEpoch] = useState(0)
   const sorted = useMemo(() => [...acts].sort((a, b) => a.at - b.at), [acts])
-  // What has run in this mount: how many acts, and the stage points their aims were measured at.
-  const done = useRef({ epoch: -1, applied: 0, aims: new Map<number, Point>() })
-  const [aims, setAims] = useState<Map<number, Point>>(new Map())
+  // What has run in this mount: how many acts, the stage points their aims were measured at, and the rects of the
+  // camera's targets.
+  const done = useRef({ epoch: -1, applied: 0, aims: new Map<number, Point>(), shots: new Map<number, Rect>() })
+  const [seen, setSeen] = useState({ aims: new Map<number, Point>(), shots: new Map<number, Rect>() })
+  const { aims, shots } = seen
+  const moves = useMemo(() => [...camera].sort((a, b) => a.at - b.at), [camera])
   const queue = useRef(Promise.resolve())
 
   const step = useCallback(async (frame: number) => {
     const root = rootRef.current
     if (!root) return
     const state = done.current
-    if (state.epoch !== epoch) Object.assign(state, { epoch, applied: 0, aims: new Map() })
+    if (state.epoch !== epoch) Object.assign(state, { epoch, applied: 0, aims: new Map(), shots: new Map() })
     await settle(root, idle, ready)
     const due = sorted.filter((a) => a.at <= frame).length
     for (let i = state.applied; i < due; i++) {
@@ -186,9 +239,21 @@ export function Live({ acts, width, height, children, idle, ready, cursor = 30, 
       const el = lookup(root, a.aim)
       if (el) state.aims.set(i, centreIn(root, el))
     })
-    setAims(new Map(state.aims))
+    // The camera's targets, measured as this frame shows them, once the stage has settled: the frame and its framing
+    // agree however the stage got here (in order, or a render starting past the move while a stream still arrives).
     await settle(root, idle, ready)
-  }, [epoch, idle, ready, sorted])
+    moves.forEach((m, j) => {
+      if (!m.target || m.at > frame) return
+      const r = targetRect(root, m.target)
+      if (r) state.shots.set(j, r)
+      else if (!state.shots.has(j)) {
+        const missing = (Array.isArray(m.target) ? m.target : [m.target]).find((t) => !lookup(root, t))
+        throw new Error(`Live: the camera's target ${typeof missing === 'string' ? missing : '(a function)'} is not there at frame ${String(m.at)}, where its move starts`)
+      }
+    })
+    setSeen({ aims: new Map(state.aims), shots: new Map(state.shots) })
+    await settle(root, idle, ready)
+  }, [epoch, idle, ready, sorted, moves])
 
   useLayoutEffect(() => {
     const state = done.current
@@ -216,17 +281,30 @@ export function Live({ acts, width, height, children, idle, ready, cursor = 30, 
     })
   }
 
+  // The camera: each move's pose in 0–1 of the stage, eased by snapcn's screen-recording. A target not yet measured
+  // is a move still to come.
+  const track: CameraMove[] = moves.flatMap((m, j) => {
+    if (m.target && !shots.has(j)) return []
+    const p = framing(m, shots.get(j), width, height)
+    return [{ at: m.at, ...(m.duration === undefined ? {} : { duration: m.duration }), zoom: p.zoom, x: p.x === undefined ? undefined : p.x / width, y: p.y === undefined ? undefined : p.y / height }]
+  })
+  const pose = cameraPoseAt(f, track)
+  const tx = (0.5 - clampFocus(pose.x, pose.zoom) * pose.zoom) * width
+  const ty = (0.5 - clampFocus(pose.y, pose.zoom) * pose.zoom) * height
+
   return (
     <div className={className} style={{ position: 'relative', width, height, overflow: 'hidden', ...style }}>
-      <div key={epoch} ref={rootRef} className="live-stage" style={{ position: 'absolute', inset: 0 }}>
-        {children}
-      </div>
-      {path.length > 1 && (
-        <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, pointerEvents: 'none', zIndex: 100 }}>
-          {/* CursorTrack rings at arrival, so each leg arrives on its act's frame. */}
-          <CursorTrack path={path} size={cursor} mode="light" />
+      <div style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: pose.zoom === 1 && !tx && !ty ? undefined : `translate(${tx}px, ${ty}px) scale(${pose.zoom})` }}>
+        <div key={epoch} ref={rootRef} className="live-stage" style={{ position: 'absolute', inset: 0 }}>
+          {children}
         </div>
-      )}
+        {path.length > 1 && (
+          <div style={{ position: 'absolute', left: 0, top: 0, width: W, height: H, pointerEvents: 'none', zIndex: 100 }}>
+            {/* CursorTrack rings at arrival, so each leg arrives on its act's frame. */}
+            <CursorTrack path={path} size={cursor / pose.zoom} mode="light" />
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -24,7 +24,7 @@ The example video from `init` shows how a film is built (snapcn title, `Live` pr
 
 The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, read [getting started](references/getting-started.md), then make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
 
-1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.2/lakeshore-labs-vibereel-0.1.2.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
+1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.3/lakeshore-labs-vibereel-0.1.3.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
 2. `cd <dir> && pnpm install`. It installs vibereel and the upstream skills.
 
 Its example renders with no app, recording or API key: `pnpm vibereel voice --draft`, then `pnpm vibereel review example`. Recording an app also needs `pnpm exec playwright install ffmpeg`. When a command stops on a missing prerequisite, it prints the fix: run it, or tell the user. Run every command from the project directory; `pnpm vibereel` alone lists them ([CLI](references/cli.md)).
@@ -44,10 +44,15 @@ Before writing anything, learn the product from what is already there: its READM
 
 ## Plan
 
-Read `.claude/skills/snapcn/SKILL.md`, then its `references/anatomy.md`, `references/archetypes/index.md` (and the archetype it routes you to) and `references/components/index.md`. Then read the film skill that matches the brief: `.claude/skills/remotion-product-demo/SKILL.md` (a walkthrough of the product), `.claude/skills/remotion-launch-video/SKILL.md` (a launch or announcement) or `.claude/skills/remotion-explainer-video/SKILL.md` (a narrated explainer). `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` cover those beats.
+Before writing the script or the storyboard, open and read these two files in full, by path (the components index is their catalogue, not a substitute for them):
 
-1. In `script.md`: the audience, the one-line pitch, and the story in beats, each with a `Screen:` and a `VO:` line. Follow the film skill's beat order and rules.
-2. In `storyboard.md`: the film skill's beat table, one row per beat: Beat, Component, Frames, Footage, Motion. Each non-product beat names one snapcn component from the index, budgeted to its natural length (the Length column). Each product beat names its vibereel footage: `Bleed` or `Lift` over a named recording, or `Live`.
+- `.claude/skills/snapcn/SKILL.md`, snapcn's umbrella skill, then its `references/anatomy.md`, `references/archetypes/index.md` (and the archetype it routes you to) and `references/components/index.md`.
+- `.claude/skills/remotion-product-demo/SKILL.md`: every vibereel film shows a product, and this is how a product beat is shot (find the one moment, push the camera in on it).
+
+Then the film skill that matches the brief, if it is not a walkthrough: `.claude/skills/remotion-launch-video/SKILL.md` (a launch or announcement) or `.claude/skills/remotion-explainer-video/SKILL.md` (a narrated explainer). `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` cover those beats.
+
+1. In `script.md`: the audience, the one-line pitch, the one moment (product-demo's step 1: the action only this product does), and the story in beats, each with a `Screen:` and a `VO:` line. Follow the film skill's beat order and rules.
+2. In `storyboard.md`: the film skill's beat table, one row per beat: Beat, Component, Frames, Footage, Motion. Each non-product beat names one snapcn component from the index, budgeted to its natural length for its content (the Length column, and the rule on the component's page). Each product beat names its vibereel footage (`Bleed` or `Lift` over a named recording, or `Live`) and, under Motion, its camera: the wide shot, the element it pushes in on, and when.
 3. Get the user's review of the script and storyboard before recording.
 
 ## Footage
@@ -66,7 +71,8 @@ Before writing Remotion code, read `.claude/skills/remotion-best-practices/SKILL
 
 - Follow snapcn's rules, from its skill and the film skill: every non-product beat is a snapcn component; never invent a component name (only names in the index install); fill props, never rewrite the component's motion; its design defaults (`references/design.md`) and `references/anti-patterns.md` apply to anything you add. Install with `npx shadcn@latest add @snapcn/<name>` (the shadcn MCP finds and shows them). Write a component yourself only when snapcn has none for the job, and say so.
 - vibereel times the film to the narration: build beats with `beat(id, title, narration[id], parts, recordings)` and register them with `createComposition`. A snapcn part runs its natural length with `keep: true`. Compose on snapcn's 1280x720 stage (`layout: { W: 1280, H: 720 }`), rendered at the config's size. The example's `video.tsx` and [composing](references/composing.md) show all of it.
-- Frame every product beat as [framing](references/framing.md) shows: the region that changes large and readable, pushed in on or lifted.
+- Place snapcn components as [composing](references/composing.md) says: the component is the part's `el`, filling the stage, with no container around it that centres, shrinks or crops it. Its framing (a word wider than the frame, chips stepping off the top, a camera flying between stations) is its design: read its page before calling it wrong, keep its stations, and fit your content to it (or pick another component).
+- Frame every product beat as [framing](references/framing.md) shows: the region that changes large and readable, pushed in on or lifted. A `Live` beat fills the stage (`width={style.layout.W} height={style.layout.H}`) and its `camera` establishes the whole UI, then pushes in on the moment that matters with a move whose `target` is that element.
 - vibereel's own `Title`, `Headline`, `Captions`, `Marker`, `Lift` and `EndDim` remain for what snapcn has no component for; a film's title and close are snapcn's.
 
 ## Voice
@@ -82,7 +88,8 @@ Read [narration](references/narration.md) and, for the paid voice's settings (mo
 Do not wait for a full render. After each change, run `pnpm vibereel review <version> --changed` and read each `out/review/<version>/sheet-N.jpg` it prints; `--frame <n> ...` renders exact frames full size. Judge every sheet by:
 
 - snapcn's render-audit and review criteria (in the film skill you read: layout, readability at 720p, pacing, brand), its design defaults (`.claude/skills/snapcn/references/design.md`) and anti-patterns (`references/anti-patterns.md`). A title, logo or text beat drawn by hand where a snapcn component fits is a defect.
-- [framing](references/framing.md): a small subject, an unframed full-screen UI or a mostly empty frame needs a push, a `Lift` or a cut.
+- [framing](references/framing.md): a small subject, an unframed full-screen UI or a mostly empty frame needs a push, a `Lift` or a cut. A product beat with no push on its moment is unfinished.
+- Placement: a snapcn component that looks oversized, cropped or off-centre is either its design (check its page and a frame of it alone) or a container you put around it, a station you skipped or content too long for it.
 - Privacy: read the visible text in every frame for names, emails, paths and hostnames; redact or re-record.
 
 For motion, timing and sound, watch `out/<version>.preview.mp4`.

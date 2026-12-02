@@ -23,7 +23,7 @@ The commands the agent runs, to try vibereel yourself. No app, no recording and 
 1. **Make a project** with the vibereel release, packed and attached to its GitHub Release (nothing to build):
 
    ```sh
-   pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.2/lakeshore-labs-vibereel-0.1.2.tgz init my-films
+   pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.3/lakeshore-labs-vibereel-0.1.3.tgz init my-films
    ```
 
 2. **Install it**. Its `package.json` depends on the same release tarball, and `pnpm install` also installs the agent skills:
@@ -54,13 +54,13 @@ Each command checks what it needs and says the fix in one line: Google Chrome (`
 
 ## Show a React product with Live
 
-When the product's UI is React, film its components instead of recording the app: the example's `tasks` beat does this with `components/task-list.tsx`. Import the product's components from its source, fake its data layer in memory, and drive them with acts at frames: `typeText`, `click`, `dblclick`, `point`, `run`. Every frame is the same however it is reached, so previews, reviews and renders agree. See `Live` under [Compose](composing.md).
+When the product's UI is React, film its components instead of recording the app: the example's `tasks` beat does this with `components/task-list.tsx`. Import the product's components from its source, fake its data layer in memory, and drive them with acts at frames: `typeText`, `click`, `dblclick`, `point`, `run`. A `camera` establishes the whole UI and pushes in on the element that matters. Every frame is the same however it is reached, so previews, reviews and renders agree. See `Live` under [Compose](composing.md).
 
 
 ## Start a project
 
 ```sh
-pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.2/lakeshore-labs-vibereel-0.1.2.tgz init my-product-videos
+pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.3/lakeshore-labs-vibereel-0.1.3.tgz init my-product-videos
 ```
 
 From a vibereel checkout (`pnpm install --frozen-lockfile && pnpm build`), `node scripts/cli.mjs init <dir>` does the same.
