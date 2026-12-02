@@ -8,10 +8,10 @@ import { z } from 'zod'
 
 const target = 'I=-16:TP=-1.5:LRA=11'
 
-// Runs the system ffmpeg and returns its stderr, where loudnorm prints its measurements.
-function ffmpeg(args: string[]) {
+// Runs the system ffmpeg and returns its stderr, where its filters (loudnorm, showinfo, ssim) print.
+export function ffmpeg(args: string[]) {
   const run = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', ...args], { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], maxBuffer: 1 << 26 })
-  if (run.error && 'code' in run.error && run.error.code === 'ENOENT') throw new Error('master needs FFmpeg on PATH.')
+  if (run.error && 'code' in run.error && run.error.code === 'ENOENT') throw new Error('reelvibe needs FFmpeg on PATH.')
   if (run.status !== 0) throw new Error(`ffmpeg failed: ${run.stderr.trim().split('\n').at(-1)}`)
   return run.stderr
 }

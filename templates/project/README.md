@@ -22,6 +22,7 @@ pnpm reelvibe login app                      # sign in once at $APP_ORIGIN (SSO 
 pnpm reelvibe record recordings/<name>.yaml  # recording files name their sign-in with auth: app
 pnpm reelvibe voice --draft                  # free macOS voice; drop --draft for ElevenLabs
 pnpm studio                                  # compose and preview (remotion studio)
+pnpm reelvibe review <video> --changed       # sheets of the frames that changed, from a fast preview render
 pnpm reelvibe render <video> --master        # out/<video>.mp4 and out/<video>.mastered.mp4
 ```
 
