@@ -11,7 +11,7 @@ A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playw
 
 Follow these in order. Do not skip ahead to writing a video.
 
-1. **Learn the product.** Read its README and docs, then its UI code (the pages and components a film would show), and open the running app or its demo with the Playwright MCP if there is one. Note what is worth showing and how the real UI can appear in the film: the choices are at the top of Record.
+1. **Learn the product.** Read its README and docs, then open its UI package: its `package.json` (what the UI is built on) and the components a film would show. Look for a way to feed those components fake data before choosing a recording: the UI library's own runtime or mock hooks (assistant-ui's `useExternalStoreRuntime` or `useLocalRuntime` with a scripted adapter, a react-query client with seeded data), or mocks and fixtures already in the repo's tests. If one exists, film the real components with `Live`; record only when none does. The choices are at the top of Record.
 2. **Write the brief** (see Brief) and show it to the user. **Stop and wait** for them to confirm or correct it. If no one can answer, end your turn with the brief: do not build a film on a brief nobody confirmed.
 3. Script and storyboard, then record or set up `Live`, compose, voice with `--draft`, and review against [framing](references/framing.md) until every beat shows the real product, framed and readable.
 4. Full render, then ask before anything that spends or publishes.
