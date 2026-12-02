@@ -127,7 +127,6 @@ export default (
     tts/pronunciation.json        # the ElevenLabs pronunciation dictionary's id, version and rules
   out/                            # renders, gitignored                               (Remotion out/)
   .gitignore, .env.example        # .env gitignored; .env.example lists ELEVENLABS_API_KEY and APP_ORIGIN
-  .mcp.json                       # the shadcn MCP (components, @snapcn) and the Playwright MCP (selectors), pinned
 ```
 The video reads only what it renders from the config (the theme and frame defaults), so the voice config and the app's origin (`$APP_ORIGIN`, in `.env`) never reach a bundle. The recorder stages its frames in the OS temp dir, never in the project. No lockfile: generated files are plain files at predictable paths, so DVC can be added later (dvc.yaml stages over these commands, dvc.lock, remote storage) without our code.
 

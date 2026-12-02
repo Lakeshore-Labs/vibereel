@@ -21,7 +21,7 @@ Each command checks what it needs (Chrome, FFmpeg, an API key) and prints the on
 
 ## Start agents here
 
-Run Claude Code or Codex from this directory, not a parent: the skills are in `.claude/skills` and `.agents/skills` here, and an agent loads its project skills and `.mcp.json` from the directory it starts in. If this project sits inside a repository (say `product/video`), start the agent in `product/video`, not at the repository root. Codex does not read `.mcp.json`: add the two servers to `~/.codex/config.toml` as `[mcp_servers.shadcn]` (`command = "npx"`, `args = ["shadcn@4.23.1", "mcp"]`) and `[mcp_servers.playwright]` (`command = "npx"`, `args = ["@playwright/mcp@0.0.86"]`).
+Agents load skills when a session starts, from the directory they start in. Install the vibereel plugin once (Claude Code: `/plugin marketplace add Lakeshore-Labs/vibereel`, then `/plugin install vibereel@vibereel`; Codex: `codex plugin marketplace add Lakeshore-Labs/vibereel`, then `codex plugin add vibereel@vibereel`): it gives every session the `make-film` skill and two MCP servers, shadcn's (find components, @snapcn included) and Playwright's (look at the app, find selectors). The other skills are this project's, in `.claude/skills` and `.agents/skills`: they load when an agent starts in this directory, not a parent (if this project sits inside a repository, say `product/video`, start the agent in `product/video`). Without the plugin, add the two servers yourself: Claude Code, `claude mcp add -s user shadcn -- npx shadcn@4.23.1 mcp` and `claude mcp add -s user playwright -- npx @playwright/mcp@0.0.86`; Codex, in `~/.codex/config.toml`, `[mcp_servers.shadcn]` (`command = "npx"`, `args = ["shadcn@4.23.1", "mcp"]`) and `[mcp_servers.playwright]` (`command = "npx"`, `args = ["@playwright/mcp@0.0.86"]`).
 
 ## What goes where
 
@@ -31,7 +31,6 @@ Run Claude Code or Codex from this directory, not a parent: the skills are in `.
 | `recordings/<name>.yaml` | what the browser does (webreel steps), `include/` for shared steps; `app.yaml` is an example | yes |
 | `videos/<slug>/video.tsx`, `narration.yaml` | the video and its narration | yes |
 | `components/`, `assets/` | project and snapcn components (`npx shadcn add @snapcn/<name>`), logo, fonts, music | yes |
-| `.mcp.json` | the shadcn MCP (find components, @snapcn included) and the Playwright MCP (look at the app, find selectors) | yes |
 | `.auth/<name>.json` | browser sign-ins (Playwright storageState) | no: holds session cookies |
 | `.vibereel/` | captures and voice takes (generated) | no |
 | `out/` | renders | no |

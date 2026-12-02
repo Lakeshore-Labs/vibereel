@@ -8,20 +8,19 @@ import { test } from 'node:test'
 const cli = path.resolve('scripts/cli.mjs')
 const vibereel = (args, cwd) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH } })
 
-test('init writes a project whose example needs no app, and its MCP servers, pinned', () => {
+test('init writes a project whose example needs no app', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'vibereel-init-'))
   try {
     const run = vibereel(['init', 'My Films'], dir)
     assert.equal(run.status, 0, run.stderr)
     const project = path.join(dir, 'My Films')
-    for (const file of ['.gitignore', '.env.example', '.mcp.json', 'components/task-list.tsx', 'videos/example/video.tsx', 'recordings/app.yaml'])
+    for (const file of ['.gitignore', '.env.example', 'components/task-list.tsx', 'videos/example/video.tsx', 'recordings/app.yaml'])
       assert.ok(existsSync(path.join(project, file)), file)
     const pkg = JSON.parse(readFileSync(path.join(project, 'package.json'), 'utf8'))
     assert.equal(pkg.name, 'my-films')
     assert.match(pkg.dependencies['@lakeshore-labs/vibereel'], /#v\d+\.\d+\.\d+$/)
-    const { mcpServers } = JSON.parse(readFileSync(path.join(project, '.mcp.json'), 'utf8'))
-    assert.deepEqual(Object.keys(mcpServers), ['shadcn', 'playwright'])
-    for (const { args } of Object.values(mcpServers)) assert.match(args[0], /@\d+\.\d+\.\d+$/)
+    // The MCP servers come with the plugin, so a project has no .mcp.json to duplicate them.
+    assert.ok(!existsSync(path.join(project, '.mcp.json')))
     // The example video records nothing: the config needs no APP_ORIGIN, and the video names no recording.
     assert.doesNotMatch(readFileSync(path.join(project, 'vibereel.config.yaml'), 'utf8'), /^\s*baseUrl:/m)
     assert.doesNotMatch(readFileSync(path.join(project, 'videos/example/video.tsx'), 'utf8'), /Bleed|recs\./)
