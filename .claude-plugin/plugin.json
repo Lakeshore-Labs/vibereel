@@ -6,5 +6,6 @@
   "author": { "name": "Lakeshore Labs", "url": "https://github.com/Lakeshore-Labs" },
   "homepage": "https://github.com/Lakeshore-Labs/vibereel",
   "repository": "https://github.com/Lakeshore-Labs/vibereel",
+  "icon": "./.github/assets/vibereel-icon.png",
   "keywords": ["video", "remotion", "playwright", "product-demo"]
 }
