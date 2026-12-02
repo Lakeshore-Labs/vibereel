@@ -1,6 +1,6 @@
 # Framing a product beat
 
-[README](../../../README.md) · [Getting started](getting-started.md) · [Composing](composing.md) · [Framing](framing.md)
+[README](../../../README.md) · [Getting started](../../make-film/references/getting-started.md) · [Composing](../../film-build/references/composing.md) · [Framing](framing.md)
 
 A product beat shows one thing changing in the product. A full-screen recording played as it was captured rarely does that: at 1080p the UI's text is small, most of the frame is chrome and empty space, and the viewer cannot tell where to look. Frame every product beat so that:
 

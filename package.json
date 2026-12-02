@@ -108,7 +108,7 @@
     "skills",
     "scripts/cli.mjs"
   ],
-  "version": "0.1.3",
+  "version": "0.2.0",
   "skills": [
     {
       "source": "coreyhaines31/marketingskills",

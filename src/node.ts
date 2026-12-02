@@ -9,6 +9,8 @@ export { login } from './node/login'
 export { render } from './node/render'
 export { changes, review } from './node/review'
 export { run as runCli } from './cli'
+// The film pipeline's roles: the plugin's agents/ and the Codex roles init writes follow them.
+export { roles } from './node/roles'
 // The schemas of the files the tools write and of recording files: the node side parses every one it reads or writes.
 export * from './node/artifacts'
 export * from './recording'

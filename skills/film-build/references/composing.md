@@ -1,6 +1,6 @@
 # Composing a video
 
-[README](../../../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
+[README](../../../README.md) · [Getting started](../../make-film/references/getting-started.md) · [Recording](../../film-footage/references/recording.md) · [Narration](../../film-finish/references/narration.md) · [Composing](composing.md) · [CLI](../../make-film/references/cli.md) · [Library](library.md)
 
 A video is a Remotion composition. The example's `video.tsx`, a snapcn title, the product filmed with `Live`, and a snapcn close:
 

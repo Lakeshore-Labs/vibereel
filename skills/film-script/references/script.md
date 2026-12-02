@@ -1,6 +1,6 @@
 # Writing the script
 
-[README](../../../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
+[README](../../../README.md) · [Getting started](../../make-film/references/getting-started.md) · [Recording](../../film-footage/references/recording.md) · [Narration](../../film-finish/references/narration.md) · [Composing](../../film-build/references/composing.md) · [CLI](../../make-film/references/cli.md) · [Library](../../film-build/references/library.md)
 
 The words of a product film are its narration (heard once, at the voice's speed, never re-read) and its on-screen copy (read in the second or two it holds). Write both in `script.md` before the storyboard. Most weak films are good motion around no story: a list of features, three cards in a row, a logo, a URL.
 
@@ -55,7 +55,7 @@ Each beat in `script.md` has a `Screen:`, a `VO:` and an `On screen:` line. Leng
 
 - **Budget words to time.** A narrator speaks about 2.5–3 words a second. Leave the hook's first second, the one moment and the end card room to breathe: a 30 s film carries about 60–80 spoken words, a 45 s one about 90–120. Count them. Then `pnpm vibereel voice --draft` measures each line's real length (it prints `.vibereel/tts/<hash8>.mp3: 4.2s`); where a line runs longer than its picture, cut words, not pauses. macOS `say` paces differently from the paid voice: measure again after it.
 - **One idea a sentence**, subject and verb first, under about 15 words. The listener cannot go back.
-- **Say it the way a person would**: contractions, plain words, no parentheses, no slashes, no "i.e.". Spell out what a voice mangles, or add it to `voice.pronunciations` ([narration](narration.md)).
+- **Say it the way a person would**: contractions, plain words, no parentheses, no slashes, no "i.e.". Spell out what a voice mangles, or add it to `voice.pronunciations` ([narration](../../film-finish/references/narration.md)).
 - **No list of three nouns.** A listener keeps one; show the others.
 - **Point of view: you, the product, you.** State the pain to the viewer, name the product for the fix, give the payoff back to the viewer ("now you'll know"). Don't open two sentences in a row with the same subject.
 - **The VO says what the picture can't**: why, so what, what changed. It never narrates the click ("now I click Run").

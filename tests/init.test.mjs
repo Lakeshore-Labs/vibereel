@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { vibereel } from './cli.mjs'
 
-const cli = path.resolve('scripts/cli.mjs')
-const vibereel = (args, cwd) => spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH } })
 
 test('init writes a project whose example needs no app', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'vibereel-init-'))
@@ -36,6 +34,27 @@ test('draft voice off macOS says what to do instead', { skip: process.platform =
   try {
     vibereel(['init', '.'], dir)
     assert.match(vibereel(['voice', '--draft'], dir).stderr, /draft voice needs macOS `say`; set ELEVENLABS_API_KEY/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('init writes the Codex film roles, each with only its own skills on', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'vibereel-roles-'))
+  try {
+    assert.equal(vibereel(['init', '.'], dir).status, 0)
+    const critique = readFileSync(path.join(dir, '.codex/agents/critique.toml'), 'utf8')
+    assert.match(critique, /^name = "critique"$/m)
+    assert.match(critique, /\$film-critique skill/)
+    // Off: the other roles' skills, the orchestrator and the upstream skills critique does not use. On: its own.
+    // Each by its project name and its plugin name.
+    for (const off of ['film-build', 'make-film', 'remotion-best-practices', 'text-to-speech', 'vibereel:film-build']) assert.match(critique, new RegExp(`name = "${off}"\\nenabled = false`))
+    for (const on of ['film-critique', 'snapcn', 'copywriting']) assert.doesNotMatch(critique, new RegExp(`name = "(vibereel:)?${on}"`))
+    // --agents writes them again in an existing project, and only there.
+    rmSync(path.join(dir, '.codex'), { recursive: true })
+    assert.equal(vibereel(['init', '--agents', '.'], dir).status, 0)
+    assert.ok(existsSync(path.join(dir, '.codex/agents/finish.toml')))
+    assert.match(vibereel(['init', '--agents', 'elsewhere'], dir).stderr, /not a vibereel project/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -1,6 +1,6 @@
 # Getting started
 
-[README](../../../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
+[README](../../../README.md) · [Getting started](getting-started.md) · [Recording](../../film-footage/references/recording.md) · [Narration](../../film-finish/references/narration.md) · [Composing](../../film-build/references/composing.md) · [CLI](cli.md) · [Library](../../film-build/references/library.md)
 
 ## Requirements
 
@@ -8,13 +8,13 @@ A Mac with Node 22.18 or newer, pnpm 10 or newer, Google Chrome and FFmpeg (`bre
 
 ## Install the plugin
 
-The plugin gives your agent the `make-film` skill and two MCP servers, shadcn's and Playwright's, in every folder.
+The plugin gives your agent the `make-film` skill, the film pipeline's role skills (`film-research`, `film-script`, `film-direct`, `film-footage`, `film-build`, `film-critique`, `film-finish`) and, in Claude Code, an agent per role, plus two MCP servers, shadcn's and Playwright's, in every folder.
 
 - Claude Code: `/plugin marketplace add Lakeshore-Labs/vibereel`, then `/plugin install vibereel@vibereel`. From a shell: `claude plugin marketplace add Lakeshore-Labs/vibereel && claude plugin install vibereel@vibereel`.
 - Codex: `codex plugin marketplace add Lakeshore-Labs/vibereel && codex plugin add vibereel@vibereel`.
-- Any other agent: `npx skills add Lakeshore-Labs/vibereel -g --skill make-film` installs the skill for your user ([skills CLI](https://www.npmjs.com/package/skills)); add the MCP servers as in [Start agents in the project](#start-agents-in-the-project).
+- Any other agent: `npx skills add Lakeshore-Labs/vibereel -g` installs the skills for your user (the agent then does each role itself, in order) ([skills CLI](https://www.npmjs.com/package/skills)); add the MCP servers as in [Start agents in the project](#start-agents-in-the-project).
 
-Then **ask your agent to make a video of your product**, from the product's folder, in a new session. `make-film` sets up a vibereel project (`vibereel init`, `pnpm install`), writes a script and storyboard for you to review, records the app or films its React components, voices the narration, checks the result as stills and renders it.
+Then **ask your agent to make a video of your product**, from the product's folder, in a new session. `make-film` sets up a vibereel project (`vibereel init`, `pnpm install`) and runs the [film pipeline](../../../docs/pipeline.md): a brief for you to confirm, a script, storyboard and style frames for you to approve, records the app or films its React components, voices the narration, checks the result as stills and renders it.
 
 ## Try it by hand (10 minutes)
 
@@ -23,7 +23,7 @@ The commands the agent runs, to try vibereel yourself. No app, no recording and 
 1. **Make a project** with the vibereel release, packed and attached to its GitHub Release (nothing to build):
 
    ```sh
-   pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.3/lakeshore-labs-vibereel-0.1.3.tgz init my-films
+   pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.0/lakeshore-labs-vibereel-0.2.0.tgz init my-films
    ```
 
 2. **Install it**. Its `package.json` depends on the same release tarball, and `pnpm install` also installs the agent skills:
@@ -49,18 +49,18 @@ Each command checks what it needs and says the fix in one line: Google Chrome (`
 1. Set `APP_ORIGIN` in `.env` (`https://app.example.com`) and uncomment `baseUrl: $APP_ORIGIN` under `defaults` in `vibereel.config.yaml`.
 2. Install Playwright's FFmpeg, which the recorder captures with: `pnpm exec playwright install ffmpeg`.
 3. If the app needs a sign-in, `pnpm vibereel login app` opens Chrome at `$APP_ORIGIN`: sign in, close the window, and add `auth: app` to the recording.
-4. Edit `recordings/app.yaml` (webreel steps; see [Record](recording.md)). The plugin's Playwright MCP lets an agent open the app and find the selectors first.
-5. `pnpm vibereel record recordings/app.yaml` writes `.vibereel/captures/app/`. A beat plays it with `<Bleed src="app" rec={recs.app} camera="auto" />`, naming `['app']` as its recordings (see [Compose](composing.md)).
+4. Edit `recordings/app.yaml` (webreel steps; see [Record](../../film-footage/references/recording.md)). The plugin's Playwright MCP lets an agent open the app and find the selectors first.
+5. `pnpm vibereel record recordings/app.yaml` writes `.vibereel/captures/app/`. A beat plays it with `<Bleed src="app" rec={recs.app} camera="auto" />`, naming `['app']` as its recordings (see [Compose](../../film-build/references/composing.md)).
 
 ## Show a React product with Live
 
-When the product's UI is React, film its components instead of recording the app: the example's `tasks` beat does this with `components/task-list.tsx`. Import the product's components from its source, fake its data layer in memory, and drive them with acts at frames: `typeText`, `click`, `dblclick`, `point`, `run`. A `camera` establishes the whole UI and pushes in on the element that matters. Every frame is the same however it is reached, so previews, reviews and renders agree. See `Live` under [Compose](composing.md).
+When the product's UI is React, film its components instead of recording the app: the example's `tasks` beat does this with `components/task-list.tsx`. Import the product's components from its source, fake its data layer in memory, and drive them with acts at frames: `typeText`, `click`, `dblclick`, `point`, `run`. A `camera` establishes the whole UI and pushes in on the element that matters. Every frame is the same however it is reached, so previews, reviews and renders agree. See `Live` under [Compose](../../film-build/references/composing.md).
 
 
 ## Start a project
 
 ```sh
-pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.3/lakeshore-labs-vibereel-0.1.3.tgz init my-product-videos
+pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.0/lakeshore-labs-vibereel-0.2.0.tgz init my-product-videos
 ```
 
 From a vibereel checkout (`pnpm install --frozen-lockfile && pnpm build`), `node scripts/cli.mjs init <dir>` does the same.
@@ -81,7 +81,8 @@ videos/example/          video.tsx and narration.yaml: snapcn title, Live beat, 
 .gitignore               node_modules/ .vibereel/ .auth/ out/ .env .env.* (but not .env.example)
 .env.example             ELEVENLABS_API_KEY, APP_ORIGIN: neither needed for the example
 README.md                what goes where, and the commands
-AGENTS.md, CLAUDE.md     for agents that start in the project: the make-film skill, its references, the review loop, ask before spending
+AGENTS.md, CLAUDE.md     for agents that start in the project: the make-film skill, the handoff files, ask before spending
+.codex/agents/<role>.toml the film pipeline's roles for Codex (init --agents writes them again)
 ```
 
 The tools generate the rest:
@@ -96,7 +97,7 @@ out/                                                  renders
 
 `.vibereel/` is Remotion's public dir, so a video reads captures and takes with `staticFile()`. Sign-ins stay out of it, so they never reach a bundle, and the app's origin is `$APP_ORIGIN` in `.env`, so it is in neither the repo nor a video. Authored files go in Git; generated ones do not.
 
-In the project, `pnpm install` also installs the agent skills: `make-film` from this package (the same skill the plugin ships), plus the Remotion, snapcn and ElevenLabs skills this package declares in its `skills` field (pinned commits). The [skills CLI](https://www.npmjs.com/package/skills) (`skills experimental_sync`) links them into `.claude/skills` and `.agents/skills` and records them in `skills-lock.json`.
+In the project, `pnpm install` also installs the agent skills: `make-film` and the `film-<role>` skills from this package (the same skills the plugin ships), plus the Remotion, snapcn and ElevenLabs skills this package declares in its `skills` field (pinned commits). The [skills CLI](https://www.npmjs.com/package/skills) (`skills experimental_sync`) links them into `.claude/skills` and `.agents/skills` and records them in `skills-lock.json`.
 
 ```sh
 pnpm install
@@ -108,6 +109,8 @@ pnpm vibereel render example
 ```
 
 ## Start agents in the project
+
+In Claude Code the plugin's agents (`vibereel:research`, `vibereel:script`, …) run the roles; in Codex the roles are the project's `.codex/agents/<role>.toml`, which Codex loads when a session starts in the project and the project is trusted (Codex asks the first time; `projects."<path>".trust_level = "trusted"` in `~/.codex/config.toml`). Without either, the agent does each role itself.
 
 An agent loads its skills and MCP servers when a session starts. The plugin ([Install the plugin](#install-the-plugin)) is installed for your user, so `make-film` and the two MCP servers are there in every folder. The other skills (Remotion, snapcn, ElevenLabs) belong to the project: `pnpm install` puts them in `.claude/skills` (Claude Code) and `.agents/skills` (Codex), pinned in `skills-lock.json`, and an agent loads them when it starts in the project directory, the one with `vibereel.config.yaml` (in `product/video`, not at the repository root above it). An agent that started elsewhere, or before `pnpm install`, reads their `SKILL.md` files when `make-film` reaches a step that needs one; a new session in the project has them all.
 
