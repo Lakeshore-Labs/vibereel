@@ -130,7 +130,7 @@ args = ["@playwright/mcp@0.0.86"]
 | `voice [video ...]` | ElevenLabs, or macOS `say` with `--draft` | each `narration.yaml` line voiced once into the shared `.vibereel/tts/`, a cost report before spending, `tts/<video>/takes.json` |
 | `captions [video ...]` | `@remotion/captions` | a `.vtt` beside each current take |
 | `render [video ...] [--master \| --preview]` | `remotion bundle`, then `remotion render` per video | every video version in `remotion.ts` when none is named (not the beats alone or Studio tuning shots), one bundle for all, `out/<video>.mp4`; `--master` masters each to `out/<video>.mastered.mp4`; `--preview` renders half size with x264's `ultrafast` preset to `out/<video>.preview.mp4`, with its timeline (each beat's start and line) in `out/<video>.preview.json` |
-| `review <video> [--changed] [--scene <0-1>]` | FFmpeg `select='gt(scene,T)'`, `ssim`; Chrome lays out the sheets | the preview (rendered first when missing or older than the project's files), its frames where the picture changes plus the first and last, to `out/review/<video>/<frame>.png`, `index.json` (frame, time, beat, line, `new`/`changed`/`same` against the last review, kept in `previous/`) and `sheet-N.jpg`, twelve labelled stills a sheet; `--changed`: only changed frames on the sheets |
+| `review <video> [--changed] [--threshold <1-255>]` | FFmpeg `mpdecimate`, `ssim`; Chrome lays out the sheets | the preview (rendered first when missing or older than the project's files), its frames where the picture has changed since the last one picked, plus the first and last, to `out/review/<video>/<frame>.png`, `index.json` (frame, time, beat, line, `new`/`changed`/`same` against the last review, kept in `previous/`) and `sheet-N.jpg`, twelve labelled stills a sheet; `--changed`: only changed frames on the sheets |
 | `review <video> --frame <n> ...` | `remotion bundle`, `@remotion/renderer` `renderStill` | exact frames, full size, from the composition, to `out/review/<video>/frames/<n>.png` |
 | `master <in.mp4> <out.mp4>` | FFmpeg `loudnorm`, two passes | -16 LUFS integrated, -1.5 dBTP, the picture copied |
 
@@ -296,14 +296,14 @@ The theme in `vibereel.config.yaml` is `createFilmStyle`'s options: `mode`, `fon
 ## Review, render and master
 
 ```sh
-pnpm vibereel review <video> [--changed] [--scene <0-1>]
+pnpm vibereel review <video> [--changed] [--threshold <1-255>]
 pnpm vibereel review <video> --frame <n> ...
 pnpm vibereel render <video> --preview
 pnpm vibereel render [video ...] [--master]
 pnpm vibereel master out/<video>.mp4 out/<video>.mastered.mp4
 ```
 
-`review` is how an agent checks its film. It reads the video's preview (`render --preview`, rendered first when it is missing or older than any file in the project outside `node_modules/` and `out/`). FFmpeg's scene score picks the frames where the picture changes, by default above 0.05 (`--scene`), keeping the last frame of a burst of motion less than half a second long, plus the first and last frame. It extracts them at the preview's size and compares each by SSIM with the last review's still of the same frame. It writes:
+`review` is how an agent checks its film. It reads the video's preview (`render --preview`, rendered first when it is missing or older than any file in the project outside `node_modules/` and `out/`). FFmpeg's `mpdecimate` picks the frames where the picture has changed since the last frame it picked, so gradual change (a crossfade, a row sliding in, a slow camera move) adds up until it counts. A frame counts when an 8×8 block differs by more than 96 a pixel on average (`--threshold`, 1–255: lower picks more frames), or a third of the blocks by 40 a pixel. It keeps the last frame of a burst of changes less than 0.4 s apart (one every 3 s through a longer burst), plus the first and last frame. It extracts them at the preview's size and compares each by SSIM with the last review's still of the same frame. It writes:
 
 - `out/review/<video>/<frame>.png`
 - `index.json`: each frame's time, beat, narration line, and `new`, `changed` or `same`
