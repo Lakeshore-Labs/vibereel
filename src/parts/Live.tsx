@@ -111,9 +111,10 @@ const centreIn = (stage: HTMLElement, el: Element) => {
 
 /** A camera move: snapcn screen-recording's `{ at, duration, zoom, x, y }`, with the focus in the stage's px. With
  *  `target` (an element, or several: their union) the move frames that element: the focus is its centre and, unless
- *  `zoom` is given, the zoom fits it with `pad` px around it. The element must be there by `at`; it is measured in
- *  every frame, as that frame shows it, so the camera follows it as it grows or moves (and keeps its last place if it
- *  goes). */
+ *  `zoom` is given, the zoom fits it with `pad` px around it. It is measured in every frame, as that frame shows it, so
+ *  the camera follows it as it grows or moves, and keeps its last place if it goes. While it has not been in the page
+ *  (a dialog not open yet, a frame rendered alone that the acts do not bring it to), the move takes `fallback`, or is
+ *  skipped and the camera holds the pose it had. */
 export type LiveMove = {
   at: number
   /** Frames the move takes (default 25). */
@@ -126,6 +127,8 @@ export type LiveMove = {
   pad?: number | undefined
   /** The most a target's fit may zoom (default 2.5). */
   maxZoom?: number | undefined
+  /** The pose, in stage px, while `target` is not in the page; without it the camera holds its last pose. */
+  fallback?: { zoom?: number | undefined; x?: number | undefined; y?: number | undefined } | undefined
 }
 
 const PAD = 32
@@ -142,7 +145,7 @@ const targetRect = (root: HTMLElement, target: Target | Target[]): Rect | undefi
 }
 /** The move's pose in the stage's px: its own, or its target's framing. */
 const framing = (move: LiveMove, r: Rect | undefined, width: number, height: number) => {
-  if (!r) return { zoom: move.zoom, x: move.x, y: move.y }
+  if (!r) return move.target ? { ...move.fallback } : { zoom: move.zoom, x: move.x, y: move.y }
   const pad = move.pad ?? PAD
   const fit = Math.min(width / (r.w + 2 * pad), height / (r.h + 2 * pad), move.maxZoom ?? MAX_ZOOM)
   return { zoom: move.zoom ?? Math.max(1, fit), x: move.x ?? r.x + r.w / 2, y: move.y ?? r.y + r.h / 2 }
@@ -210,7 +213,7 @@ export function Live({ acts, width, height, children, idle, ready, camera = STIL
   const sorted = useMemo(() => [...acts].sort((a, b) => a.at - b.at), [acts])
   // What has run in this mount: how many acts, the stage points their aims were measured at, and the rects of the
   // camera's targets.
-  const done = useRef({ epoch: -1, applied: 0, aims: new Map<number, Point>(), shots: new Map<number, Rect>() })
+  const done = useRef({ epoch: -1, applied: 0, aims: new Map<number, Point>(), shots: new Map<number, Rect>(), missed: new Set<number>() })
   const [seen, setSeen] = useState({ aims: new Map<number, Point>(), shots: new Map<number, Rect>() })
   const { aims, shots } = seen
   const moves = useMemo(() => [...camera].sort((a, b) => a.at - b.at), [camera])
@@ -220,7 +223,7 @@ export function Live({ acts, width, height, children, idle, ready, camera = STIL
     const root = rootRef.current
     if (!root) return
     const state = done.current
-    if (state.epoch !== epoch) Object.assign(state, { epoch, applied: 0, aims: new Map(), shots: new Map() })
+    if (state.epoch !== epoch) Object.assign(state, { epoch, applied: 0, aims: new Map(), shots: new Map(), missed: new Set() })
     await settle(root, idle, ready)
     const due = sorted.filter((a) => a.at <= frame).length
     for (let i = state.applied; i < due; i++) {
@@ -246,9 +249,11 @@ export function Live({ acts, width, height, children, idle, ready, camera = STIL
       if (!m.target || m.at > frame) return
       const r = targetRect(root, m.target)
       if (r) state.shots.set(j, r)
-      else if (!state.shots.has(j)) {
+      else if (!state.shots.has(j) && !state.missed.has(j)) {
+        // Not an error: the frame is still taken, with the move's fallback or the pose the camera had. Said once a mount.
+        state.missed.add(j)
         const missing = (Array.isArray(m.target) ? m.target : [m.target]).find((t) => !lookup(root, t))
-        throw new Error(`Live: the camera's target ${typeof missing === 'string' ? missing : '(a function)'} is not there at frame ${String(m.at)}, where its move starts`)
+        console.warn(`Live: the camera's target ${typeof missing === 'string' ? missing : '(a function)'} is not in the page at frame ${String(frame)} (its move starts at ${String(m.at)}): ${m.fallback ? 'using its fallback' : 'holding the last pose'}`)
       }
     })
     setSeen({ aims: new Map(state.aims), shots: new Map(state.shots) })
@@ -281,10 +286,10 @@ export function Live({ acts, width, height, children, idle, ready, camera = STIL
     })
   }
 
-  // The camera: each move's pose in 0–1 of the stage, eased by snapcn's screen-recording. A target not yet measured
-  // is a move still to come.
+  // The camera: each move's pose in 0–1 of the stage, eased by snapcn's screen-recording. A target never measured is
+  // a move still to come, or one whose element is not in the page: its fallback, or no move (the last pose holds).
   const track: CameraMove[] = moves.flatMap((m, j) => {
-    if (m.target && !shots.has(j)) return []
+    if (m.target && !shots.has(j) && !m.fallback) return []
     const p = framing(m, shots.get(j), width, height)
     return [{ at: m.at, ...(m.duration === undefined ? {} : { duration: m.duration }), zoom: p.zoom, x: p.x === undefined ? undefined : p.x / width, y: p.y === undefined ? undefined : p.y / height }]
   })
