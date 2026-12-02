@@ -1,0 +1,12 @@
+{
+  "name": "vibereel",
+  "description": "vibereel: narrated product videos of real web apps",
+  "owner": { "name": "Lakeshore Labs", "url": "https://github.com/Lakeshore-Labs" },
+  "plugins": [
+    {
+      "name": "vibereel",
+      "source": "./",
+      "description": "The make-film skill, and the shadcn and Playwright MCP servers, pinned"
+    }
+  ]
+}

@@ -7,9 +7,18 @@ description: Use when making or changing a product film with vibereel — a new 
 
 A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. The README describes every file and command; docs/design.md explains why.
 
-Start a project with `pnpm exec vibereel init <dir>` (or `node scripts/cli.mjs init <dir>` from a vibereel checkout). Then run `pnpm install` there. Its example video (`videos/example/`) renders with no app, recording or API key: `pnpm vibereel voice --draft`, then `pnpm vibereel review example`. Recording an app also needs `pnpm exec playwright install ffmpeg`. When a command stops on a missing prerequisite (Chrome, FFmpeg, a key), it prints the one-line fix: run it, or tell the user. Run every command below from the project directory. Every vibereel command is `pnpm vibereel <command>`; `pnpm vibereel` alone lists them.
+## Find or make the project
 
-Work from the project directory, where `pnpm install` put the skills (`.claude/skills`, `.agents/skills`); an agent started at a parent repository's root does not see them. Load these as you reach them:
+This skill works from any folder. The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
+
+1. `pnpm --allow-build=@lakeshore-labs/vibereel --allow-build=esbuild dlx git+https://github.com/Lakeshore-Labs/vibereel.git#v0.1.0 init <dir>` (a minute or two: it builds vibereel). The repository is private, so git needs GitHub access (`gh auth login`, then `gh auth setup-git`). In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
+2. `cd <dir> && pnpm install`. It installs vibereel and the skills below.
+
+Its example video (`videos/example/`) renders with no app, recording or API key: `pnpm vibereel voice --draft`, then `pnpm vibereel review example`. Recording an app also needs `pnpm exec playwright install ffmpeg`. When a command stops on a missing prerequisite (Chrome, FFmpeg, a key), it prints the one-line fix: run it, or tell the user. Run every command below from the project directory. Every vibereel command is `pnpm vibereel <command>`; `pnpm vibereel` alone lists them.
+
+## Skills and MCP servers
+
+`pnpm install` puts the upstream skills in the project, at `.claude/skills/<name>/SKILL.md` (and `.agents/skills/` for Codex). An agent loads skills only when its session starts, and only from the directory it starts in, so this session may not have them (it started elsewhere, or before `pnpm install`). When a step needs a skill that is not in your skill list, read `<project>/.claude/skills/<name>/SKILL.md` directly, and the files it points to. Load these as you reach them:
 
 | Step | Skill | vibereel parts |
 | --- | --- | --- |
@@ -19,7 +28,7 @@ Work from the project directory, where `pnpm install` put the skills (`.claude/s
 | Voice, music, sound | `text-to-speech`, `music`, `sound-effects` (`setup-api-key` for a bad key) | `voice`, `captions`, `theme.sound` |
 | Render | `remotion-render` | `render`, `master` |
 
-The project's `.mcp.json` adds two MCP servers (Claude Code reads it; Codex needs them in `~/.codex/config.toml`, see the project README):
+The vibereel plugin (Claude Code or Codex) adds two MCP servers, pinned. If this skill came from the skills CLI instead, the project's README.md ("Start agents here") gives their config; they load in the next session. Until then, find components in <https://snapcn.dev/llms.txt> and selectors with `pnpm exec playwright codegen <url>`.
 
 - **shadcn MCP**: to find and install components. Search it before writing a component by hand; it searches the registries in `components.json`, `@snapcn` (Remotion video components) included, and shows a component's files and its `npx shadcn@latest add @snapcn/<name>` command.
 - **Playwright MCP**: to look at the app before writing a recording. Open the page, take a snapshot, and read the roles and accessible names it shows; those are the selectors to use (`role=button[name="Run"]`). Check the page a step leads to, and what to redact. Never use it to make footage: `vibereel record` does that.

@@ -1,13 +1,14 @@
 // `vibereel init [dir]`: a project's skeleton (docs/design.md section 10), copied from templates/project: the config,
-// the Remotion entry and config, components.json, .gitignore, .env.example, .mcp.json (the shadcn and Playwright MCP
-// servers), an example video that renders with nothing set up (a title, and a React component in components/ filmed
-// with Live), an example recording of your own app, and the assets/ directory. It never overwrites a file.
+// the Remotion entry and config, components.json, .gitignore, .env.example, an example video that renders with nothing
+// set up (a title, and a React component in components/ filmed with Live), an example recording of your own app, and the
+// assets/ directory. It never overwrites a file. The MCP servers come with the vibereel plugin (.claude-plugin/), not the
+// project.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Template files whose names npm would drop or act on, and their names in a project.
-const renamed: Record<string, string> = { gitignore: '.gitignore', 'env.example': '.env.example', 'mcp.json': '.mcp.json' }
+const renamed: Record<string, string> = { gitignore: '.gitignore', 'env.example': '.env.example' }
 
 export function init(argv: string[]) {
   const [dir = '.', ...extra] = argv
@@ -25,4 +26,5 @@ export function init(argv: string[]) {
   const name = path.basename(dest).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'vibereel-project'
   writeFileSync(pkg, readFileSync(pkg, 'utf8').replace('"vibereel-project"', JSON.stringify(name)))
   console.log(`Created ${dest}. Then, in it: pnpm install, pnpm vibereel voice --draft, pnpm vibereel render --preview (see README.md).`)
+  console.log(`The skills pnpm install puts in ${dest} load when an agent starts there; the MCPs come with the vibereel plugin.`)
 }
