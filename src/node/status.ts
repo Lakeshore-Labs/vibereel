@@ -1,0 +1,113 @@
+// `vibereel status [video ...]`: where each film is in the pipeline (docs/pipeline.md), read from its handoff files'
+// headers in videos/<slug>/. Each stage's file starts with `stage` and `status`; the first stage not approved is where
+// work resumes, and a gate whose files are all ready waits for the user.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { parse } from 'yaml'
+import { z } from 'zod'
+import { projectId } from './load'
+
+const stageNames = ['research', 'script', 'direct', 'frames', 'footage', 'build', 'critique', 'finish'] as const
+type StageName = (typeof stageNames)[number]
+
+// draft: the role is working on it, or asks the user something (under `## Questions`). ready: done, waiting for whoever
+// approves it. approved: the next stages may build on it. `round` counts build and critique passes; `output` is the
+// file a stage delivered (finish: the final MP4).
+const headerSchema = z.strictObject({
+  stage: z.enum(stageNames),
+  status: z.enum(['draft', 'ready', 'approved']),
+  round: z.int().min(1).optional(),
+  output: z.string().min(1).optional(),
+})
+type Header = z.infer<typeof headerSchema>
+
+type Stage = { name: StageName, files: string[], role: string, gate?: string }
+
+// Who runs each stage, and the gate whose approval it waits for (docs/pipeline.md, The orchestrator and the gates).
+const stages: Stage[] = [
+  { name: 'research', files: ['brief.md', 'facts.md'], role: 'research', gate: 'the brief' },
+  { name: 'script', files: ['script.md'], role: 'script', gate: 'the script and storyboard' },
+  { name: 'direct', files: ['storyboard.md'], role: 'direct', gate: 'the script and storyboard' },
+  { name: 'frames', files: ['frames.md'], role: 'build (style frames)', gate: 'the script and storyboard' },
+  { name: 'footage', files: ['footage.md'], role: 'footage' },
+  { name: 'build', files: ['build.md'], role: 'build' },
+  { name: 'critique', files: ['critique.md'], role: 'critique' },
+  { name: 'finish', files: ['finish.md'], role: 'finish', gate: 'spending' },
+]
+const maxRounds = 3
+
+type FileState = { file: string, header?: Header, questions: boolean }
+
+function readHandoff(dir: string, file: string, stage: StageName): FileState {
+  const full = path.join(dir, file)
+  if (!existsSync(full)) return { file, questions: false }
+  const text = readFileSync(full, 'utf8')
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/u.exec(text)
+  if (!match) throw new Error(`${full} has no header: start it with ---, stage: ${stage}, status: draft | ready | approved, ---`)
+  const parsed = headerSchema.safeParse(parse(match[1] ?? ''))
+  if (!parsed.success) throw new Error(`${full}'s header is not valid: ${parsed.error.issues.map((i) => `${i.path.join('.') || '(top)'}: ${i.message}`).join('; ')}`)
+  if (parsed.data.stage !== stage) throw new Error(`${full} says stage: ${parsed.data.stage}; it is the ${stage} stage's file`)
+  return { file, header: parsed.data, questions: /^## Questions[ \t]*\r?\n\s*\S/mu.test(text.slice(match[0].length)) }
+}
+
+// The stage's status: its least advanced file's (missing < draft < ready < approved).
+const order = ['missing', 'draft', 'ready', 'approved'] as const
+const statusOf = (files: FileState[]) => order[Math.min(...files.map((f) => order.indexOf(f.header?.status ?? 'missing')))] ?? 'missing'
+
+// What happens next: a role to start, the orchestrator to check something, or the user to answer or approve.
+function nextStep(dir: string, state: Map<StageName, FileState[]>): string {
+  const get = (name: StageName) => state.get(name) ?? []
+  const round = (name: StageName) => get(name)[0]?.header?.round ?? 0
+  for (const stage of stages) {
+    const files = get(stage.name)
+    const status = statusOf(files)
+    const names = files.map((f) => f.file).join(', ')
+    if (status === 'missing') return `start ${stage.role}`
+    if (status === 'draft') return files.some((f) => f.questions) ? `waits for you: answer the questions in ${names}` : `${stage.role} is working on ${names} (start it again if it stopped)`
+    if (status === 'approved') {
+      if (stage.name === 'finish' && !get('finish')[0]?.header?.output) return 'start finish: the user approved spending'
+      continue
+    }
+    // ready
+    if (stage.gate) {
+      const group = stages.filter((s) => s.gate === stage.gate)
+      if (group.every((s) => ['ready', 'approved'].includes(statusOf(get(s.name))))) {
+        const waiting = group.flatMap((s) => get(s.name).filter((f) => f.header?.status === 'ready').map((f) => f.file))
+        return `waits for you: approve ${waiting.join(', ')} (the gate on ${stage.gate})`
+      }
+      continue
+    }
+    if (stage.name === 'footage') return `check ${names} and approve it`
+    if (stage.name === 'build') {
+      const critique = get('critique')[0]?.header
+      if (!critique || (critique.round ?? 0) < round('build')) return `start critique (round ${round('build') || 1})`
+      if (critique.status === 'approved') return 'critique passed: approve build.md'
+      if (round('build') >= maxRounds) return `waits for you: critique.md still lists defects after ${maxRounds} rounds`
+      return `start build to fix critique.md (round ${round('build') + 1})`
+    }
+    if (stage.name === 'critique') return round('critique') >= maxRounds ? `waits for you: critique.md still lists defects after ${maxRounds} rounds` : `start build to fix critique.md (round ${round('critique') + 1})`
+  }
+  return `done: ${get('finish')[0]?.header?.output ?? path.join(dir, 'finish.md')}`
+}
+
+export function status(argv: string[]) {
+  const videos = path.resolve('videos')
+  if (!existsSync(path.resolve('vibereel.config.yaml'))) throw new Error('No vibereel.config.yaml here: run vibereel status in the project directory.')
+  const names = argv.length ? argv.map((v) => projectId(v, 'video')) : existsSync(videos) ? readdirSync(videos, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort() : []
+  let shown = 0
+  for (const name of names) {
+    const dir = path.join(videos, name)
+    if (!existsSync(dir)) throw new Error(`No video at videos/${name}`)
+    const state = new Map(stages.map((s) => [s.name, s.files.map((f) => readHandoff(dir, f, s.name))]))
+    if (!argv.length && [...state.values()].flat().every((f) => !f.header)) continue
+    shown++
+    console.log(name)
+    for (const stage of stages) {
+      const files = state.get(stage.name) ?? []
+      const detail = files.map((f) => `${f.file} ${f.header?.status ?? 'missing'}${f.header?.round ? ` (round ${f.header.round})` : ''}${f.questions ? ', with questions' : ''}`).join(', ')
+      console.log(`  ${stage.name.padEnd(9)}${detail}`)
+    }
+    console.log(`  next:    ${nextStep(path.relative(process.cwd(), dir), state)}`)
+  }
+  if (!shown) console.log('No film in the pipeline yet: make-film starts with research, which writes videos/<slug>/brief.md and facts.md.')
+}

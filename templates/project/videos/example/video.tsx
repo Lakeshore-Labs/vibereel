@@ -48,7 +48,7 @@ const intro = beat('intro', 'Intro', narration.intro, () => [
 // Add, tick a task); the cursor travels to each act's element. Your product's own components work the same way. Live
 // fills the 1280x720 stage, and its camera (snapcn screen-recording's moves) establishes the whole UI, then pushes in
 // on the one moment that matters: here the tasks, as one is ticked. A move's `target` is an element (a selector,
-// `byText`, or several), framed with `pad` px around it (see the make-film skill's framing reference).
+// `byText`, or several), framed with `pad` px around it (see the film-critique skill's framing reference).
 const acts = [
   ...typeText(style.sec(1), 'input[aria-label="New task"]', 'Render the film'),
   click(style.sec(2.4), byText('Add', 'button')),

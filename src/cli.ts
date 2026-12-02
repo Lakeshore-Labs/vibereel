@@ -8,11 +8,14 @@ import { master } from './node/master'
 import { recordFiles } from './node/record'
 import { render } from './node/render'
 import { review } from './node/review'
+import { status } from './node/status'
 import { voice } from './node/voice'
 
 const usage = `Usage: vibereel <command> [arguments]
 
-  init [dir]                         A new project: config, Remotion entry, MCPs, an example video that needs no app
+  init [dir]                         A new project: config, Remotion entry, the Codex film roles, an example video that needs no app
+  init --agents [dir]                (Re)write the Codex film roles, .codex/agents/<role>.toml, in an existing project
+  status [video ...]                 Each film's pipeline stages from its handoff files, and what waits for you
   login <name> [url]                 Sign in in Chrome (url defaults to $APP_ORIGIN); saves .auth/<name>.json for auth: <name>
   record <recordings/name.yaml> ...  Run each recording's steps in Chrome; capture to .vibereel/captures/<name>/
   voice [video ...] [--draft]        Voice each narration line into .vibereel/tts/ (ElevenLabs, or macOS say)
@@ -34,6 +37,9 @@ async function main(argv: string[]): Promise<number> {
   switch (command) {
     case 'init':
       init(args)
+      return 0
+    case 'status':
+      status(args)
       return 0
     case 'login':
       await login(args)
