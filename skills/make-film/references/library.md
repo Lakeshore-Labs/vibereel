@@ -1,6 +1,6 @@
 # The library
 
-[README](../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
+[README](../../../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
 
 vibereel is one package, `@lakeshore-labs/vibereel`, with subpath exports. Projects made with `vibereel init` depend on it from Git.
 
