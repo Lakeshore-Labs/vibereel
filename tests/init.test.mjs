@@ -14,11 +14,11 @@ test('init writes a project whose example needs no app', () => {
     const run = vibereel(['init', 'My Films'], dir)
     assert.equal(run.status, 0, run.stderr)
     const project = path.join(dir, 'My Films')
-    for (const file of ['.gitignore', '.env.example', 'components/task-list.tsx', 'videos/example/video.tsx', 'recordings/app.yaml'])
+    for (const file of ['.gitignore', '.env.example', 'AGENTS.md', 'CLAUDE.md', 'components/task-list.tsx', 'videos/example/video.tsx', 'recordings/app.yaml'])
       assert.ok(existsSync(path.join(project, file)), file)
     const pkg = JSON.parse(readFileSync(path.join(project, 'package.json'), 'utf8'))
     assert.equal(pkg.name, 'my-films')
-    assert.match(pkg.dependencies['@lakeshore-labs/vibereel'], /#v\d+\.\d+\.\d+$/)
+    assert.match(pkg.dependencies['@lakeshore-labs/vibereel'], /\/releases\/download\/v\d+\.\d+\.\d+\/lakeshore-labs-vibereel-\d+\.\d+\.\d+\.tgz$/)
     // The MCP servers come with the plugin, so a project has no .mcp.json to duplicate them.
     assert.ok(!existsSync(path.join(project, '.mcp.json')))
     // The example video records nothing: the config needs no APP_ORIGIN, and the video names no recording.

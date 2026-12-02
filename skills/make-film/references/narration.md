@@ -1,6 +1,6 @@
 # Narration
 
-[README](../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
+[README](../../../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
 
 `videos/<slug>/narration.yaml` holds each beat's line, by beat id (`<beat>.<variant>` for a variant line):
 

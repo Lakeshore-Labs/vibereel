@@ -1,6 +1,6 @@
 # Recording
 
-[README](../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
+[README](../../../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
 
 A recording file is what Playwright opens and does while it records:
 

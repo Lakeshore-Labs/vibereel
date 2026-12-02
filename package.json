@@ -108,7 +108,7 @@
     "skills",
     "scripts/cli.mjs"
   ],
-  "version": "0.1.0",
+  "version": "0.1.1",
   "skills": [
     {
       "source": "elevenlabs/skills",

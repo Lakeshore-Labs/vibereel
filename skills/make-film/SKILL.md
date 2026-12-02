@@ -5,14 +5,16 @@ description: Use when making or changing a product film with vibereel — a new 
 
 # Make a film with vibereel
 
-A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. vibereel's docs describe every file and command (`docs/getting-started.md`, `recording.md`, `narration.md`, `composing.md`, `cli.md`, `library.md`, in this package); `docs/design.md` explains why.
+A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. The references beside this file describe every file and command: [getting started](references/getting-started.md), [recording](references/recording.md), [narration](references/narration.md), [composing](references/composing.md), [framing](references/framing.md), [CLI](references/cli.md) and [library](references/library.md). Each step below names the one to read before it: read it then, not from memory.
 
 ## Find or make the project
 
-This skill works from any folder. The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
+This skill works from any folder. The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, read [getting started](references/getting-started.md), then make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
 
-1. `pnpm --allow-build=@lakeshore-labs/vibereel --allow-build=esbuild dlx git+https://github.com/Lakeshore-Labs/vibereel.git#v0.1.0 init <dir>` (a minute or two: it builds vibereel). The repository is private, so git needs GitHub access (`gh auth login`, then `gh auth setup-git`). In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
+1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.1/lakeshore-labs-vibereel-0.1.1.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
 2. `cd <dir> && pnpm install`. It installs vibereel and the skills below.
+
+The project's `AGENTS.md` (and `CLAUDE.md`, which includes it) points agents that start there back to this skill.
 
 Its example video (`videos/example/`) renders with no app, recording or API key: `pnpm vibereel voice --draft`, then `pnpm vibereel review example`. Recording an app also needs `pnpm exec playwright install ffmpeg`. When a command stops on a missing prerequisite (Chrome, FFmpeg, a key), it prints the one-line fix: run it, or tell the user. Run every command below from the project directory. Every vibereel command is `pnpm vibereel <command>`; `pnpm vibereel` alone lists them.
 
@@ -48,7 +50,11 @@ Before writing anything, learn the product from what is already there: its READM
 
 ## Record
 
-When the product's UI is React components you can import, skip recording: film the real components with `Live` (see Compose) instead.
+Read [recording](references/recording.md) before writing a recording. Choose how to show the product, in this order:
+
+- `Live` (see Compose) when the product's UI is React components you can import and its data layer is easy to fake: no recording at all.
+- Record against the product's own replay or fake backend (a demo mode, fixtures, a mock server) when it has one.
+- Record the live app last: it needs a sign-in, real data to redact, and takes that can fail.
 
 1. Look at the page with the Playwright MCP first, to find its selectors. Then write `recordings/<name>.yaml` (start from `recordings/app.yaml`) in webreel's step vocabulary, with `url` and `waitFor`. Give a `label` to every step a video will point at.
    - Steps: `click`, `type`, `key`, `scroll`, `hover`, `moveTo`, `drag`, `select`, `wait`, `navigate`, `pause`. Targets: `text`, `selector`, `within`.
@@ -67,6 +73,8 @@ When the product's UI is React components you can import, skip recording: film t
 A recording is reusable: several videos can use it, and each beat names the recordings it uses.
 
 ## Compose
+
+Read [composing](references/composing.md) and [framing](references/framing.md) before composing; [library](references/library.md) lists the entry points to import from. Frame every product beat as framing shows: the region that changes large and readable, pushed in on or lifted, titles only to open and close.
 
 In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], parts, recordings)` and register them with `createComposition({ video: '<slug>', beats, versions, style, output })`. The example from `init` shows the whole file: a `Title` beat and a `Live` beat. Import the video's `Compositions` in `remotion.ts`.
 
@@ -87,6 +95,8 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
 
 ## Voice
 
+Read [narration](references/narration.md) before voicing.
+
 1. Write each beat's line in `videos/<slug>/narration.yaml`, keyed by beat id; a variant line is `<id>.<variant>`. In the beat, split the line into `say` phrases that cover its words in order: `say: 'whole line'`, or `say: [{ at, say }, …]` with part-relative frames. A part lasts at least as long as its phrases.
 2. Run `pnpm vibereel voice --draft` for free macOS `say` takes while timing the cut.
 3. For the paid voice:
@@ -100,10 +110,10 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
 
 ## Review
 
-Do not wait for a full render to see a change. After each change:
+Do not wait for a full render to see a change. [CLI](references/cli.md) describes `review`, `render` and `master`. After each change:
 
 1. Run `pnpm vibereel review <version> --changed`. It renders the half-size preview again if anything changed, picks the frames where the picture changes, and prints the paths of `out/review/<version>/sheet-N.jpg` with a summary (`N frames, M changed since the last review`). The first run shows every frame.
-2. Read the sheets one at a time. Each still is labelled with its frame, time, status and the line being said. Check each beat against its storyboard row: footage present, text fitting, nothing private on screen, and only the frames you meant to change marked changed. `index.json` lists every frame.
+2. Read the sheets one at a time. Each still is labelled with its frame, time, status and the line being said. Check each beat against its storyboard row: footage present, text fitting, and only the frames you meant to change marked changed. Compare each sheet against the stills in [framing](references/framing.md): a small subject, an unframed full-screen UI or a mostly empty frame needs a push, a `Lift` or a cut. Read the visible text in every frame for names, emails, paths and hostnames, and redact or re-record what should not show. `index.json` lists every frame.
 3. For a detail, run `pnpm vibereel review <version> --frame <n> ...`: exact frames, full size, in `out/review/<version>/frames/`.
 4. For motion, timing and sound, watch `out/<version>.preview.mp4`. `pnpm studio` is for tuning a shot by hand.
 

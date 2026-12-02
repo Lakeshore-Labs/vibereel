@@ -1,6 +1,6 @@
 # Getting started
 
-[README](../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
+[README](../../../README.md) · [Getting started](getting-started.md) · [Recording](recording.md) · [Narration](narration.md) · [Composing](composing.md) · [CLI](cli.md) · [Library](library.md)
 
 ## Requirements
 
@@ -20,18 +20,16 @@ Then **ask your agent to make a video of your product**, from the product's fold
 
 The commands the agent runs, to try vibereel yourself. No app, no recording and no API key: the example video is a title and a small React component, narrated with the free macOS voice.
 
-1. **Install vibereel**, pinned to a release:
+1. **Make a project** with the vibereel release, packed and attached to its GitHub Release (nothing to build):
 
    ```sh
-   git clone --branch v0.1.0 https://github.com/Lakeshore-Labs/vibereel.git
-   cd vibereel && pnpm install --frozen-lockfile && pnpm build
+   pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.1/lakeshore-labs-vibereel-0.1.1.tgz init my-films
    ```
 
-2. **Make a project** and install it. Its `package.json` depends on `git+https://github.com/Lakeshore-Labs/vibereel.git#v0.1.0`, and `pnpm install` also installs the agent skills:
+2. **Install it**. Its `package.json` depends on the same release tarball, and `pnpm install` also installs the agent skills:
 
    ```sh
-   node scripts/cli.mjs init ../my-films
-   cd ../my-films
+   cd my-films
    pnpm install
    ```
 
@@ -61,11 +59,11 @@ When the product's UI is React, film its components instead of recording the app
 
 ## Start a project
 
-[Try it by hand](#try-it-by-hand-10-minutes) installs vibereel and makes a project. From a vibereel checkout (`pnpm install --frozen-lockfile && pnpm build`):
-
 ```sh
-node scripts/cli.mjs init ../my-product-videos
+pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.1/lakeshore-labs-vibereel-0.1.1.tgz init my-product-videos
 ```
+
+From a vibereel checkout (`pnpm install --frozen-lockfile && pnpm build`), `node scripts/cli.mjs init <dir>` does the same.
 
 If vibereel is already a dependency, run `pnpm exec vibereel init [dir]`. `init` never overwrites a file. It writes:
 
@@ -82,6 +80,7 @@ videos/example/          video.tsx and narration.yaml: a title and a Live beat, 
 .gitignore               node_modules/ .vibereel/ .auth/ out/ .env .env.* (but not .env.example)
 .env.example             ELEVENLABS_API_KEY, APP_ORIGIN: neither needed for the example
 README.md                what goes where, and the commands
+AGENTS.md, CLAUDE.md     for agents that start in the project: the make-film skill, its references, the review loop, ask before spending
 ```
 
 The tools generate the rest:

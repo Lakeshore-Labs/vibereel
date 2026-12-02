@@ -18,12 +18,12 @@
 </p>
 
 <p align="center">
-  <a href="docs/getting-started.md">Getting started</a> ·
-  <a href="docs/recording.md">Recording</a> ·
-  <a href="docs/narration.md">Narration</a> ·
-  <a href="docs/composing.md">Composing</a> ·
-  <a href="docs/cli.md">CLI</a> ·
-  <a href="docs/library.md">Library</a>
+  <a href="skills/make-film/references/getting-started.md">Getting started</a> ·
+  <a href="skills/make-film/references/recording.md">Recording</a> ·
+  <a href="skills/make-film/references/narration.md">Narration</a> ·
+  <a href="skills/make-film/references/composing.md">Composing</a> ·
+  <a href="skills/make-film/references/cli.md">CLI</a> ·
+  <a href="skills/make-film/references/library.md">Library</a>
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@ claude plugin marketplace add Lakeshore-Labs/vibereel && claude plugin install v
 codex plugin marketplace add Lakeshore-Labs/vibereel && codex plugin add vibereel@vibereel
 ```
 
-Using another agent? `npx skills add Lakeshore-Labs/vibereel -g --skill make-film`, then add the [MCP servers](docs/getting-started.md#start-agents-in-the-project).
+Using another agent? `npx skills add Lakeshore-Labs/vibereel -g --skill make-film`, then add the [MCP servers](skills/make-film/references/getting-started.md#start-agents-in-the-project).
 
 **2. Ask for a film**, from your product's folder, in a new session:
 
@@ -62,7 +62,7 @@ Make a 60-second launch video of this app.
 
 The agent sets up a vibereel project, writes a script and storyboard for you to approve, records the app, voices the lines, checks the cut as stills and renders `out/<video>.mp4`.
 
-Prefer to drive it yourself? [Try it by hand in 10 minutes](docs/getting-started.md#try-it-by-hand-10-minutes): no app, no recording and no API key needed.
+Prefer to drive it yourself? [Try it by hand in 10 minutes](skills/make-film/references/getting-started.md#try-it-by-hand-10-minutes): no app, no recording and no API key needed.
 
 ## Features
 
@@ -93,12 +93,12 @@ Recordings use [webreel](https://github.com/vercel-labs/webreel)'s step vocabula
 
 ## Documentation
 
-- **[Getting started](docs/getting-started.md)**: install, try it by hand, record your own app, the project layout, agent setup
-- **[Recording](docs/recording.md)**: recording files, steps, sign-ins, redaction and expects
-- **[Narration](docs/narration.md)**: voicing lines, shared takes, pronunciations and captions
-- **[Composing](docs/composing.md)**: beats, versions and the parts (`Bleed`, `Lift`, `Live`, `Title` and more)
-- **[Command line](docs/cli.md)**: every `vibereel` command, and how review, render and master work
-- **[Library](docs/library.md)**: the package's entry points and the open source projects vibereel builds on
+- **[Getting started](skills/make-film/references/getting-started.md)**: install, try it by hand, record your own app, the project layout, agent setup
+- **[Recording](skills/make-film/references/recording.md)**: recording files, steps, sign-ins, redaction and expects
+- **[Narration](skills/make-film/references/narration.md)**: voicing lines, shared takes, pronunciations and captions
+- **[Composing](skills/make-film/references/composing.md)**: beats, versions and the parts (`Bleed`, `Lift`, `Live`, `Title` and more)
+- **[Command line](skills/make-film/references/cli.md)**: every `vibereel` command, and how review, render and master work
+- **[Library](skills/make-film/references/library.md)**: the package's entry points and the open source projects vibereel builds on
 - **[Design](docs/design.md)**: why vibereel works the way it does, and what comes next
 
 ## Contributing

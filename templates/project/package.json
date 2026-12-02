@@ -7,7 +7,7 @@
     "studio": "remotion studio"
   },
   "dependencies": {
-    "@lakeshore-labs/vibereel": "git+https://github.com/Lakeshore-Labs/vibereel.git#v0.1.0",
+    "@lakeshore-labs/vibereel": "https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.1/lakeshore-labs-vibereel-0.1.1.tgz",
     "playwright": "~1.65.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
