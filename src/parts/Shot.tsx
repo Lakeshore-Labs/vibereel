@@ -104,7 +104,7 @@ export const Shot = ({ id, rec, from, to, holdSeconds, box, tilt = [0, 0], tiltT
             )}
             {cursor && path.length > 0 && (
               <div style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', transform: `translate(${tx}%, ${ty}%) scale(${zoom})` }}>
-                <Cursor path={path} size={46} />
+                <Cursor path={path} size={style.type.sizes.cursor} />
               </div>
             )}
           </div>

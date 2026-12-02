@@ -5,46 +5,35 @@ description: Use when making or changing a product film with vibereel — a new 
 
 # Make a film with vibereel
 
-A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. The references beside this file describe every file and command: [getting started](references/getting-started.md), [recording](references/recording.md), [narration](references/narration.md), [composing](references/composing.md), [framing](references/framing.md), [CLI](references/cli.md) and [library](references/library.md). Each step below names the one to read before it: read it then, not from memory.
+A vibereel film is built with snapcn's components and Remotion, following their own skills. vibereel adds what they lack: footage of the real product (recordings with redaction, or its React components filmed with `Live`), narration timed to the picture, and review sheets. Every beat that is not the product is a snapcn component; every product beat is vibereel footage.
+
+A project holds recordings (`recordings/<name>.yaml`) and videos (`videos/<slug>/video.tsx`, with `narration.yaml` beside it). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. Each step below names what to read before it: read it then, not from memory.
 
 ## Order of work
 
 Follow these in order. Do not skip ahead to writing a video.
 
-1. **Learn the product.** Read its README and docs, then open its UI package: its `package.json` (what the UI is built on) and the components a film would show. Look for a way to feed those components fake data before choosing a recording: the UI library's own runtime or mock hooks (assistant-ui's `useExternalStoreRuntime` or `useLocalRuntime` with a scripted adapter, a react-query client with seeded data), or mocks and fixtures already in the repo's tests. If one exists, film the real components with `Live`; record only when none does. The choices are at the top of Record.
+1. **Learn the product.** Read its README and docs, then open its UI package: its `package.json` (what the UI is built on) and the components a film would show. Look for a way to feed those components fake data before choosing a recording: the UI library's own runtime or mock hooks (assistant-ui's `useExternalStoreRuntime` or `useLocalRuntime` with a scripted adapter, a react-query client with seeded data), or mocks and fixtures already in the repo's tests. If one exists, film the real components with `Live`; record only when none does (see Footage).
 2. **Write the brief** (see Brief) and show it to the user. **Stop and wait** for them to confirm or correct it. If no one can answer, end your turn with the brief: do not build a film on a brief nobody confirmed.
-3. Script and storyboard, then record or set up `Live`, compose, voice with `--draft`, and review against [framing](references/framing.md) until every beat shows the real product, framed and readable.
+3. Plan, then footage, compose, voice with `--draft`, and review, until every beat shows the real product, framed and readable, and every other beat is a snapcn component.
 4. Full render, then ask before anything that spends or publishes.
 
-The example video from `init` is a smoke test that the tools work. Do not build the film by editing it: replace it.
+The example video from `init` shows how a film is built (snapcn title, `Live` product beat, snapcn close). It is a smoke test that the tools work: do not build the film by editing it, replace it.
 
 ## Find or make the project
 
-This skill works from any folder. The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, read [getting started](references/getting-started.md), then make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
+The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, read [getting started](references/getting-started.md), then make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
 
-1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.1/lakeshore-labs-vibereel-0.1.1.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
-2. `cd <dir> && pnpm install`. It installs vibereel and the skills below.
+1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.2/lakeshore-labs-vibereel-0.1.2.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
+2. `cd <dir> && pnpm install`. It installs vibereel and the upstream skills.
 
-The project's `AGENTS.md` (and `CLAUDE.md`, which includes it) points agents that start there back to this skill.
+Its example renders with no app, recording or API key: `pnpm vibereel voice --draft`, then `pnpm vibereel review example`. Recording an app also needs `pnpm exec playwright install ffmpeg`. When a command stops on a missing prerequisite, it prints the fix: run it, or tell the user. Run every command from the project directory; `pnpm vibereel` alone lists them ([CLI](references/cli.md)).
 
-Its example video (`videos/example/`) renders with no app, recording or API key: `pnpm vibereel voice --draft`, then `pnpm vibereel review example`. Recording an app also needs `pnpm exec playwright install ffmpeg`. When a command stops on a missing prerequisite (Chrome, FFmpeg, a key), it prints the one-line fix: run it, or tell the user. Run every command below from the project directory. Every vibereel command is `pnpm vibereel <command>`; `pnpm vibereel` alone lists them.
+## The upstream skills
 
-## Skills and MCP servers
+`pnpm install` puts snapcn's, Remotion's and ElevenLabs' skills in the project at `.claude/skills/<name>/` (`.agents/skills/` for Codex). An agent loads skills only from the directory its session started in, so yours may not be loaded. **Open these files directly** at the step that names them, with the files they point to; do not work from memory of them. Paths below are relative to the project.
 
-`pnpm install` puts the upstream skills in the project, at `.claude/skills/<name>/SKILL.md` (and `.agents/skills/` for Codex). An agent loads skills only when its session starts, and only from the directory it starts in, so this session may not have them (it started elsewhere, or before `pnpm install`). When a step needs a skill that is not in your skill list, read `<project>/.claude/skills/<name>/SKILL.md` directly, and the files it points to. Load these as you reach them:
-
-| Step | Skill | vibereel parts |
-| --- | --- | --- |
-| Record | (this one) | recording files, `login`, `record` |
-| Compose, animate | `remotion-best-practices` (it routes to `remotion-markup`, `remotion-interactivity`, …) | `beat`, `createComposition`, `Bleed`, `Lift`, `Marker`, `EndDim`, `Title`, `Headline`, `Captions`, `Live` |
-| Components | `snapcn` | `npx shadcn@latest add @snapcn/<name>` into `components/` |
-| Voice, music, sound | `text-to-speech`, `music`, `sound-effects` (`setup-api-key` for a bad key) | `voice`, `captions`, `theme.sound` |
-| Render | `remotion-render` | `render`, `master` |
-
-The vibereel plugin (Claude Code or Codex) adds two MCP servers, pinned. If this skill came from the skills CLI instead, the project's README.md ("Start agents here") gives their config; they load in the next session. Until then, find components in <https://snapcn.dev/llms.txt> and selectors with `pnpm exec playwright codegen <url>`.
-
-- **shadcn MCP**: to find and install components. Search it before writing a component by hand; it searches the registries in `components.json`, `@snapcn` (Remotion video components) included, and shows a component's files and its `npx shadcn@latest add @snapcn/<name>` command.
-- **Playwright MCP**: to look at the app before writing a recording. Open the page, take a snapshot, and read the roles and accessible names it shows; those are the selectors to use (`role=button[name="Run"]`). Check the page a step leads to, and what to redact. Never use it to make footage: `vibereel record` does that.
+The vibereel plugin adds two MCP servers: shadcn's (search and install components, `@snapcn` included) and Playwright's (look at the app and find selectors before recording; never to make footage). Without them, [getting started](references/getting-started.md) gives their config; meanwhile use `.claude/skills/snapcn/references/components/index.md` and `pnpm exec playwright codegen <url>`.
 
 ## Brief
 
@@ -53,81 +42,51 @@ Before writing anything, learn the product from what is already there: its READM
 1. Show the user the drafted brief and ask them to confirm or correct it, in one message. Ask only what the repository cannot tell you: which environment or account to record, its sign-in, and whether to spend on voice or music. Never ask what the product's own docs answer.
 2. Always ask before spending ElevenLabs credits (`voice` without `--draft`, music), recording a signed-in app, or pushing or publishing anything.
 
-## Script and storyboard
+## Plan
 
-1. In `script.md`, write the audience, the one-line pitch, and the story in beats. Give each beat a `Screen:` description and a `VO:` line.
-2. In `storyboard.md`, make one row per beat: Beat, Recording, Shot, Motion, Parts (`Bleed`, `Lift`, `Marker`, `EndDim`, `Title`, or a snapcn component). Get the user's review of the script and storyboard before recording.
+Read `.claude/skills/snapcn/SKILL.md`, then its `references/anatomy.md`, `references/archetypes/index.md` (and the archetype it routes you to) and `references/components/index.md`. Then read the film skill that matches the brief: `.claude/skills/remotion-product-demo/SKILL.md` (a walkthrough of the product), `.claude/skills/remotion-launch-video/SKILL.md` (a launch or announcement) or `.claude/skills/remotion-explainer-video/SKILL.md` (a narrated explainer). `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` cover those beats.
 
-## Record
+1. In `script.md`: the audience, the one-line pitch, and the story in beats, each with a `Screen:` and a `VO:` line. Follow the film skill's beat order and rules.
+2. In `storyboard.md`: the film skill's beat table, one row per beat: Beat, Component, Frames, Footage, Motion. Each non-product beat names one snapcn component from the index, budgeted to its natural length (the Length column). Each product beat names its vibereel footage: `Bleed` or `Lift` over a named recording, or `Live`.
+3. Get the user's review of the script and storyboard before recording.
 
-Read [recording](references/recording.md) before writing a recording. Choose how to show the product, in this order:
+## Footage
 
-- `Live` (see Compose) when the product's UI is React components you can import and its data layer is easy to fake: no recording at all.
-- Record against the product's own replay or fake backend (a demo mode, fixtures, a mock server) when it has one.
-- Record the live app last: it needs a sign-in, real data to redact, and takes that can fail.
+Footage is vibereel's job. Read [recording](references/recording.md) and [framing](references/framing.md). Choose, in this order: `Live` when the product's UI is React components whose data layer is easy to fake (no recording); a recording against the product's own demo mode or fake backend; the live app last (a sign-in, real data to redact, takes that can fail).
 
-1. Look at the page with the Playwright MCP first, to find its selectors. Then write `recordings/<name>.yaml` (start from `recordings/app.yaml`) in webreel's step vocabulary, with `url` and `waitFor`. Give a `label` to every step a video will point at.
-   - Steps: `click`, `type`, `key`, `scroll`, `hover`, `moveTo`, `drag`, `select`, `wait`, `navigate`, `pause`. Targets: `text`, `selector`, `within`.
-   - A selector is a Playwright selector. Prefer roles and accessible names, such as `role=button[name="Run"]`.
-   - Hold each state long enough to read it: a labelled `pause` of 1.5–3 s.
-   - Put steps several recordings share in `recordings/include/*.yaml` (`{ steps: [...] }`) and list them under `include`.
-   - The yaml-language-server comment at the top gives autocomplete and checks the file.
-2. For a page that only updates on reload, use `{ action: wait, text: Succeeded, reload: 10000, timeout: 600000 }`. To fail a take that missed the data the storyboard needs, add `expect: [{ label, text | selector, count? }]`. The results land in `events.json`.
-3. Privacy comes first. List every element that shows a name, email, account id or hostname under `redact: [{ selector }]`. Every match is masked in every frame, so the footage never holds it. Check the footage anyway.
-4. For a logged-in app, run `pnpm vibereel login <app> [url]` (the url defaults to `$APP_ORIGIN`), sign in, and close the browser. It saves `.auth/<app>.json`. Then add `auth: <app>` to the recording. Each take starts in a fresh session: add steps that dismiss first-visit tips and banners and set remembered UI state (zoom, panels) before the first labelled step, and run `login` again when a take lands on a login page. Relative urls resolve against the recording's `baseUrl`, then `HOST_ORIGIN`, then the config's `defaults.baseUrl` (`$APP_ORIGIN`: set `APP_ORIGIN` in `.env`, never in a committed file).
-5. Run `pnpm vibereel record recordings/<name>.yaml`. It writes `.vibereel/captures/<name>/raw.mp4` and `events.json`, with each step's start, end and target rect.
-   - `HEADED=1` shows the browser.
-   - A failed take leaves `failed.json` with the command to run again, and the video refuses to render until the take is redone.
-6. Review the take: open it in Studio, or extract stills at the labelled times with FFmpeg. Check each state is readable and nothing private shows. Re-record a take that shows a spinner, an error, a login page or the wrong result.
+1. Look at the page with the Playwright MCP first, for its selectors (roles and accessible names: `role=button[name="Run"]`). Write `recordings/<name>.yaml` (start from `recordings/app.yaml`) in webreel's steps, with a `label` on every step a beat points at and a labelled `pause` of 1.5–3 s on every state to read.
+2. Privacy first: list every element that shows a name, email, account id or hostname under `redact`, then check the footage anyway. A signed-in app needs `pnpm vibereel login <app>` and `auth: <app>`.
+3. `pnpm vibereel record recordings/<name>.yaml` writes `.vibereel/captures/<name>/raw.mp4` and `events.json`. Check the take; re-record one that shows a spinner, an error, a login page or the wrong result.
 
-A recording is reusable: several videos can use it, and each beat names the recordings it uses.
+How this maps onto snapcn's product-demo skill: its `public/recording.mp4` is `staticFile('captures/<name>/raw.mp4')` here (the public dir is `.vibereel/`). `Bleed` *is* its `screen-recording` (camera) and `cursor-track` (clicks), with the camera and clicks computed from the recording's `events.json`. Use `Bleed`, or snapcn's `screen-recording`, `laptop-frame` or `cursor-track` directly with that `src` when the storyboard calls for their shot.
 
 ## Compose
 
-Read [composing](references/composing.md) and [framing](references/framing.md) before composing; [library](references/library.md) lists the entry points to import from. Frame every product beat as framing shows: the region that changes large and readable, pushed in on or lifted, titles only to open and close.
+Before writing Remotion code, read `.claude/skills/remotion-best-practices/SKILL.md` and the rules it routes to (`remotion-markup`, `remotion-interactivity`, and for captions or transitions the files those name). Then read [composing](references/composing.md) and [library](references/library.md).
 
-In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], parts, recordings)` and register them with `createComposition({ video: '<slug>', beats, versions, style, output })`. The example from `init` shows the whole file: a `Title` beat and a `Live` beat. Import the video's `Compositions` in `remotion.ts`.
-
-- A part is `{ len, el, say?, keep?, enter?, exit?, caption? }`. `len` is in frames: use `style.sec(s)`.
-- Full-frame footage is `Bleed`, with `src` the recording name and `rec` its events (`recs[name]`):
-  - `clips: [[from, to], …]` skips dead time; the last clip holds.
-  - `page` crops, and `fill` continues a short page.
-  - `camera: [{ at, zoom, x, y, duration }]` pushes in on a recording point at a part frame. Use `style.atRec(from, rec)` for a label's time, and `shotFrame(clips, style.FPS, t)` inside clips.
-  - Establish the whole screen before an eased push. For a first cut, use `camera="auto"`.
-  - `redact` covers or blurs rects in recording px, for anything still visible; `marks` highlights them.
-- End on evidence: `EndDim` darkens the end frame, and `Lift` floats regions of a recording frame on labelled cards.
-- To tune a shot by eye, register (from `@lakeshore-labs/vibereel/studio`) `<BleedStudio id="tune-…" style={style} defaultProps={{ src, clips, page, camera }} />` (or `LiftStudio`) beside the compositions. Edit it in Studio's props panel, then copy the values into the beat.
-- For a product whose UI is React components, `Live` (from `@lakeshore-labs/vibereel/parts`; `src/parts/Live.tsx` in vibereel documents it) films them instead of a recording: import them from the product's source, replace its data layer with an in-memory fake (a webpack `NormalModuleReplacementPlugin` in `remotion.config.ts`), and drive them with acts at frames (`click`, `dblclick`, `typeText`, `point`, `run`). Freeze their CSS animations and transitions in the project's CSS.
-- Titles: `Title` and `Headline`; `*word*` accents a word. They shrink to fit by themselves.
-- Any other component is plain Remotion: find it with the shadcn MCP (or <https://snapcn.dev/llms.txt>), and `npx shadcn@latest add @snapcn/<name>` installs it into `components/`. Use only names the registry lists.
-- Keep the look in the config's `theme`: `mode`, `font`, `palette`, `pace`, `sound`, `cue`. Keep logos, fonts and music in `assets/`, imported from the video.
-- A version is an audience's list of beats (`{ tour: ['intro', 'ask:short'] }`, where `ask:short` plays beat `ask` with the variant line `short`, given as `beat(…, recordings, { short: narration['ask.short'] })`). Every beat also renders alone as `<slug>-beat-<id>`.
+- Follow snapcn's rules, from its skill and the film skill: every non-product beat is a snapcn component; never invent a component name (only names in the index install); fill props, never rewrite the component's motion; its design defaults (`references/design.md`) and `references/anti-patterns.md` apply to anything you add. Install with `npx shadcn@latest add @snapcn/<name>` (the shadcn MCP finds and shows them). Write a component yourself only when snapcn has none for the job, and say so.
+- vibereel times the film to the narration: build beats with `beat(id, title, narration[id], parts, recordings)` and register them with `createComposition`. A snapcn part runs its natural length with `keep: true`. Compose on snapcn's 1280x720 stage (`layout: { W: 1280, H: 720 }`), rendered at the config's size. The example's `video.tsx` and [composing](references/composing.md) show all of it.
+- Frame every product beat as [framing](references/framing.md) shows: the region that changes large and readable, pushed in on or lifted.
+- vibereel's own `Title`, `Headline`, `Captions`, `Marker`, `Lift` and `EndDim` remain for what snapcn has no component for; a film's title and close are snapcn's.
 
 ## Voice
 
-Read [narration](references/narration.md) before voicing.
+Read [narration](references/narration.md) and, for the paid voice's settings (model, stability, similarity), `.claude/skills/text-to-speech/SKILL.md`. Music and sound: `.claude/skills/music/SKILL.md`, `.claude/skills/sound-effects/SKILL.md`; a bad key: `.claude/skills/setup-api-key/SKILL.md`.
 
-1. Write each beat's line in `videos/<slug>/narration.yaml`, keyed by beat id; a variant line is `<id>.<variant>`. In the beat, split the line into `say` phrases that cover its words in order: `say: 'whole line'`, or `say: [{ at, say }, …]` with part-relative frames. A part lasts at least as long as its phrases.
-2. Run `pnpm vibereel voice --draft` for free macOS `say` takes while timing the cut.
-3. For the paid voice:
-   - Set `voice` in the config and `ELEVENLABS_API_KEY` in `.env`.
-   - Run `pnpm vibereel voice --preflight` (0 credits), then `pnpm vibereel voice [slug]`.
-   - Each line is voiced once into `.vibereel/tts/<hash8>.mp3/.json`, and `tts/<slug>/takes.json` names the take the video plays. An unchanged line is reused, also by every other video that says it, so re-running or adding an audience cut costs nothing for the lines it shares.
-   - If the voice mispronounces a word, add `voice.pronunciations: [{ string_to_replace, alias }]` and run it again; only the lines with that word are re-voiced.
-   - To recover a lost MP3 for 0 credits, run `pnpm vibereel voice --restore <slug>/<key>`.
-4. A phrase the take does not say fails the render, naming the beat and the phrase. Fix the phrase, or re-voice the line.
-5. For WebVTT files, run `pnpm vibereel captions [slug]`. Each file is written beside its take, with times in seconds of that take.
+1. Write each beat's line in `videos/<slug>/narration.yaml`, keyed by beat id. In the beat, `say` phrases cover the line's words in order.
+2. `pnpm vibereel voice --draft` for free macOS `say` takes while timing the cut.
+3. The paid voice, after the user agrees: `pnpm vibereel voice --preflight` (0 credits), then `pnpm vibereel voice [slug]`. Unchanged lines are never voiced again.
 
 ## Review
 
-Do not wait for a full render to see a change. [CLI](references/cli.md) describes `review`, `render` and `master`. After each change:
+Do not wait for a full render. After each change, run `pnpm vibereel review <version> --changed` and read each `out/review/<version>/sheet-N.jpg` it prints; `--frame <n> ...` renders exact frames full size. Judge every sheet by:
 
-1. Run `pnpm vibereel review <version> --changed`. It renders the half-size preview again if anything changed, picks the frames where the picture changes, and prints the paths of `out/review/<version>/sheet-N.jpg` with a summary (`N frames, M changed since the last review`). The first run shows every frame.
-2. Read the sheets one at a time. Each still is labelled with its frame, time, status and the line being said. Check each beat against its storyboard row: footage present, text fitting, and only the frames you meant to change marked changed. Compare each sheet against the stills in [framing](references/framing.md): a small subject, an unframed full-screen UI or a mostly empty frame needs a push, a `Lift` or a cut. Read the visible text in every frame for names, emails, paths and hostnames, and redact or re-record what should not show. `index.json` lists every frame.
-3. For a detail, run `pnpm vibereel review <version> --frame <n> ...`: exact frames, full size, in `out/review/<version>/frames/`.
-4. For motion, timing and sound, watch `out/<version>.preview.mp4`. `pnpm studio` is for tuning a shot by hand.
+- snapcn's render-audit and review criteria (in the film skill you read: layout, readability at 720p, pacing, brand), its design defaults (`.claude/skills/snapcn/references/design.md`) and anti-patterns (`references/anti-patterns.md`). A title, logo or text beat drawn by hand where a snapcn component fits is a defect.
+- [framing](references/framing.md): a small subject, an unframed full-screen UI or a mostly empty frame needs a push, a `Lift` or a cut.
+- Privacy: read the visible text in every frame for names, emails, paths and hostnames; redact or re-record.
+
+For motion, timing and sound, watch `out/<version>.preview.mp4`.
 
 ## Render and deliver
 
-1. Render in full only at the end: `pnpm vibereel render <version>` (to `out/<version>.mp4`; with no version named, every version in `remotion.ts`).
-2. Master for -16 LUFS and -1.5 dBTP: render with `--master` (writes `out/<version>.mastered.mp4`), or run `pnpm vibereel master <in.mp4> <out.mp4>`. Heed its warning if the mix needs evening out (`theme.sound.music`, `ducked`).
+Render in full only at the end: `pnpm vibereel render <version>` (`--master` for -16 LUFS, -1.5 dBTP). Before rendering music or the paid voice, or publishing, ask.

@@ -4,7 +4,7 @@ Made with [vibereel](https://github.com/Lakeshore-Labs/vibereel). `pnpm install`
 
 ## Quickstart
 
-You need macOS, Node 22.18 or newer, pnpm 10 or newer, Google Chrome and FFmpeg (`brew install ffmpeg`). The example video (`videos/example/`: a title, then `components/task-list.tsx` filmed with `Live`) needs no app, no recording and no API key.
+You need macOS, Node 22.18 or newer, pnpm 10 or newer, Google Chrome and FFmpeg (`brew install ffmpeg`). The example video (`videos/example/`: snapcn's `announce-title`, then `components/task-list.tsx` filmed with `Live`, then snapcn's `wordmark-cut`) needs no app, no recording and no API key.
 
 ```sh
 pnpm install
@@ -30,7 +30,7 @@ Agents load skills when a session starts, from the directory they start in. Inst
 | `vibereel.config.yaml` | theme, voice, defaults; `$VAR` from `.env` | yes |
 | `recordings/<name>.yaml` | what the browser does (webreel steps), `include/` for shared steps; `app.yaml` is an example | yes |
 | `videos/<slug>/video.tsx`, `narration.yaml` | the video and its narration | yes |
-| `components/`, `assets/` | project and snapcn components (`npx shadcn add @snapcn/<name>`), logo, fonts, music | yes |
+| `components/`, `lib/`, `assets/` | project and snapcn components (`npx shadcn@latest add @snapcn/<name>`: `components/snap-cn/`, their core in `lib/snap-cn-ui/`), logo, fonts, music | yes |
 | `.auth/<name>.json` | browser sign-ins (Playwright storageState) | no: holds session cookies |
 | `.vibereel/` | captures and voice takes (generated) | no |
 | `out/` | renders | no |

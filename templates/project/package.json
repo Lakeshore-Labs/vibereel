@@ -7,7 +7,9 @@
     "studio": "remotion studio"
   },
   "dependencies": {
-    "@lakeshore-labs/vibereel": "https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.1/lakeshore-labs-vibereel-0.1.1.tgz",
+    "@lakeshore-labs/vibereel": "https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.2/lakeshore-labs-vibereel-0.1.2.tgz",
+    "@remotion/google-fonts": "4.0.535",
+    "culori": "^4.0.2",
     "playwright": "~1.65.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -16,9 +18,10 @@
   },
   "devDependencies": {
     "@remotion/cli": "4.0.535",
+    "@types/culori": "^4.0.1",
     "@types/react": "^19.3.0",
-    "typescript": "~6.0.3",
-    "skills": "1.9.1"
+    "skills": "1.9.1",
+    "typescript": "~6.0.3"
   },
   "engines": {
     "node": ">=22.18.0",

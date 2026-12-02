@@ -7,7 +7,8 @@ import { clamp, useFilmStyle } from './style'
 
 
 // How a part looks `q` of the way (0 → 1) through arriving (`dir` 1) or leaving (`dir` -1).
-const look = (kind: Kind, q: number, dir: 1 | -1): CSSProperties => {
+// Distances are 1920x1080 px, times `u` (the style's unit) on another stage.
+const look = (kind: Kind, q: number, dir: 1 | -1, u: number): CSSProperties => {
   const o = 1 - q
   switch (kind) {
     case 'zoom':
@@ -15,17 +16,17 @@ const look = (kind: Kind, q: number, dir: 1 | -1): CSSProperties => {
         ? { transform: `scale(${1 + 0.5 * q * q})`, opacity: 1 - q, filter: `blur(${q * 10}px)` }
         : { transform: `scale(${0.9 + 0.1 * (1 - o * o)})`, opacity: q, filter: `blur(${o * 8}px)` }
     case 'whip':
-      return { transform: `translateX(${dir < 0 ? -q * 900 : o * 900}px)`, opacity: dir < 0 ? 1 - q : q, filter: `blur(${(dir < 0 ? q : o) * 12}px)` }
+      return { transform: `translateX(${dir < 0 ? -q * 900 * u : o * 900 * u}px)`, opacity: dir < 0 ? 1 - q : q, filter: `blur(${(dir < 0 ? q : o) * 12}px)` }
     case 'rise':
       return dir < 0
-        ? { transform: `translateY(${-q * 160}px)`, opacity: 1 - q }
-        : { transform: `perspective(1600px) translateY(${o * 200}px) rotateX(${o * 12}deg)`, opacity: q }
+        ? { transform: `translateY(${-q * 160 * u}px)`, opacity: 1 - q }
+        : { transform: `perspective(1600px) translateY(${o * 200 * u}px) rotateX(${o * 12}deg)`, opacity: q }
     case 'collapse':
       return dir < 0
         ? { transform: `scale(${1 - 0.4 * q})`, opacity: 1 - q, filter: `blur(${q * 4}px)` }
         : { transform: `scale(${1.2 - 0.2 * q})`, opacity: q, filter: `blur(${o * 8}px)` }
     case 'drop':
-      return dir < 0 ? { transform: `translateY(${q * 240}px)`, opacity: 1 - q } : { transform: `translateY(${-o * 240}px)`, opacity: q }
+      return dir < 0 ? { transform: `translateY(${q * 240 * u}px)`, opacity: 1 - q } : { transform: `translateY(${-o * 240 * u}px)`, opacity: q }
     case 'fade':
       return { opacity: dir < 0 ? 1 - q : q }
     case 'cut':
@@ -38,12 +39,12 @@ const look = (kind: Kind, q: number, dir: 1 | -1): CSSProperties => {
 // A part arriving over its first OV frames and leaving over its last.
 export const Transit = ({ len, enter = 'fade', exit = 'fade', origin, children }: { len: number; enter?: Kind | undefined; exit?: Kind | undefined; origin?: string | undefined; children: ReactNode }) => {
   const f = useCurrentFrame()
-  const { motion } = useFilmStyle()
+  const { motion, unit } = useFilmStyle()
   const OV = motion.OV
   if (!OV) return <AbsoluteFill>{children}</AbsoluteFill>
   const inQ = motion.ease(interpolate(f, [0, OV], [0, 1], clamp))
   const outQ = motion.ease(interpolate(f, [len - OV, len], [0, 1], clamp))
-  const style = outQ > 0 ? look(exit, outQ, -1) : inQ < 1 ? look(enter, inQ, 1) : {}
+  const style = outQ > 0 ? look(exit, outQ, -1, unit) : inQ < 1 ? look(enter, inQ, 1, unit) : {}
   return <AbsoluteFill style={{ ...style, transformOrigin: origin ?? '50% 50%' }}>{children}</AbsoluteFill>
 }
 

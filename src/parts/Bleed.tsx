@@ -49,7 +49,7 @@ export type BleedProps = z.infer<typeof bleedSchema> & { rec?: Recorded | undefi
 
 export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale = 1, fill, camera = [], redact, marks = [], cursor = true, background = '#000', children }: BleedProps) => {
   const style = useFilmStyle()
-  const { color, hold, layout: { W, H } } = style
+  const { color, hold, layout: { W, H }, type } = style
   const f = useCurrentFrame()
   const { fps, width: cw, height: ch } = useVideoConfig()
   const clips = clipsOf(rec, given, from, to)
@@ -100,7 +100,7 @@ export const Bleed = ({ src, rec, clips: given, from, to, page: pageRect, scale 
         {/* CursorTrack places its path in the composition's px; draw it at that size and scale it to the frame. */}
         {path.length > 0 && (
           <div style={{ position: 'absolute', left: 0, top: 0, width: cw, height: ch, transformOrigin: '0 0', transform: `scale(${W / cw}, ${H / ch})` }}>
-            <Cursor path={path} size={(46 * cw) / W} />
+            <Cursor path={path} size={(type.sizes.cursor * cw) / W} />
           </div>
         )}
       </div>
@@ -113,10 +113,11 @@ export type LiftProps = Omit<z.infer<typeof liftSchema>, 'label'> & { label?: Re
 
 // One or several regions of a recording's frame lifted out onto a labelled card: evidence for an end frame.
 export const Lift = ({ src, t, pieces: given, box, rec, scale = 1, label, at = 0, ring = true, redact, rise = [0, 60], background }: LiftProps) => {
-  const { color, font, layout: { W, H }, motion, radius, shadow } = useFilmStyle()
+  const { color, font, layout: { W, H }, motion, radius, shadow, type } = useFilmStyle()
   const f = useCurrentFrame()
   const { fps } = useVideoConfig()
   if (f < at) return null
+  const ls = type.sizes.label
   const pieces = Array.isArray(given) ? given : [given]
   const space = spaceOf(rec, scale, W, H)
   const s = spring({ frame: f - at, fps, config: motion.spring })
@@ -126,8 +127,8 @@ export const Lift = ({ src, t, pieces: given, box, rec, scale = 1, label, at = 0
   return (
     <div style={{ position: 'absolute', left: box.x, top: box.y, width: box.w + pad * 2, opacity: Math.min(1, s * 1.8),
       transform: `translate(${(1 - s) * rise[0]}px, ${(1 - s) * rise[1]}px) scale(${0.92 + 0.08 * s})` }}>
-      {label && <div style={{ display: 'inline-block', fontFamily: font.display, fontWeight: 600, fontSize: 24, letterSpacing: '-0.01em', color: color.ink, background: color.paper,
-        padding: '6px 16px', whiteSpace: 'nowrap', borderRadius: radius.window, marginBottom: 14, boxShadow: shadow.card }}>{label}</div>}
+      {label && <div style={{ display: 'inline-block', fontFamily: font.display, fontWeight: 600, fontSize: ls, letterSpacing: '-0.01em', color: color.ink, background: color.paper,
+        padding: `${ls / 4}px ${ls * 2 / 3}px`, whiteSpace: 'nowrap', borderRadius: radius.window, marginBottom: ls * 7 / 12, boxShadow: shadow.card }}>{label}</div>}
       <div style={{ position: 'relative', width: box.w + pad * 2, height: ph * k + pad * 2, overflow: 'hidden', borderRadius: radius.window, background: background ?? color.surface,
         boxShadow: shadow.window, outline: ring ? `3px solid ${color.accent}` : undefined, outlineOffset: 4 }}>
         <div style={{ position: 'absolute', left: pad, top: pad, width: pw, height: ph, transform: `scale(${k})`, transformOrigin: '0 0' }}>
