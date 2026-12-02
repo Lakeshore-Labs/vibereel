@@ -11,7 +11,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { feedbackEntries, feedbackHeader, type Edit } from '../board'
-import { boardData } from './board-data'
+import { boardData, studio } from './board-data'
 import { projectId } from './load'
 
 const usage = 'Usage: vibereel board [video] [--port <n>] | vibereel board [video] --snapshot <out.html>'
@@ -112,6 +112,13 @@ function serve(project: string, video: string, port: number) {
     }
     if (req.method === 'GET' && url.pathname === '/api/board') {
       send(res, 200, 'application/json', JSON.stringify(data()))
+      return
+    }
+    if (req.method === 'GET' && url.pathname === '/api/studio') {
+      // Whether Remotion Studio answers, for the page to say how to start it when it does not.
+      fetch(studio, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false).then((running) => {
+        send(res, 200, 'application/json', JSON.stringify({ running }))
+      }, () => undefined)
       return
     }
     if (req.method === 'GET' && url.pathname === '/api/events') {

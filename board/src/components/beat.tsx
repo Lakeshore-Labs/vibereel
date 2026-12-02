@@ -1,13 +1,12 @@
-import { ArrowUpRightIcon } from "lucide-react"
 import type { Beat } from "../../../src/board"
-import { Button } from "@/components/ui/button"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { ReviewText } from "@/components/review-text"
 import { StillPanel, type Panel } from "@/components/stills"
+import { StudioButton } from "@/components/studio"
 import { beatName, timecode } from "@/lib/format"
 
 // One beat: its words on the left, its pictures on the right; the cut (or the newest picture there is) large.
-export function BeatSection({ beat, number, fps, live }: { beat: Beat; number: number; fps: number; live: boolean }) {
+export function BeatSection({ beat, number, fps }: { beat: Beat; number: number; fps: number }) {
   const label = beatName(beat.id)
   const panels: Panel[] = [
     { part: "cut" as const, label: "Cut", stills: beat.cut },
@@ -32,19 +31,6 @@ export function BeatSection({ beat, number, fps, live }: { beat: Beat; number: n
             {timecode(beat.start)}
             {beat.end !== undefined && <>&ndash;{timecode(beat.end)}</>}
           </span>
-        )}
-        {live && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto text-muted-foreground"
-            nativeButton={false}
-            render={<a href={beat.studio} target="_blank" rel="noreferrer" />}
-          >
-            Tune in Studio
-            <ArrowUpRightIcon data-icon="inline-end" aria-hidden="true" />
-            <span className="sr-only"> (opens in a new tab)</span>
-          </Button>
         )}
       </header>
 
@@ -81,6 +67,10 @@ export function BeatSection({ beat, number, fps, live }: { beat: Beat; number: n
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md bg-muted/60 py-2 pr-2 pl-3">
+            <p className="text-muted-foreground type-small">Play this beat frame by frame in Remotion Studio</p>
+            <StudioButton href={beat.studio} what={`the ${label} beat`} className="bg-background" />
+          </div>
           {main ? (
             <>
               <StillPanel key={`${beat.id}-${main.part}`} beat={beat.id} beatLabel={label} panel={main} fps={fps} primary />

@@ -61,6 +61,7 @@ test('board reads the film into one page: brief, beats, stills, where it stands'
     assert.ok(hook.cut[0].src.startsWith('data:image/'))
     assert.deepEqual([end.start, end.end, end.cut.map((s) => s.frame)], [3, 5, [95, 149]])
     assert.equal(end.studio, 'http://localhost:3000/launch-beat-end')
+    assert.equal(board.studio, 'http://localhost:3000/launch')
     // Script, storyboard and style frames wait on the user together.
     assert.equal(board.standing.line, 'Waiting on you: approve the script, the storyboard and the style frames.')
     assert.equal(board.standing.detail, 'Approved so far: the brief.')
@@ -104,6 +105,7 @@ test('board Send appends edits and notes to feedback.md, for the role that owns 
     const data = await (await fetch(`${base}/api/board`)).json()
     assert.match(data.beats[0].cut[0].src, /^\/file\/out\/review\/launch\/0\.png\?v=/u)
     assert.equal((await fetch(`${base}/file/videos/launch/brief.md`)).status, 404)
+    assert.equal(typeof (await (await fetch(`${base}/api/studio`)).json()).running, 'boolean')
     const range = await fetch(`${base}/file/out/launch.mp4`, { headers: { range: 'bytes=1-2' } })
     assert.deepEqual([range.status, await range.text()], [206, 'p4'])
 

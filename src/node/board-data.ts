@@ -230,6 +230,9 @@ function standing(dir: string): { standing: Board['standing']; finish?: string; 
   return { standing: { line, ...(detail && { detail }), finished: false }, ...(reopened && { reopened }) }
 }
 
+// Where `pnpm studio` (remotion studio) serves the film's compositions.
+export const studio = 'http://localhost:3000'
+
 // The newest MP4 of the film in out/: the final film when finish delivered it and it is the newest.
 function newestFilm(project: string, video: string, finish: string | undefined) {
   const out = path.join(project, 'out')
@@ -287,7 +290,7 @@ export function boardData(project: string, video: string, src: (file: string) =>
       storyboard: styles.map(still),
       take: takes.length ? batch(takes).map(still) : [],
       cut: inBeat.length ? batch(inBeat).map(still) : [],
-      studio: `http://localhost:3000/${video}-beat-${id}`,
+      studio: `${studio}/${video}-beat-${id}`,
     }
   })
 
@@ -302,6 +305,7 @@ export function boardData(project: string, video: string, src: (file: string) =>
     fps,
     ...brief(dir),
     beats,
+    studio: `${studio}/${video}`,
     standing: outdated ? { ...where.standing, detail: [where.standing.detail, `The cut below was made before ${where.reopened?.name ?? 'this step'} changed.`].filter(Boolean).join(' ') } : where.standing,
     ...(film && { film: { ...film, src: src(film.path) } }),
     open: [...feedback.matchAll(/^- Status:\s*open\b/gmu)].length,

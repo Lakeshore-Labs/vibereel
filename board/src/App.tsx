@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CameraIcon, ListIcon, MoonIcon, RotateCwIcon, SunIcon } from "lucide-react"
+import { CameraIcon, ClapperboardIcon, ListIcon, MoonIcon, RotateCwIcon, SunIcon } from "lucide-react"
 import type { Board } from "../../src/board"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,7 @@ import { Contents } from "@/components/nav"
 import { ReviewText } from "@/components/review-text"
 import { SendChanges } from "@/components/send"
 import { Film, Standing } from "@/components/standing"
+import { StudioButton, useStudioRunning } from "@/components/studio"
 import { useTheme } from "@/components/theme-provider"
 import { useBoard } from "@/lib/data"
 import { EditsProvider, useEdits } from "@/lib/edits"
@@ -52,6 +53,7 @@ function BoardPage({ board }: { board: Board }) {
   const { changes } = useEdits()
   const pending = Object.keys(changes).length
   const [navOpen, setNavOpen] = React.useState(false)
+  const studioRunning = useStudioRunning(!snapshot)
 
   // Changes not sent are kept in this browser, but a warning before leaving says they have not gone anywhere.
   React.useEffect(() => {
@@ -93,6 +95,7 @@ function BoardPage({ board }: { board: Board }) {
             <span className="hidden font-normal text-muted-foreground type-small sm:inline">Review board</span>
           </h1>
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+            <StudioButton href={board.studio} what="the film" short />
             <ThemeToggle />
             <SendChanges video={board.video} snapshot={snapshot} />
           </div>
@@ -110,10 +113,24 @@ function BoardPage({ board }: { board: Board }) {
               <CameraIcon aria-hidden="true" />
               <AlertTitle>Snapshot from {when(board.snapshot)}, sending is off</AlertTitle>
               <AlertDescription>
-                Edits and notes work here but stay in this browser. To send them, open the live board:{" "}
-                <code translate="no" className="rounded-sm bg-muted px-1 py-0.5 text-[0.85em]">
-                  vibereel board {board.video}
-                </code>
+                <p>
+                  Edits and notes work here but stay in this browser. To send them, open the live board: <Code>vibereel board {board.video}</Code>
+                </p>
+                <p>
+                  Open in Studio works on a computer where Remotion Studio is running: <Code>pnpm studio</Code> in the film&rsquo;s project.
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
+          {studioRunning === false && (
+            <Alert className="mt-6">
+              <ClapperboardIcon aria-hidden="true" />
+              <AlertTitle>Remotion Studio isn&rsquo;t running</AlertTitle>
+              <AlertDescription>
+                <p>
+                  To open the film or a beat in Studio, run <Code>pnpm studio</Code> in the film&rsquo;s project, then use Open in Studio. This note goes
+                  once Studio is up.
+                </p>
               </AlertDescription>
             </Alert>
           )}
@@ -166,7 +183,7 @@ function BoardPage({ board }: { board: Board }) {
             {board.beats.length ? (
               <div className="divide-y">
                 {board.beats.map((b, i) => (
-                  <BeatSection key={b.id} beat={b} number={i + 1} fps={board.fps} live={!snapshot} />
+                  <BeatSection key={b.id} beat={b} number={i + 1} fps={board.fps} />
                 ))}
               </div>
             ) : (
@@ -178,6 +195,12 @@ function BoardPage({ board }: { board: Board }) {
     </>
   )
 }
+
+const Code = ({ children }: { children: React.ReactNode }) => (
+  <code translate="no" className="rounded-sm bg-muted px-1 py-0.5 text-[0.85em] whitespace-nowrap">
+    {children}
+  </code>
+)
 
 function ThemeToggle() {
   const { theme, setTheme } = useTheme()

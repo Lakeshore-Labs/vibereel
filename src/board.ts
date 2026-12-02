@@ -30,6 +30,8 @@ export type Board = {
   fields: BriefField[]
   tables: BriefTable[]
   beats: Beat[]
+  // The film in Remotion Studio; each beat has its own (Beat.studio).
+  studio: string
   // Where the film stands, in one line from the handoff files ("Waiting on you: approve the storyboard."), with what is
   // approved so far; finished when every step is.
   standing: { line: string; detail?: string; finished: boolean }
