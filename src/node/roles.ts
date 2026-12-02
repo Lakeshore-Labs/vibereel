@@ -65,7 +65,7 @@ const toml = (value: string) => JSON.stringify(value)
 // A Codex role file: the role's skill does the work, and every other vibereel skill is off for it.
 export function codexRole(role: Role, all = projectSkills()): string {
   const on = new Set([...role.skills, ...role.reads])
-  const instructions = `You are the ${role.name} role of a vibereel film. Use the $film-${role.name} skill (.agents/skills/film-${role.name}/SKILL.md): read it first and follow it. Work from the input paths in your task. Never ask the user anything: write questions into your file with status: draft. End with the path of the file you wrote and a one-line status.`
+  const instructions = `You are the ${role.name} role of a vibereel film. Use the $film-${role.name} skill (.agents/skills/film-${role.name}/SKILL.md): read it first and follow it. Read only the input paths in your task, the files they name and your skills; anything else you need is a question in your file. Never ask the user anything: write questions into your file with status: draft. End with the path of the file you wrote and a one-line status.`
   return [
     `# Written by vibereel init --agents: the ${role.name} role of the film pipeline. make-film starts it with spawn_agent.`,
     `name = ${toml(role.name)}`,
