@@ -21,7 +21,7 @@ Footage is vibereel's job: the real product, for every product beat in the story
 
 ## Tools and skills
 
-[recording](references/recording.md), this skill's reference; the `Live` part in [composing](../film-build/references/composing.md#vibereels-parts); [framing](../film-critique/references/framing.md). The Playwright MCP (to look at the page, never to make footage), `pnpm vibereel record` and `login`. Headers and decisions: [handoff files](../make-film/references/handoff.md).
+[recording](references/recording.md), this skill's reference; the `Live` part in [composing](../film-build/references/composing.md#vibereels-parts) (its cursor, acts, and checking a beat); `pnpm vibereel review --frame <n> --rects` and `--beat <id>` ([CLI](../make-film/references/cli.md)); [framing](../film-critique/references/framing.md). The Playwright MCP (to look at the page, never to make footage), `pnpm vibereel record` and `login`. Headers and decisions: [handoff files](../make-film/references/handoff.md).
 
 ## Boundaries
 
@@ -38,7 +38,11 @@ Footage is vibereel's job: the real product, for every product beat in the story
 
 Choose, in this order:
 
-1. `Live` when the product's UI is React components whose data layer is easy to fake: import them from the product's source into the project's `components/`, fake their data in memory (the brief names how), and check each one renders with its fake data and shows the state each beat needs.
+1. `Live` when the product's UI is React components whose data layer is easy to fake: import them from the product's source into the project's `components/`, fake their data in memory (the brief names how), and check each one renders with its fake data and shows the state each beat needs. The rules, in [composing](../film-build/references/composing.md#vibereels-parts):
+   - The cursor appears only for acts that aim (`click`, `dblclick`, `typeText`, `point`); it travels to the element's centre and arrives on the act's frame; `point` rests without a click; `cursor={0}` hides it.
+   - Acts must be safe to re-run in order from the start (a seek or a render tab replays them all at once), and must not undo each other.
+   - State that defines a shot (who is signed in, which page) comes from the frame (`useCurrentFrame()`, or a prop like `signInAt`), not from an act.
+   - Check each Live beat in order (`pnpm exec remotion render <video> out/check.mp4 --frames=<a>-<b> --concurrency=1`) and frame by frame (`pnpm vibereel review <video> --frame <n> --rects "<selector>,..."`): the same frame must look the same both ways. Never add probes or debug outlines to see the page; `--rects` prints where elements are.
 2. A recording against the product's own demo mode or fake backend.
 3. The live app last.
 

@@ -48,3 +48,4 @@ Make exactly what the storyboard says, with snapcn's components, vibereel's foot
 - vibereel's own `Title`, `Headline`, `Captions`, `Marker`, `Lift` and `EndDim` only for what snapcn has no component for; a film's title and close are snapcn's.
 - Style frames: build only the beats under the storyboard's `## Style frames` (a product beat with a still or its `Live` component, as far as footage exists), then `pnpm vibereel review <version> --frame <n> ...` for each.
 - The film: `pnpm vibereel voice --draft`, then `pnpm vibereel review <version>` (`--changed` after a fix).
+- One beat: `pnpm vibereel review <version> --beat <id>` renders and reviews only its frames; `--frame <n> --rects "<selector>,..."` shows where a Live beat's elements are at a frame. Use them instead of `remotion render --frames`, throw-away probes or debug outlines; check a Live beat in order and frame by frame as [composing](references/composing.md#vibereels-parts) says.
