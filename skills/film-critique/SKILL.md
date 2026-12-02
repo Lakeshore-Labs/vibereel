@@ -53,4 +53,5 @@ Read each `sheet-N.jpg`; where a still is too small to judge, open its frame, `o
 - **Placement**: a snapcn component that looks oversized, cropped or off-centre is either its design (check its page) or a container around it, a skipped station, or content too long for it.
 - **Claims**: every number, name and claim on screen or in the VO is in `facts.md`.
 - **Copy**: the copywriting check; on-screen copy never repeats the VO.
+- **Understanding**: as a viewer new to the product, can you say what it is, why you would want it, and how to start? A gap is a defect for `script` (or `direct` if no shot shows it). Features named by how they work instead of what they do for the viewer are a copy defect.
 - **Privacy**: read the visible text in every frame for names, emails, paths and hostnames.
