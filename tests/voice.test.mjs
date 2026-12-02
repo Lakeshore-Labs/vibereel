@@ -24,7 +24,7 @@ test('a line two videos say is one take, adopted from a take made per video; wit
   const { log: print } = console
   console.log = (line) => log.push(line)
   try {
-    await assert.rejects(voice([]), /^Error: 1 line to voice \(~21 credits\)\. Set ELEVENLABS_API_KEY/)
+    await assert.rejects(voice([]), /^Error: 1 line to voice \(~21 credits\)\. ELEVENLABS_API_KEY is not set: add it to \.env/)
   } finally {
     console.log = print
   }

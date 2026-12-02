@@ -12,7 +12,7 @@ import { voice } from './node/voice'
 
 const usage = `Usage: vibereel <command> [arguments]
 
-  init [dir]                         A new project: config, Remotion entry, an example recording and video
+  init [dir]                         A new project: config, Remotion entry, MCPs, an example video that needs no app
   login <name> [url]                 Sign in in Chrome (url defaults to $APP_ORIGIN); saves .auth/<name>.json for auth: <name>
   record <recordings/name.yaml> ...  Run each recording's steps in Chrome; capture to .vibereel/captures/<name>/
   voice [video ...] [--draft]        Voice each narration line into .vibereel/tts/ (ElevenLabs, or macOS say)
@@ -36,7 +36,7 @@ async function main(argv: string[]): Promise<number> {
       init(args)
       return 0
     case 'login':
-      login(args)
+      await login(args)
       return 0
     case 'record':
       return await recordFiles(args) ? 0 : 1

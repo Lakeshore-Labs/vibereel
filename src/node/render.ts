@@ -14,6 +14,7 @@ import { z } from 'zod'
 import type { Props } from '../film'
 import { projectId } from './load'
 import { master } from './master'
+import { needTools } from './prereq'
 
 // The project's Remotion CLI (@remotion/cli, a project dependency), run with the given arguments.
 function remotion(args: string[]) {
@@ -50,6 +51,7 @@ export async function render(args: string[]) {
   const previewed = args.includes('--preview')
   const named = args.filter((a) => a !== '--master' && a !== '--preview')
   if (named.some((a) => a.startsWith('-')) || (mastered && previewed)) throw new Error('Usage: vibereel render [video ...] [--master | --preview]')
+  if (mastered) needTools('ffmpeg')
   await withBundle(async (bundle) => {
     const videos = named.length ? named.map((v) => projectId(v, 'video'))
       : (await getCompositions(bundle, { logLevel: 'error' })).filter((c) => c.defaultProps.version === c.id).map((c) => c.id)

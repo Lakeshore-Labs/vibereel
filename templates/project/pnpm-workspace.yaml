@@ -2,3 +2,4 @@ packages:
   - '.'
 onlyBuiltDependencies:
   - '@lakeshore-labs/vibereel'
+  - esbuild

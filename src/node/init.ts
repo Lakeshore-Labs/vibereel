@@ -1,12 +1,13 @@
 // `vibereel init [dir]`: a project's skeleton (docs/design.md section 10), copied from templates/project: the config,
-// the Remotion entry and config, components.json, .gitignore, .env.example, an example recording and video, and the
-// assets/ and components/ directories. It never overwrites a file.
+// the Remotion entry and config, components.json, .gitignore, .env.example, .mcp.json (the shadcn and Playwright MCP
+// servers), an example video that renders with nothing set up (a title, and a React component in components/ filmed
+// with Live), an example recording of your own app, and the assets/ directory. It never overwrites a file.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Template files whose names npm would drop or act on, and their names in a project.
-const renamed: Record<string, string> = { gitignore: '.gitignore', 'env.example': '.env.example' }
+const renamed: Record<string, string> = { gitignore: '.gitignore', 'env.example': '.env.example', 'mcp.json': '.mcp.json' }
 
 export function init(argv: string[]) {
   const [dir = '.', ...extra] = argv
@@ -19,9 +20,9 @@ export function init(argv: string[]) {
   const taken = files.map(target).filter((f) => existsSync(f))
   if (taken.length) throw new Error(`${dest} already has ${taken.map((f) => path.relative(dest, f)).join(', ')}. Choose a new directory.`)
   for (const file of files) cpSync(path.join(template, file), target(file))
-  for (const empty of ['assets', 'components']) mkdirSync(path.join(dest, empty), { recursive: true })
+  for (const empty of ['assets']) mkdirSync(path.join(dest, empty), { recursive: true })
   const pkg = path.join(dest, 'package.json')
   const name = path.basename(dest).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'vibereel-project'
   writeFileSync(pkg, readFileSync(pkg, 'utf8').replace('"vibereel-project"', JSON.stringify(name)))
-  console.log(`Created ${dest}. Then: pnpm install, npx playwright install chrome (if Google Chrome is not installed), pnpm vibereel record recordings/example.yaml, pnpm studio.`)
+  console.log(`Created ${dest}. Then, in it: pnpm install, pnpm vibereel voice --draft, pnpm vibereel render --preview (see README.md).`)
 }

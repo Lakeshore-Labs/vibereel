@@ -12,5 +12,5 @@
     "hooks": "@/components/hooks"
   },
   "iconLibrary": "lucide",
-  "registries": {}
+  "registries": { "@snapcn": "https://snapcn.dev/r/{name}.json" }
 }

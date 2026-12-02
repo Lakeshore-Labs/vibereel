@@ -11,9 +11,51 @@ vibereel makes narrated product videos of real web apps. Playwright runs a recor
 
 Every file has a zod schema. The tools parse each file they read or write, and a bad file is named with its issue. A video reads the files the tools wrote as their types, and parses the config and narration with zod/mini, so a Player bundles no full zod.
 
+## Quickstart (10 minutes, on a Mac)
+
+You need GitHub access to Lakeshore-Labs/vibereel (a private repo), Node 22.18 or newer, pnpm 10 or newer, Google Chrome and FFmpeg (`brew install ffmpeg`, which includes `ffprobe`). No app, no recording and no API key: the example video is a title and a small React component, narrated with the free macOS voice.
+
+1. **Install vibereel**, pinned to a release. Let git fetch the private repo over HTTPS with your GitHub login, once (`gh auth login`, then `gh auth setup-git`), then:
+
+   ```sh
+   git clone --branch v0.1.0 https://github.com/Lakeshore-Labs/vibereel.git
+   cd vibereel && pnpm install --frozen-lockfile && pnpm build
+   ```
+
+2. **Make a project** and install it. Its `package.json` depends on `git+https://github.com/Lakeshore-Labs/vibereel.git#v0.1.0`, and `pnpm install` also installs the agent skills:
+
+   ```sh
+   node scripts/cli.mjs init ../my-films
+   cd ../my-films
+   pnpm install
+   ```
+
+3. **Narrate** the example with the free draft voice (macOS `say`): `pnpm vibereel voice --draft`.
+4. **Look** at it in Remotion Studio: `pnpm studio`, then open the `example` composition at the address it prints.
+5. **Render a preview**, half size and fast: `pnpm vibereel render example --preview` writes `out/example.preview.mp4`. The first render downloads Remotion's headless browser.
+6. **Review** it as stills: `pnpm vibereel review example` prints `out/review/example/sheet-1.jpg`, the frames where the picture changes, each labelled with its time and line.
+7. **Edit**: change the title in `videos/example/video.tsx` or a line in `videos/example/narration.yaml` (then `pnpm vibereel voice --draft` again), and run `pnpm vibereel review example --changed` to see only what changed.
+8. **Render** the final film: `pnpm vibereel render example` writes `out/example.mp4`.
+
+To have an agent make films, start Claude Code or Codex **in the project directory** (`my-films`), where the skills and `.mcp.json` are, and ask for the film: the `make-film` skill takes it from script to render. For the real voice, put `ELEVENLABS_API_KEY` in `.env` (copy `.env.example`) and run `pnpm vibereel voice` without `--draft`.
+
+Each command checks what it needs and says the fix in one line: Google Chrome (`pnpm exec playwright install chrome`), Playwright's FFmpeg for `record` (`pnpm exec playwright install ffmpeg`), FFmpeg on PATH for `voice --draft`, `review`, `record` and `master`, Node and pnpm versions (`engines`), `ELEVENLABS_API_KEY` for `voice` without `--draft`, and macOS for `--draft`.
+
+### Record your own app
+
+1. Set `APP_ORIGIN` in `.env` (`https://app.example.com`) and uncomment `baseUrl: $APP_ORIGIN` under `defaults` in `vibereel.config.yaml`.
+2. Install Playwright's FFmpeg, which the recorder captures with: `pnpm exec playwright install ffmpeg`.
+3. If the app needs a sign-in, `pnpm vibereel login app` opens Chrome at `$APP_ORIGIN`: sign in, close the window, and add `auth: app` to the recording.
+4. Edit `recordings/app.yaml` (webreel steps; see [Record](#record)). The Playwright MCP in `.mcp.json` lets an agent open the app and find the selectors first.
+5. `pnpm vibereel record recordings/app.yaml` writes `.vibereel/captures/app/`. A beat plays it with `<Bleed src="app" rec={recs.app} camera="auto" />`, naming `['app']` as its recordings (see [Compose](#compose)).
+
+### Show a React product with Live
+
+When the product's UI is React, film its components instead of recording the app: the example's `tasks` beat does this with `components/task-list.tsx`. Import the product's components from its source, fake its data layer in memory, and drive them with acts at frames: `typeText`, `click`, `dblclick`, `point`, `run`. Every frame is the same however it is reached, so previews, reviews and renders agree. See `Live` under [Compose](#compose).
+
 ## Start a project
 
-Install with Node 22.18 or newer, pnpm 10, FFmpeg (with `ffprobe`) and Git access to Lakeshore-Labs/vibereel. From a vibereel checkout, `pnpm install --frozen-lockfile && pnpm build`, then:
+The [Quickstart](#quickstart-10-minutes-on-a-mac) installs vibereel and makes a project. From a vibereel checkout (`pnpm install --frozen-lockfile && pnpm build`):
 
 ```sh
 node scripts/cli.mjs init ../my-product-videos
@@ -22,16 +64,18 @@ node scripts/cli.mjs init ../my-product-videos
 If vibereel is already a dependency, run `pnpm exec vibereel init [dir]`. `init` never overwrites a file. It writes:
 
 ```
-vibereel.config.yaml     theme, voice, defaults (fps, size, baseUrl: $APP_ORIGIN); $VAR from the environment or .env
+vibereel.config.yaml     theme, voice, defaults (fps, size; baseUrl: $APP_ORIGIN to record your app); $VAR from the environment or .env
 remotion.ts              the Remotion entry: every video's compositions
 remotion.config.ts       entry, public dir .vibereel/, YAML imported as data, the @/ alias
 modules.d.ts             types for YAML and asset imports
-components.json          shadcn and snapcn components go to components/
+components.json          shadcn and snapcn (@snapcn registry) components go to components/
+components/task-list.tsx the example's React component, filmed with Live
 assets/                  logo, fonts, music: imported by the videos
-recordings/example.yaml  a recording; recordings/include/ holds shared steps
-videos/example/          video.tsx and narration.yaml, plus one-off assets
+recordings/app.yaml      an example recording of your own app (the example video does not use it); include/ holds shared steps
+videos/example/          video.tsx and narration.yaml: a title and a Live beat, needing no app, recording or key
+.mcp.json                the shadcn MCP (components, @snapcn included) and the Playwright MCP (look at the app, find selectors)
 .gitignore               node_modules/ .vibereel/ .auth/ out/ .env .env.* (but not .env.example)
-.env.example             ELEVENLABS_API_KEY, APP_ORIGIN
+.env.example             ELEVENLABS_API_KEY, APP_ORIGIN: neither needed for the example
 README.md                what goes where, and the commands
 ```
 
@@ -51,10 +95,10 @@ In the project, `pnpm install` also installs the agent skills: `make-film` from 
 
 ```sh
 pnpm install
-pnpm exec playwright install chrome ffmpeg
-pnpm vibereel record recordings/example.yaml
 pnpm vibereel voice --draft
 pnpm studio
+pnpm vibereel render example --preview
+pnpm vibereel review example
 pnpm vibereel render example
 ```
 
@@ -62,13 +106,25 @@ pnpm vibereel render example
 
 Run Claude Code or Codex from the project directory, the one with `vibereel.config.yaml`: the skills are installed there, in `.claude/skills` (Claude Code) and `.agents/skills` (Codex), and an agent loads its project skills from the directory it starts in. A project nested in a repository (`product/video`) means starting the agent in `product/video`, not at the repository root. Then ask for the film: `make-film` names the other skills to load at each step.
 
+`.mcp.json` gives the agent two MCP servers, pinned: shadcn's (`npx shadcn@4.23.1 mcp`, [docs](https://ui.shadcn.com/docs/mcp)) to search and install components from the registries in `components.json`, `@snapcn` included, and Playwright's (`npx @playwright/mcp@0.0.86`, [README](https://github.com/microsoft/playwright-mcp)) to open the app and find selectors before writing a recording. Claude Code reads `.mcp.json` from the directory it starts in and asks once to enable them. Codex reads MCP servers from `~/.codex/config.toml` instead; add them there once:
+
+```toml
+[mcp_servers.shadcn]
+command = "npx"
+args = ["shadcn@4.23.1", "mcp"]
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["@playwright/mcp@0.0.86"]
+```
+
 ## The command line
 
 `vibereel <command>` runs in a project (`pnpm vibereel <command>`, or `pnpm exec vibereel`), and reads `.env` first. Each command runs the upstream tool itself (Playwright, Remotion's CLI and renderer, ElevenLabs, FFmpeg) and adds the project's conventions:
 
 | Command | Runs | The convention it adds |
 | --- | --- | --- |
-| `init [dir]` | (copies `templates/project`) | the project layout above; never overwrites a file |
+| `init [dir]` | (copies `templates/project`) | the project layout above, with an example that renders with nothing set up; never overwrites a file |
 | `login <name> [url]` | `playwright codegen --save-storage` in Google Chrome | saves to `.auth/<name>.json`, which a recording's `auth: <name>` reads; the url defaults to, and a relative url resolves against, `HOST_ORIGIN` or the config's `defaults.baseUrl` (`$APP_ORIGIN`) |
 | `record <recordings/name.yaml> ...` | Playwright | webreel steps, redaction and expects; `.vibereel/captures/<name>/raw.mp4` and `events.json` |
 | `voice [video ...]` | ElevenLabs, or macOS `say` with `--draft` | each `narration.yaml` line voiced once into the shared `.vibereel/tts/`, a cost report before spending, `tts/<video>/takes.json` |
@@ -149,33 +205,63 @@ Pronunciations become an ElevenLabs pronunciation dictionary, cached in `.vibere
 A video is a Remotion composition. The example's `video.tsx`:
 
 ```tsx
+// A video: a Remotion composition built from the library's parts and any component (snapcn, shadcn or your own). This
+// one needs no app and no recording: a title, then a React component (components/task-list.tsx) filmed with Live.
 import { configSchema, narrationSchema } from '@lakeshore-labs/vibereel'
 import { createComposition } from '@lakeshore-labs/vibereel/composition'
 import { beat } from '@lakeshore-labs/vibereel/film'
-import { Bleed, Title } from '@lakeshore-labs/vibereel/parts'
+import { byText, click, Live, Title, typeText } from '@lakeshore-labs/vibereel/parts'
 import { createFilmStyle, styleSchema } from '@lakeshore-labs/vibereel/style'
+import { AbsoluteFill } from 'remotion'
+import { TaskList } from '../../components/task-list'
 import config from '../../vibereel.config.yaml'
 import narrationFile from './narration.yaml'
 
 // The video reads only what it renders from the config, the theme and the frame defaults, so the voice settings stay
-// out of the bundle; the app's origin is $APP_ORIGIN, from .env, which the video never reads.
+// out of the bundle.
 const theme = styleSchema.parse(config.theme)
 const { fps, size } = configSchema.shape.defaults.parse(config.defaults)
 const narration = narrationSchema.parse(narrationFile)
 const style = createFilmStyle({ ...theme, fps })
 
-// One beat: a title, then the recording full bleed while the line is said over it. `recs` holds each recording the
-// beat names (here `example`, from .vibereel/captures/example/events.json) once it is recorded.
-const example = beat('example', 'Example', narration.example, ({ recs }) => {
-  const rec = recs.example
-  return [
-    { len: style.sec(2.5), el: <Title eyebrow="vibereel" lines={['An *example* page']} /> },
-    ...(rec ? [{ len: style.sec(rec.duration), say: narration.example, keep: true, el: <Bleed src="example" rec={rec} camera="auto" /> }] : []),
-  ]
-}, ['example'])
+// A beat is an id, a title, its narration line, and its parts. `say` is the part's share of the line: the part lasts at
+// least as long as the voice take says it. The last argument lists the recordings the beat uses: none here.
+const intro = beat('intro', 'Intro', narration.intro, () => [
+  { len: style.sec(2.5), say: narration.intro, el: <Title eyebrow="vibereel" lines={['Your product, *on film*']} /> },
+], [])
 
-// `video` is this directory's name: .vibereel/tts/example/takes.json names its current voice takes.
-export const { Compositions } = createComposition({ video: 'example', beats: { example }, versions: { example: ['example'] }, style, output: size })
+// Live runs the component and drives it with acts at frames of the part: type into the input, click Add, tick a task.
+// The cursor travels to each act's element. Any React component works the same way, your product's own included.
+const stage = { width: 1100, height: 560 }
+const acts = [
+  ...typeText(style.sec(1), 'input[aria-label="New task"]', 'Render the film'),
+  click(style.sec(2.4), byText('Add', 'button')),
+  click(style.sec(3.6), (root) => byText('Write the script', 'label')(root)?.querySelector('input')),
+]
+const tasks = beat('tasks', 'Tasks', narration.tasks, () => [
+  {
+    len: style.sec(5), say: narration.tasks, keep: true,
+    el: (
+      <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
+        <Live acts={acts} {...stage}>
+          <TaskList initial={[{ title: 'Write the script', done: false }, { title: 'Record the voice', done: false }]} />
+        </Live>
+      </AbsoluteFill>
+    ),
+  },
+], [])
+
+// `video` is this directory's name: .vibereel/tts/example/takes.json names its current voice takes. Each version is a
+// list of beats, rendered as out/<version>.mp4.
+export const { Compositions } = createComposition({ video: 'example', beats: { intro, tasks }, versions: { example: ['intro', 'tasks'] }, style, output: size })
+```
+
+A beat that plays a recording names it and gets its events in `recs` once it is recorded:
+
+```tsx
+const tour = beat('tour', 'Tour', narration.tour, ({ recs }) => [
+  { len: style.sec(recs.app?.duration ?? 1), say: narration.tour, keep: true, el: <Bleed src="app" rec={recs.app} camera="auto" /> },
+], ['app'])
 ```
 
 - `beat(id, title, line, parts, recordings, variants?)`: `parts` returns the beat's parts. `recs` holds each named recording's `events.json` once it is recorded.

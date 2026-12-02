@@ -7,12 +7,13 @@ import { randomUUID } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { chromium, type Browser, type Locator, type Page } from 'playwright'
+import type { Browser, Locator, Page } from 'playwright'
 import type { ExpectResult, RecordedEvent } from '../artifacts'
 import { authDir, captureFiles, generatedDir } from '../artifacts'
 import { configSchema } from '../config'
 import type { Recording } from '../recording'
 import { messageOf, projectId, readConfig } from './load'
+import { launchChrome, needTools, playwrightFfmpeg } from './prereq'
 import { openRecording, readRecording, runSteps } from './steps'
 
 // These diagnostics use only recorder-defined text and are safe to display on a redacted take.
@@ -49,12 +50,12 @@ export async function recordFiles(files: string[]): Promise<boolean> {
       out: path.join(root, generatedDir, captureFiles(id).dir), retry: `vibereel record ${shellArg(file)}`, storageState,
     }
   })
-  let browser: Browser | undefined
+  needTools('ffmpeg')
+  const browser = await launchChrome({ headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
   let attempt: Attempt | undefined
   try {
     for (const take of takes) {
-      attempt = { take, stage: 'starting Chrome', redacted: false }
-      browser ??= await chromium.launch({ channel: 'chrome', headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
+      attempt = { take, stage: 'opening the recording page', redacted: false }
       await record(take, browser, attempt)
       rmSync(path.join(take.out, 'failed.json'), { force: true })
     }
@@ -70,7 +71,7 @@ export async function recordFiles(files: string[]): Promise<boolean> {
     console.error(`${take.id}: ${stage}: ${detail}`)
     return false
   } finally {
-    await browser?.close()
+    await browser.close()
   }
 }
 
@@ -155,7 +156,9 @@ async function captureScreencast(page: Page, viewport: Viewport, actions: () => 
   const file = path.join(shots, 'take.webm')
   const stamps: number[] = []
   await page.screencast.start({ path: file, size: { width: viewport.width * 2, height: viewport.height * 2 }, fps, quality: 92,
-    onFrame: ({ timestamp }) => { stamps.push(timestamp / 1000) } })
+    onFrame: ({ timestamp }) => { stamps.push(timestamp / 1000) } }).catch((error: unknown) => {
+    throw messageOf(error).includes('ffmpeg') ? new RecordingHint(playwrightFfmpeg) : error
+  })
   try {
     await actions()
   } finally {

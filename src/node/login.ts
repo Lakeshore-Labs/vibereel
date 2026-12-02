@@ -8,13 +8,16 @@ import path from 'node:path'
 import { authDir } from '../artifacts'
 import { configSchema } from '../config'
 import { projectId, readConfig } from './load'
+import { launchChrome } from './prereq'
 
-export function login(args: string[]) {
+export async function login(args: string[]) {
   const [name, url, ...extra] = args
   if (!name || extra.length || name.startsWith('-')) throw new Error('Usage: vibereel login <name> [url]')
   // The url resolves like a recording's: against HOST_ORIGIN, then the config's defaults.baseUrl ($APP_ORIGIN).
   const base = process.env.HOST_ORIGIN || (existsSync('vibereel.config.yaml') ? readConfig() : configSchema.parse({})).defaults.baseUrl
-  if (!url && !base) throw new Error('Give a url, or set APP_ORIGIN in .env (the config\'s defaults.baseUrl).')
+  if (!url && !base) throw new Error('Give a url, or set APP_ORIGIN in .env and defaults.baseUrl: $APP_ORIGIN in vibereel.config.yaml.')
+  // codegen opens Google Chrome too: check it is there first, for the fix rather than codegen's error.
+  await (await launchChrome()).close()
   const file = path.join(authDir, `${projectId(name, 'sign-in')}.json`)
   mkdirSync(authDir, { recursive: true })
   const cli = path.join(path.dirname(createRequire(import.meta.url).resolve('playwright/package.json')), 'cli.js')
