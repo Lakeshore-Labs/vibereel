@@ -36,8 +36,11 @@ test('the plugin ships an agent and a skill per pipeline role', () => {
     assert.deepEqual(header.skills, role.skills)
     assert.equal(header.skills[0], `film-${role.name}`)
     assert.equal(header.model, role.model)
+    assert.equal(header.maxTurns, role.maxTurns)
     const skill = readFileSync(`skills/film-${role.name}/SKILL.md`, 'utf8')
     assert.equal(parse(/^---\n([\s\S]*?)\n---\n/u.exec(skill)[1]).name, `film-${role.name}`)
+    // Every role skill opens with the role brief's six sections, in order (skills/make-film/references/role-brief.md).
+    assert.deepEqual([...skill.matchAll(/^## (.+)$/gmu)].map((m) => m[1]).slice(0, 6), ['Objective', 'Inputs', 'Output', 'Tools and skills', 'Boundaries', 'Return'], role.name)
     // Every upstream skill a role loads or reads is one the project installs.
     const pinned = json('package.json').skills.flatMap((s) => s.skills)
     for (const name of [...role.skills, ...role.reads].filter((s) => !s.startsWith('film-'))) assert.ok(pinned.includes(name), `${role.name}: ${name}`)
@@ -45,4 +48,6 @@ test('the plugin ships an agent and a skill per pipeline role', () => {
   // Critique and research only read and write their own file: no shell, no Edit.
   for (const name of ['critique', 'research']) assert.doesNotMatch(parse(/^---\n([\s\S]*?)\n---\n/u.exec(readFileSync(`agents/${name}.md`, 'utf8'))[1]).tools, /Bash|Edit/)
   assert.ok(existsSync('skills/make-film/references/handoff.md'))
+  // Agents load from the default agents/ folder: an `agents` list in plugin.json would replace it with only those listed.
+  assert.equal(json('.claude-plugin/plugin.json').agents, undefined)
 })

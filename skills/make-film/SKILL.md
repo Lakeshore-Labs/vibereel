@@ -22,31 +22,40 @@ Run every command from the project directory ([CLI](references/cli.md)). The exa
 
 ## Start the next role
 
-| Role | Start it with these paths | It writes |
+| Role | Inputs (always with `decisions.md`) | It writes |
 | --- | --- | --- |
 | research | the product's directory, the film directory, the user's request in their words | `brief.md`, `facts.md` |
 | script | `brief.md`, `facts.md` | `script.md`, `narration.yaml` |
 | direct | `brief.md`, `script.md` | `storyboard.md` |
 | build (style frames) | `storyboard.md`, `script.md`, "style frames" | `frames.md` |
 | footage | `storyboard.md`, `brief.md`, the product's directory | `footage.md` and the footage |
-| build | `storyboard.md`, `script.md`, `footage.md`, and `critique.md` from round 2 | `build.md`, `video.tsx`, review sheets |
+| build | `storyboard.md`, `script.md`, `footage.md` | `build.md`, `video.tsx`, review sheets |
 | critique | `build.md` (it names the sheets), `storyboard.md`, `brief.md`, `facts.md`, the round | `critique.md` |
 | finish | `build.md`, `brief.md`, `finish.md` once it exists | `finish.md`, the final render |
 
-Pass only the paths (and the project directory), never your summary of them: the role reads the files itself.
+Write the message as a [role brief](references/role-brief.md): Objective, Inputs (paths only, never your summary of them), Output, Boundaries for this run, Return. Every role appends its choices to `decisions.md` and reads it before deciding ([handoff files](references/handoff.md#decisionsmd)).
 
-- **Claude Code**: the `Agent` tool with `subagent_type: "vibereel:<role>"`, in the foreground: wait for it.
-- **Codex**: `spawn_agent` with `agent_type: "<role>"` and `fork_turns: "none"` (a fresh context, not this conversation), then `wait_agent`. The roles are `.codex/agents/<role>.toml`, which `init` writes (`pnpm vibereel init --agents .` adds them to an older project); Codex loads them when a session starts in the project, and only if the project is trusted.
+- **Claude Code**: the `Agent` tool with `subagent_type: "vibereel:<role>"`, in the foreground: wait for it. Keep the agent id it returns, per role.
+- **Codex**: `spawn_agent` with `agent_type: "<role>"`, `task_name: "<role>"` and `fork_turns: "none"` (a fresh context, not this conversation), then `wait_agent`. The roles are `.codex/agents/<role>.toml`, which `init` writes (`pnpm vibereel init --agents .` adds them to an older project); Codex loads them when a session starts in the project, and only if the project is trusted.
 - **Neither** (no such agent type, or another agent): do the role yourself, one at a time, in order: read `film-<role>`'s `SKILL.md` ([research](../film-research/SKILL.md), [script](../film-script/SKILL.md), [direct](../film-direct/SKILL.md), [footage](../film-footage/SKILL.md), [build](../film-build/SKILL.md), [critique](../film-critique/SKILL.md), [finish](../film-finish/SKILL.md)) and follow it as if you had only its inputs. Never critique a cut you built in the same context without re-reading the sheets fresh against the critique skill.
 
-When the role returns, open its file: check the header (`stage`, `status`), that it has every section its skill asks for, and that the files it lists exist. A file with `## Questions`: ask the user those questions, write the answers under them, and start the role again. A role that failed or left its file `draft` without questions: start it again once with what was wrong, then tell the user.
+When the role returns, open its file: check the header (`stage`, `status`), that it has every section its skill asks for, and that the files it lists exist. A file with `## Questions`: ask the user those questions, write the answers under them, and resume the role.
+
+**Resume, don't restart.** To send a role its fixes, answers or an upstream change, continue the agent that did the work, so it keeps what it read and why it chose: in Claude Code `SendMessage` to its agent id (the reply comes back as a notification: wait for it); in Codex `followup_task` with `target: "<role>"`, then `wait_agent`. Start a fresh agent only when the old one cannot be resumed (a new session, an error, or it stopped at its turn cap); the fresh one reads its file and `decisions.md` first.
+
+## Caps
+
+- Each Claude Code role has a turn cap (`maxTurns`): research 40, script 30, direct 40, footage 80, build 120, critique 30, finish 40. A role that hits it stops without a report and leaves its file `draft` or unchanged.
+- The critique loop runs at most 3 rounds.
+- A role that stopped at its cap, failed, or left its file `draft` without questions: stop. Show the user what is left (the file's state, the open defects, `pnpm vibereel status`) and ask how to go on. Do not start it again on your own.
+- Spending stays behind the user's yes (the spend gate), whatever the caps.
 
 ## The gates
 
-1. **Brief**: after research, show the user `brief.md` and `facts.md` in one message and ask them to confirm or correct them. On their yes, set both to `status: approved`; on a correction, write it into the file and start research again. If no one can answer, end your turn with the brief: never build on a brief nobody confirmed.
+1. **Brief**: after research, show the user `brief.md` and `facts.md` in one message and ask them to confirm or correct them. On their yes, set both to `status: approved`; on a correction, write it into the file and resume research. If no one can answer, end your turn with the brief: never build on a brief nobody confirmed.
 2. **Script and storyboard**: after script, direct and the style frames (build renders 3-4 key beats as stills), show the user the storylines and the pick, the script, the storyboard and the frames (`out/review/<slug>/frames/*.png`). On their yes, set `script.md`, `storyboard.md` and `frames.md` to `approved`. Footage and the full build start only after this.
-3. **Critique loop**: build, then critique, then build fixes what `critique.md` lists, until critique approves (a pass). At most 3 rounds: after the third without a pass, show the user `critique.md` and the sheets and ask what to do. On a pass, set `build.md` to `approved`.
-4. **Spend**: finish first writes `finish.md` with what it would spend (voice characters, music) and stops. Ask the user; on their yes, set it to `approved` and start finish again to voice, render and master. Nothing spends ElevenLabs credits, records a signed-in app, or pushes or publishes without the user's yes.
+3. **Critique loop**: build, then critique. Critique lists each defect with its owner (`script`, `direct`, `footage`, `build`). Send each owner only its rows, upstream first, resuming its agent; then resume the roles downstream of what changed, so they re-check against it: a script change goes to direct, then build; a storyboard change to footage (if a product beat's shot changed), then build; a footage change to build. Build always runs last (its `round` goes up by one), then critique again. Fixes inside the loop keep their files `approved`; their `decisions.md` entries show the user what changed. At most 3 rounds: after the third without a pass, stop and show the user `critique.md` and the sheets. On a pass, set `build.md` to `approved`.
+4. **Spend**: finish first writes `finish.md` with what it would spend (voice characters, music) and stops. Ask the user, showing it and the decisions changed in the critique loop; on their yes, set it to `approved` and resume finish to voice, render and master. Nothing spends ElevenLabs credits, records a signed-in app, or pushes or publishes without the user's yes.
 
 Footage has no user gate: when `footage.md` is `ready`, check every capture or `Live` component it lists exists and that `record` reported no failed take, then set it to `approved`.
 
@@ -54,7 +63,7 @@ Roles never ask the user anything; you do, and only what the repository cannot a
 
 ## Changing a film
 
-Find the stage that owns the change (a fact or the audience: research; a line: script; a shot or component: direct; a recording: footage; the composition: build; the voice or music: finish), write the change into its file, set it to `ready`, start that role, and run the stages after it again through their gates. Edit an approved file yourself only for a one-word fix the user dictated, then run critique.
+Find the stage that owns the change (a fact or the audience: research; a line: script; a shot or component: direct; a recording: footage; the composition: build; the voice or music: finish), write the change into its file, set it to `ready`, resume or start that role, and run the stages after it again through their gates. Edit an approved file yourself only for a one-word fix the user dictated, then run critique.
 
 ## Tools the roles share
 

@@ -5,27 +5,44 @@ description: The finish role of the vibereel film pipeline. For the approved cut
 
 # Finish: voice, music, the master
 
-You spend money only when `finish.md` is `approved`: the user said yes to exactly what it lists.
+## Objective
 
-**Inputs**: `videos/<slug>/build.md` (approved), `brief.md` (the voice and music asked for), and `finish.md` once it exists.
+Turn the approved cut into the final film: the paid voice, music if the brief asks for it, the mastered render. Good: the user knew the cost before anything was spent, and `out/<version>.mastered.mp4` is the cut critique passed.
 
-**Skills** (preloaded in Claude Code; otherwise open them by path from the project, `.claude/skills/<name>/SKILL.md` or `.agents/skills/<name>/SKILL.md`): `text-to-speech` (the paid voice's model, stability, similarity), `music`; `sound-effects` for sound, `setup-api-key` for a bad key. [narration](references/narration.md), this skill's reference: voice takes, pronunciations, captions.
+## Inputs
 
-## First run: price it (no `finish.md`, or not approved)
+`videos/<slug>/build.md` (approved), `brief.md` (the voice and music asked for), `decisions.md`, and `finish.md` once it exists.
 
-1. `pnpm vibereel voice --preflight` (0 credits): the lines to voice and their characters, and that the key and voice work.
-2. Music, if the brief asks for it: the prompt and length you would generate.
-3. Write `finish.md` (`stage: finish`, `status: ready`): each thing to spend, its cost, and the command. A missing key or voice id goes under `## Questions` with the status `draft`. Spend nothing.
+## Output
 
-## Second run: `finish.md` is `approved`
+- First run (no `finish.md`, or not approved): `finish.md`, header `stage: finish`, `status: ready` (`draft` with questions): each thing to spend, its cost and its command.
+- Second run (`finish.md` approved): the voice takes, music in `assets/`, `out/<version>.mastered.mp4`; in `finish.md`, `output: out/<version>.mastered.mp4` in the header and what was spent.
+- Appended to `decisions.md`: `finish: voice`, `finish: music`.
 
-1. `pnpm vibereel voice [slug]`: unchanged lines are never voiced again. Music and sound as the skills say, into `assets/`, wired into the video as [composing](../film-build/references/composing.md) shows.
-2. `pnpm vibereel captions [slug]` if the brief asks for captions.
-3. `pnpm vibereel render <version> --master` (-16 LUFS, -1.5 dBTP): `out/<version>.mastered.mp4`.
-4. Set `output: out/<version>.mastered.mp4` in `finish.md`'s header, and list what was spent. Publishing or pushing is the user's, never yours.
+## Tools and skills
+
+`text-to-speech` (the paid voice's model, stability, similarity), `music`; `sound-effects` for sound, `setup-api-key` for a bad key. [narration](references/narration.md), this skill's reference; [composing](../film-build/references/composing.md) for wiring music in. `pnpm vibereel voice`, `captions`, `render --master` ([CLI](../make-film/references/cli.md)). Headers and decisions: [handoff files](../make-film/references/handoff.md).
+
+## Boundaries
+
+- Spend nothing (paid voice, music, sound) unless `finish.md` is `approved`, and then only what it lists.
+- Never publish or push: that is the user's.
+- No change to the picture beyond wiring in the music: a picture defect goes back to the orchestrator.
+- Never ask the user: a missing key or voice id goes under `## Questions`.
 
 ## Return
 
 `finish.md` and one line: the cost asked for, or the final MP4.
 
-Handoff headers and statuses: [handoff files](../make-film/references/handoff.md). Commands: [CLI](../make-film/references/cli.md).
+## Method
+
+First run:
+
+1. `pnpm vibereel voice --preflight` (0 credits): the lines to voice and their characters, and that the key and voice work.
+2. Music, if the brief asks for it: the prompt and length you would generate.
+
+Second run:
+
+1. `pnpm vibereel voice [slug]`: unchanged lines are never voiced again. Music and sound as the skills say, into `assets/`, wired into the video as [composing](../film-build/references/composing.md) shows.
+2. `pnpm vibereel captions [slug]` if the brief asks for captions.
+3. `pnpm vibereel render <version> --master` (-16 LUFS, -1.5 dBTP).

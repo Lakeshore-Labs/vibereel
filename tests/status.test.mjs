@@ -44,8 +44,13 @@ test('status walks the pipeline from the handoff files', () => {
     // The critique loop: at most three rounds.
     write('build.md', handoff('build', 'ready', 'round: 1\n'))
     assert.equal(next(), 'start critique (round 1)')
-    write('critique.md', handoff('critique', 'ready', 'round: 1\n'))
-    assert.equal(next(), 'start build to fix critique.md (round 2)')
+    // Defects go to their owners, counted from critique.md's table, upstream first.
+    write('critique.md', handoff('critique', 'ready', 'round: 1\n', [
+      '## Defects', '', '| Frame | Owner | Defect | Rule | Fix |', '| --- | --- | --- | --- | --- |',
+      '| 980 | `build` | terminal cropped | composing | remove the wrapper |', '| 412 | script | opens on the name | script §3 | open on the number |',
+      '| 990 | build | late cut | timing | cut on the word |', '', '## For the user', '', '| 1 | script | not a defect | | |', '',
+    ].join('\n')))
+    assert.equal(next(), "send critique.md's defects to their owners (script 1, build 2), then build (round 2)")
     write('build.md', handoff('build', 'ready', 'round: 3\n'))
     write('critique.md', handoff('critique', 'ready', 'round: 3\n'))
     assert.equal(next(), 'waits for you: critique.md still lists defects after 3 rounds')
@@ -59,6 +64,20 @@ test('status walks the pipeline from the handoff files', () => {
     assert.equal(next(), 'start finish: the user approved spending')
     write('finish.md', handoff('finish', 'approved', 'output: out/launch.mastered.mp4\n'))
     assert.equal(next(), 'done: out/launch.mastered.mp4')
+    // The latest decision on each subject.
+    write('decisions.md', [
+      '# Decisions', '', '## script: storyline', '- Options: A; B', '- Choice: A', '- Why: clearer', '',
+      '## direct: hook shot', '- Options: x; y', '- Choice: x', '- Why: -', '',
+      '## script: Storyline', '- Options: A; B', '- Choice: B', '- Why: critique round 1', '',
+    ].join('\n'))
+    const shown = vibereel(['status', 'launch'], dir).stdout
+    assert.match(shown, /Storyline: B \(script, revised once\)/)
+    assert.match(shown, /hook shot: x \(direct\)/)
+    write('decisions.md', '## writer: tone\n- Choice: calm\n')
+    assert.match(vibereel(['status', 'launch'], dir).stderr, /"## writer: tone" is not "## <stage>: <subject>"/)
+    write('decisions.md', '## script: tone\n- Options: calm\n')
+    assert.match(vibereel(['status', 'launch'], dir).stderr, /has no "- Choice:" line/)
+    write('decisions.md', '')
     // A header that is not the stage's, or not valid, is named.
     write('build.md', handoff('critique', 'approved'))
     assert.match(vibereel(['status', 'launch'], dir).stderr, /build\.md says stage: critique/)

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | `init [dir]` | (copies `templates/project`) | the [project layout](getting-started.md#start-a-project), with an example that renders with nothing set up; never overwrites a file |
 | `init --agents [dir]` | (writes `.codex/agents/`) | the film pipeline's Codex roles, one `<role>.toml` each, with every vibereel skill but the role's own turned off; rewrites them, for a project made before them or after an upgrade |
-| `status [video ...]` | (reads `videos/<slug>/*.md`) | each film's [handoff files](handoff.md): every stage, its status, and what happens next or waits for you |
+| `status [video ...]` | (reads `videos/<slug>/*.md`) | each film's [handoff files](handoff.md): every stage, its status, what happens next or waits for you, the open defects by owner, and the latest decision on each subject from `decisions.md` |
 | `login <name> [url]` | `playwright codegen --save-storage` in Google Chrome | saves to `.auth/<name>.json`, which a recording's `auth: <name>` reads; the url defaults to, and a relative url resolves against, `HOST_ORIGIN` or the config's `defaults.baseUrl` (`$APP_ORIGIN`) |
 | `record <recordings/name.yaml> ...` | Playwright | webreel steps, redaction and expects; `.vibereel/captures/<name>/raw.mp4` and `events.json` |
 | `voice [video ...]` | ElevenLabs, or macOS `say` with `--draft` | each `narration.yaml` line voiced once into the shared `.vibereel/tts/`, a cost report before spending, `tts/<video>/takes.json` |

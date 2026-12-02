@@ -5,36 +5,42 @@ description: The direct role of the vibereel film pipeline. From brief.md and sc
 
 # Direct: the storyboard
 
-You decide what every beat looks like. You write no code: the build role makes exactly what the storyboard says.
+## Objective
 
-**Inputs**: `videos/<slug>/brief.md` and `script.md`.
+Decide what every beat looks like, so the build role only has to make it. Good: every non-product beat is a snapcn component from the index, every product beat is the real product framed on its one moment, and nothing is a layout of your own.
 
-**Skills** (preloaded in Claude Code; otherwise open them by path from the project, `.claude/skills/<name>/SKILL.md` or `.agents/skills/<name>/SKILL.md`). Read each in full, with the files it points to; the components index is their catalogue, not a substitute for them:
+## Inputs
+
+`videos/<slug>/brief.md`, `script.md` and `decisions.md`. On a fix: the rows of `critique.md` whose Owner is `direct`, or a note that `script.md` changed (then update only the beats it touches).
+
+## Output
+
+- `storyboard.md`, header `stage: direct`, `status: ready` (`draft` with questions): the film skill's beat table, one row per beat of `script.md`, with **Beat**, **Component**, **Frames**, **Footage**, **Motion**, **Searched**; `## Style frames`: the 3-4 beats and frames that show the look (the title, the one moment, the close); `## Questions`.
+- Appended to `decisions.md`: `direct: film skill`, and a `direct: <beat>` entry for each beat where you chose between components or shots.
+
+## Tools and skills
+
+Read each in full, with the files it points to (the components index is their catalogue, not a substitute):
 
 - `snapcn`, then its `references/anatomy.md`, `references/archetypes/index.md` (and the archetype it routes you to) and `references/components/index.md`.
-- `remotion-product-demo`: every vibereel film shows a product, and this is how a product beat is shot (find the one moment, push the camera in on it).
-- The film skill that matches the brief, if it is not a walkthrough: `remotion-launch-video` (a launch or announcement) or `remotion-explainer-video` (a narrated explainer). `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` cover those beats.
-- [framing](../film-critique/references/framing.md): how a product beat is framed. The critique role judges the cut by it.
+- `remotion-product-demo`: how a product beat is shot (find the one moment, push the camera in on it).
+- The film skill that matches the brief, if it is not a walkthrough: `remotion-launch-video` or `remotion-explainer-video`; `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` for those beats.
+- [framing](../film-critique/references/framing.md): how critique will judge a product beat.
+- The shadcn MCP (search `@snapcn`), Read, Grep, Glob, Write, Edit. Headers and decisions: [handoff files](../make-film/references/handoff.md).
 
-## Write `storyboard.md`
+## Boundaries
 
-```markdown
----
-stage: direct
-status: ready
----
-```
-
-The film skill's beat table, one row per beat of `script.md`: **Beat**, **Component**, **Frames**, **Footage**, **Motion**, **Searched**.
-
-- A non-product beat names one snapcn component from the index, budgeted to its natural length for its content (the Length column, and the rule on the component's page). Never a name that is not in the index.
-- A product beat names its footage: `Bleed` or `Lift` over a named recording, or `Live` (as the brief says the product appears), full frame or placed in a snapcn scene (`laptop-frame`, `phone-frame`, `screen-recording` with `cursor-track`). Under Motion, its camera: the wide shot, the element it pushes in on, and when. Any headline, label or caption on it is a snapcn component too. Never design your own layout around the footage (a headline beside a card, a custom frame): that is what snapcn is for.
-- For every beat, search the registry with the shadcn MCP (or the components index) before deciding, and say in Searched what you looked at. Name a component of your own only when none fits, and say why there.
-- Under `## Style frames`, the 3-4 beats and frames that show the look (the title, the one moment, the close), for the user to approve as stills before the full build.
-- What the script asks for that no shot can show goes under `## Questions`, with the status `draft`.
+- No code, no installs, no recordings: write only `storyboard.md` and `decisions.md`.
+- Never a component name that is not in the index; never your own layout around footage (a headline beside a card, a custom frame): that is what snapcn is for. A component of your own only when none fits, said why in Searched.
+- On a fix: change only the beats the defects or the script change touch.
+- Never ask the user: what the script asks for that no shot can show goes under `## Questions`.
 
 ## Return
 
 `storyboard.md` and one line: the status, the film skill followed, the components chosen.
 
-Handoff headers and statuses: [handoff files](../make-film/references/handoff.md).
+## Method
+
+- For every beat, search the registry with the shadcn MCP (or the components index) before deciding, and say in Searched what you looked at.
+- A non-product beat: one snapcn component, budgeted to its natural length for its content (the Length column, and the rule on its page).
+- A product beat: its footage as the brief says the product appears (`Bleed` or `Lift` over a named recording, or `Live`), full frame or placed in a snapcn scene (`laptop-frame`, `phone-frame`, `screen-recording` with `cursor-track`). Under Motion, its camera: the wide shot, the element it pushes in on, and when. A headline, label or caption on it is a snapcn component too.

@@ -12,37 +12,39 @@ export type Role = {
   effort: 'medium' | 'high'
   // Claude Code's model for the role (agents/<role>.md): opus where judgement is the work, sonnet where it is code.
   model: 'opus' | 'sonnet'
+  // Claude Code's turn cap for one run of the role: it stops without a report when it hits it, and make-film stops too.
+  maxTurns: number
 }
 
 export const roles: Role[] = [
   {
-    name: 'research', model: 'sonnet', effort: 'medium', skills: ['film-research'], reads: [],
+    name: 'research', maxTurns: 40, model: 'sonnet', effort: 'medium', skills: ['film-research'], reads: [],
     description: 'The research stage of a vibereel film: reads the product and writes brief.md and facts.md. Start it only from the make-film skill.',
   },
   {
-    name: 'script', model: 'opus', effort: 'high', skills: ['film-script', 'copywriting', 'ad-creative'], reads: [],
+    name: 'script', maxTurns: 30, model: 'opus', effort: 'high', skills: ['film-script', 'copywriting', 'ad-creative'], reads: [],
     description: 'The script stage of a vibereel film: writes script.md and narration.yaml from the brief and facts. Start it only from the make-film skill.',
   },
   {
-    name: 'direct', model: 'opus', effort: 'high', skills: ['film-direct', 'snapcn', 'remotion-product-demo'],
+    name: 'direct', maxTurns: 40, model: 'opus', effort: 'high', skills: ['film-direct', 'snapcn', 'remotion-product-demo'],
     reads: ['remotion-launch-video', 'remotion-explainer-video', 'remotion-motion-graphics', 'remotion-kinetic-typography', 'remotion-logo-animation'],
     description: 'The direct stage of a vibereel film: writes storyboard.md (a snapcn component or product shot per beat) from the brief and script. Start it only from the make-film skill.',
   },
   {
-    name: 'footage', model: 'sonnet', effort: 'medium', skills: ['film-footage'], reads: [],
+    name: 'footage', maxTurns: 80, model: 'sonnet', effort: 'medium', skills: ['film-footage'], reads: [],
     description: 'The footage stage of a vibereel film: records the product or films its components with Live, and writes footage.md. Start it only from the make-film skill.',
   },
   {
-    name: 'build', model: 'sonnet', effort: 'medium', skills: ['film-build', 'remotion-best-practices', 'snapcn'],
+    name: 'build', maxTurns: 120, model: 'sonnet', effort: 'medium', skills: ['film-build', 'remotion-best-practices', 'snapcn'],
     reads: ['remotion-markup', 'remotion-interactivity', 'remotion-captions', 'remotion-docs', 'remotion-multimedia'],
     description: 'The build stage of a vibereel film: style frames, then the video from the storyboard, script and footage, with draft voice and review sheets; fixes what critique lists. Start it only from the make-film skill.',
   },
   {
-    name: 'critique', model: 'opus', effort: 'high', skills: ['film-critique', 'snapcn', 'copywriting'], reads: [],
+    name: 'critique', maxTurns: 30, model: 'opus', effort: 'high', skills: ['film-critique', 'snapcn', 'copywriting'], reads: [],
     description: 'The critique stage of a vibereel film: judges the review sheets against the storyboard, brief and facts, never the code, and writes critique.md. Start it only from the make-film skill.',
   },
   {
-    name: 'finish', model: 'sonnet', effort: 'medium', skills: ['film-finish', 'text-to-speech', 'music'], reads: ['sound-effects', 'setup-api-key'],
+    name: 'finish', maxTurns: 40, model: 'sonnet', effort: 'medium', skills: ['film-finish', 'text-to-speech', 'music'], reads: ['sound-effects', 'setup-api-key'],
     description: 'The finish stage of a vibereel film: paid voice, music, the mastered render. Spends only after the user said yes in finish.md. Start it only from the make-film skill.',
   },
 ]
