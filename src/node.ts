@@ -1,4 +1,4 @@
-// @lakeshore-labs/reelvibe/node: what needs Node, Playwright, FFmpeg, ElevenLabs or Remotion's renderer. The recorder,
+// @lakeshore-labs/vibereel/node: what needs Node, Playwright, FFmpeg, ElevenLabs or Remotion's renderer. The recorder,
 // voice, captions, loudness mastering, sign-ins, rendering, review, and the command line.
 export { recordFiles } from './node/record'
 export { readRecording } from './node/steps'

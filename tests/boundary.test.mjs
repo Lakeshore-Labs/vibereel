@@ -1,4 +1,4 @@
-// The browser entries (@lakeshore-labs/reelvibe and its parts, composition, style, film, timeline, theme and studio
+// The browser entries (@lakeshore-labs/vibereel and its parts, composition, style, film, timeline, theme and studio
 // subpaths) must run in a browser: bundled with esbuild for the browser platform, with every dependency, they may reach
 // no Node built-in, and our own sources may not read process.env. The node entry is the control: the same check must
 // catch it. (The type-level half: tsconfig.json checks the core without

@@ -1,5 +1,5 @@
 // Narration: each line of videos/<slug>/narration.yaml voiced once with ElevenLabs (official SDK; speech and character
-// timings in one call), or as an offline draft with macOS say, into .reelvibe/tts/. A take is staged and published
+// timings in one call), or as an offline draft with macOS say, into .vibereel/tts/. A take is staged and published
 // all or nothing, and a line whose take is current is skipped.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -18,7 +18,7 @@ import { messageOf, parseFile, readConfig } from './load'
 
 type Rule = NonNullable<Voice['pronunciations']>[number]
 
-const chooseVoice = 'Set voice.id in reelvibe.config.yaml to a voice available to this account, or use --draft.'
+const chooseVoice = 'Set voice.id in vibereel.config.yaml to a voice available to this account, or use --draft.'
 const planFix = 'Use a plan that includes this voice. ' + chooseVoice
 
 // ---- word timings ------------------------------------------------------------------------------------------------
@@ -60,7 +60,7 @@ export function wordsFromAlignment(response: unknown): Word[] {
 // ---- draft voice: macOS say ----------------------------------------------------------------------------------------
 // Measure each sentence with the local speech engine. Word boundaries within a sentence are estimates.
 function draftVoice(text: string, voice: string, rate: string) {
-  const dir = mkdtempSync(path.join(tmpdir(), 'reelvibe-say-'))
+  const dir = mkdtempSync(path.join(tmpdir(), 'vibereel-say-'))
   const run = (command: string, args: string[], input?: string) => {
     try {
       return execFileSync(command, args, { cwd: dir, ...(input === undefined ? {} : { input }), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
@@ -158,7 +158,7 @@ async function preflightVoice(voice: Voice) {
 const dictionaryFile = z.object({ id: z.string(), versionId: z.string(), rules: z.array(z.object({ string_to_replace: z.string(), alias: z.string() })) }).partial()
 
 // voice.pronunciations, [{string_to_replace, alias}], as an ElevenLabs pronunciation dictionary. Its id and version are
-// cached in `file` (.reelvibe/tts/pronunciation.json) with the rules
+// cached in `file` (.vibereel/tts/pronunciation.json) with the rules
 // they hold; changed rules replace the dictionary's rules (a new version) instead of creating another dictionary.
 async function pronunciationLocators(file: string, name: string, voice: Voice, rules: Rule[]) {
   if (!rules.length) return []
@@ -168,7 +168,7 @@ async function pronunciationLocators(file: string, name: string, voice: Voice, r
     const existing = dictionary.id
     const { id, versionId } = await request(voice, 'pronunciation dictionary write', (c) => existing
       ? c.pronunciationDictionaries.rules.set(existing, { rules: sdkRules })
-      : c.pronunciationDictionaries.createFromRules({ name: `reelvibe ${name}`, rules: sdkRules }))
+      : c.pronunciationDictionaries.createFromRules({ name: `vibereel ${name}`, rules: sdkRules }))
     dictionary = { id, versionId, rules }
     mkdirSync(path.dirname(file), { recursive: true })
     writeFileSync(file, JSON.stringify(dictionary, null, 2) + '\n')
@@ -251,21 +251,21 @@ function adoptTakesOf(video: string) {
   writeFileSync(takes, JSON.stringify(Object.fromEntries(Object.entries(named).map(([key, name]) => [key, name.slice(-8)])), null, 2) + '\n')
 }
 
-// `reelvibe voice [video ...] [--draft | --preflight | --restore video/key]`, in a project: each line of
-// videos/<video>/narration.yaml, voiced into .reelvibe/tts/<hash8>.mp3 and .json (takeName), so a take is made once,
+// `vibereel voice [video ...] [--draft | --preflight | --restore video/key]`, in a project: each line of
+// videos/<video>/narration.yaml, voiced into .vibereel/tts/<hash8>.mp3 and .json (takeName), so a take is made once,
 // for every video that says the line, and reused while the line and voice stay the same. tts/<video>/takes.json names
 // each line's take for the current config, which is what the video plays: it is written before anything is voiced
 // (for the lines whose take exists) and after each new take, so it never names a take of another config. A draft is not made for a line whose
 // named take is a paid take of the same text; that take stays named.
 export async function voice(argv: string[]) {
-  const usage = 'Usage: reelvibe voice [video ...] [--draft | --preflight | --restore video/key], in a project (where reelvibe.config.yaml is)'
+  const usage = 'Usage: vibereel voice [video ...] [--draft | --preflight | --restore video/key], in a project (where vibereel.config.yaml is)'
   const { values, positionals: selected } = parseArgs({
     args: argv, options: { draft: { type: 'boolean' }, preflight: { type: 'boolean' }, restore: { type: 'string', multiple: true } }, allowPositionals: true,
   })
   const { draft = false, preflight = false, restore = [] } = values
-  if ([draft, preflight, restore.length].filter(Boolean).length > 1 || !existsSync('reelvibe.config.yaml')) throw new Error(usage)
+  if ([draft, preflight, restore.length].filter(Boolean).length > 1 || !existsSync('vibereel.config.yaml')) throw new Error(usage)
   const config = draft ? undefined : readConfig().voice
-  if (!draft && !config) throw new Error('Configure voice.id in reelvibe.config.yaml, or use --draft.')
+  if (!draft && !config) throw new Error('Configure voice.id in vibereel.config.yaml, or use --draft.')
   const at = (file: string) => path.join(generatedDir, file)
   if (preflight && config) return preflightVoice(config)
   adoptVideoTakes()

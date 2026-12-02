@@ -1,4 +1,4 @@
-// reelvibe: the command line, on top of the node entry. Run in a project (reelvibe init).
+// vibereel: the command line, on top of the node entry. Run in a project (vibereel init).
 import { existsSync } from 'node:fs'
 import { captions } from './node/captions'
 import { init } from './node/init'
@@ -10,12 +10,12 @@ import { render } from './node/render'
 import { review } from './node/review'
 import { voice } from './node/voice'
 
-const usage = `Usage: reelvibe <command> [arguments]
+const usage = `Usage: vibereel <command> [arguments]
 
   init [dir]                         A new project: config, Remotion entry, an example recording and video
   login <name> [url]                 Sign in in Chrome (url defaults to $APP_ORIGIN); saves .auth/<name>.json for auth: <name>
-  record <recordings/name.yaml> ...  Run each recording's steps in Chrome; capture to .reelvibe/captures/<name>/
-  voice [video ...] [--draft]        Voice each narration line into .reelvibe/tts/ (ElevenLabs, or macOS say)
+  record <recordings/name.yaml> ...  Run each recording's steps in Chrome; capture to .vibereel/captures/<name>/
+  voice [video ...] [--draft]        Voice each narration line into .vibereel/tts/ (ElevenLabs, or macOS say)
   captions [video ...]               WebVTT beside each current voice take
   render [video ...] [--master | --preview]
                                      Each video (default: every one in remotion.ts) to out/<video>.mp4; --master masters each;

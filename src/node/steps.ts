@@ -38,7 +38,7 @@ async function rectOf(locator: Locator, target: Target) {
 
 const resolveUrl = (url: string, base: string | undefined) => {
   if (/^[a-z][a-z\d+.-]*:/i.test(url)) return url
-  if (!base) throw new Error(`"${url}" is relative: set baseUrl in the recording, defaults.baseUrl in reelvibe.config.yaml, or HOST_ORIGIN`)
+  if (!base) throw new Error(`"${url}" is relative: set baseUrl in the recording, defaults.baseUrl in vibereel.config.yaml, or HOST_ORIGIN`)
   return new URL(url, base).href
 }
 

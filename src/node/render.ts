@@ -1,9 +1,9 @@
-// `reelvibe render [video ...] [--master | --preview]`: each video to out/<video>.mp4 with Remotion's CLI, so
+// `vibereel render [video ...] [--master | --preview]`: each video to out/<video>.mp4 with Remotion's CLI, so
 // remotion.config.ts (entry, public dir, webpack) applies. The project is bundled once and every video renders from that
 // bundle. With no video named, every video version in remotion.ts renders: a composition whose id is its version, not a
 // beat alone (`<video>-beat-…`) or a Studio tuning shot. --master then masters each into out/<video>.mastered.mp4;
 // --preview renders a quick look instead, to out/<video>.preview.mp4 (half size, x264's fastest preset), and its
-// timeline, each beat's start frame and line, to out/<video>.preview.json: what `reelvibe review` reads.
+// timeline, each beat's start frame and line, to out/<video>.preview.json: what `vibereel review` reads.
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -24,7 +24,7 @@ function remotion(args: string[]) {
 
 // `then`, given the project bundled once with Remotion's CLI (so remotion.config.ts applies) into a temporary directory.
 export async function withBundle<T>(then: (bundle: string) => Promise<T>): Promise<T> {
-  const bundle = mkdtempSync(path.join(tmpdir(), 'reelvibe-bundle-'))
+  const bundle = mkdtempSync(path.join(tmpdir(), 'vibereel-bundle-'))
   try {
     remotion(['bundle', `--out-dir=${bundle}`])
     return await then(bundle)
@@ -49,7 +49,7 @@ export async function render(args: string[]) {
   const mastered = args.includes('--master')
   const previewed = args.includes('--preview')
   const named = args.filter((a) => a !== '--master' && a !== '--preview')
-  if (named.some((a) => a.startsWith('-')) || (mastered && previewed)) throw new Error('Usage: reelvibe render [video ...] [--master | --preview]')
+  if (named.some((a) => a.startsWith('-')) || (mastered && previewed)) throw new Error('Usage: vibereel render [video ...] [--master | --preview]')
   await withBundle(async (bundle) => {
     const videos = named.length ? named.map((v) => projectId(v, 'video'))
       : (await getCompositions(bundle, { logLevel: 'error' })).filter((c) => c.defaultProps.version === c.id).map((c) => c.id)

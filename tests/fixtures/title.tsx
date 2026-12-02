@@ -1,9 +1,9 @@
 // Titles in a packaged consumer: a line far too long for the frame is set small enough to fit inside the margins.
 import { registerRoot } from 'remotion'
-import { beat } from '@lakeshore-labs/reelvibe/film'
-import { createComposition } from '@lakeshore-labs/reelvibe/composition'
-import { Headline, Title } from '@lakeshore-labs/reelvibe/parts'
-import { createFilmStyle } from '@lakeshore-labs/reelvibe/style'
+import { beat } from '@lakeshore-labs/vibereel/film'
+import { createComposition } from '@lakeshore-labs/vibereel/composition'
+import { Headline, Title } from '@lakeshore-labs/vibereel/parts'
+import { createFilmStyle } from '@lakeshore-labs/vibereel/style'
 
 const style = createFilmStyle({ fps: 24, layout: { W: 640, H: 360, margin: 40 }, pace: { transition: 0 }, palette: { background: '#ffffff', text: '#000000', accent: '#000000' } })
 const long = beat('long', 'Long', '', () => [{

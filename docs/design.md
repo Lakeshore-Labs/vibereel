@@ -1,4 +1,4 @@
-# reelvibe design
+# vibereel design
 
 Status: proposal for review. Replaces the YAML-video direction of PR #9. Section 13 is the current scope; the rest records direction.
 
@@ -33,18 +33,18 @@ A TypeScript library and CLI for narrated product videos of real web apps: scrip
 ```
 recordings/*.yaml ──record (Playwright)──▶ capture: raw.mp4 + events.json ─┐
 narration.yaml ──voice (provider)──▶ take: mp3 + words ──────────────────────┼─▶ video.tsx (Remotion composition) ──render──▶ mp4 ──master──▶ final mp4
-reelvibe.config.yaml (theme, voice, defaults) ─────────────────────────────┘
+vibereel.config.yaml (theme, voice, defaults) ─────────────────────────────┘
 ```
 
 Entry points (one package, subpath exports):
-- `@lakeshore-labs/reelvibe`: browser-safe core. Parts (Bleed, Lift, Marker, EndDim, Title, captions, cursor), the `Video`/`Beat` composition helpers, cue timing, autoCamera, the config and narration schemas (zod/mini). No fs/process/Playwright/TTS SDK; enforced by an esbuild browser-bundle test.
-- `@lakeshore-labs/reelvibe/node`: recorder, voice providers and cache, captions writer, master, sign-in, render, file loader, the schemas of the files the tools write and of recordings
-- `@lakeshore-labs/reelvibe/studio`: BleedStudio and LiftStudio, Studio-only shots with zod schemas for the props panel
-- `reelvibe` CLI, the one entry point of a project: `init`, `login`, `record`, `voice`, `captions`, `render`, `review`, `master`. Each command calls the upstream tool directly (Playwright, Remotion's CLI and renderer, ElevenLabs, FFmpeg) and adds a project convention (paths, defaults, which compositions are videos); a command that would only forward to an upstream CLI is left out (Studio is `remotion studio`, whose entry and public dir come from `remotion.config.ts`).
+- `@lakeshore-labs/vibereel`: browser-safe core. Parts (Bleed, Lift, Marker, EndDim, Title, captions, cursor), the `Video`/`Beat` composition helpers, cue timing, autoCamera, the config and narration schemas (zod/mini). No fs/process/Playwright/TTS SDK; enforced by an esbuild browser-bundle test.
+- `@lakeshore-labs/vibereel/node`: recorder, voice providers and cache, captions writer, master, sign-in, render, file loader, the schemas of the files the tools write and of recordings
+- `@lakeshore-labs/vibereel/studio`: BleedStudio and LiftStudio, Studio-only shots with zod schemas for the props panel
+- `vibereel` CLI, the one entry point of a project: `init`, `login`, `record`, `voice`, `captions`, `render`, `review`, `master`. Each command calls the upstream tool directly (Playwright, Remotion's CLI and renderer, ElevenLabs, FFmpeg) and adds a project convention (paths, defaults, which compositions are videos); a command that would only forward to an upstream CLI is left out (Studio is `remotion studio`, whose entry and public dir come from `remotion.config.ts`).
 
 ## 5. Data formats (zod, JSON Schema emitted for editor autocomplete)
 
-**Project config** `reelvibe.config.yaml`: theme (snapcn theme tokens + fonts), voice (provider, voice id, model, settings, pronunciations), defaults (fps, size, baseUrl). `$VAR` from env.
+**Project config** `vibereel.config.yaml`: theme (snapcn theme tokens + fonts), voice (provider, voice id, model, settings, pronunciations), defaults (fps, size, baseUrl). `$VAR` from env.
 
 **Recording** `recordings/<name>.yaml`: webreel's step vocabulary (vercel-labs/webreel, Apache-2.0): `url`, `steps` (click, type, key, scroll, hover, drag, select, wait, moveTo, navigate, pause; targets by text/selector/within; `label`; `include`), plus `redact` (selectors) and `expect` (assertions). webreel's `screenshot` is left out: a still taken by the page would bypass the take's redaction (stills come from the footage, with `remotion still`). Our extensions go through `defineStep({ action, schema, run })`, the same API as the built-ins (two implementations exist: webreel actions and ours, e.g. wait-with-reload).
 
@@ -58,7 +58,7 @@ A video is a Remotion composition built from library parts and any component (sn
 
 ```tsx
 // videos/raw-to-gold/video.tsx
-import { Video, Beat, Bleed, Title, EndCard } from '@lakeshore-labs/reelvibe'
+import { Video, Beat, Bleed, Title, EndCard } from '@lakeshore-labs/vibereel'
 import { TextHighlight } from '../../components/snapcn/text-highlight'
 
 export default (
@@ -81,7 +81,7 @@ export default (
 - Playwright runs the webreel steps; capture with `page.screencast` (Playwright 1.65, already on PR #8).
 - **Record at the output size** (device scale factor 1, 1920x1080 viewport or the configured size). Removes the `sized()` hi-DPI helper.
 - **Redact while recording** (R7, fix at source): `redact` selectors hidden via an injected style rule before frames are captured (or Playwright's `mask` where screenshots are used). Render-time covers remain only for imported footage. Removes `LiveCovers` for recorded footage.
-- Sign-in: Playwright `storageState`, saved by `reelvibe login <name> [url]` (Playwright's `codegen --save-storage` in Chrome, to `.auth/<name>.json`, at `$APP_ORIGIN` by default) or a shared `include` step.
+- Sign-in: Playwright `storageState`, saved by `vibereel login <name> [url]` (Playwright's `codegen --save-storage` in Chrome, to `.auth/<name>.json`, at `$APP_ORIGIN` by default) or a shared `include` step.
 - Later, if needed: `import` brings external footage in as a capture (with `redact` boxes applied at render, since it was not recorded by us).
 
 ## 8. Voice
@@ -93,22 +93,22 @@ export default (
 
 ## 9. Rendering, captions, theme, review
 
-- Render: `reelvibe render [video ...] [--master | --preview]`: `remotion bundle` once, `@remotion/renderer`'s `getCompositions` to find the video versions when none is named, `remotion render` each to `out/<video>.mp4`; master: two-pass ffmpeg `loudnorm`, to `out/<video>.mastered.mp4`. `--preview` is `--scale=0.5 --x264-preset=ultrafast` to `out/<video>.preview.mp4`, plus the timeline `calculateMetadata` worked out (each beat's start frame and line) in `out/<video>.preview.json`. It keeps Remotion's concurrency: on a film of Live components, more tabs were slower, so the project sets it (`Config.setConcurrency`).
-- Review: `reelvibe review <video>` is what an agent reads to check its own film, in place of each project's frame and contact-sheet scripts. The frames come from the film, not from a guess about it: FFmpeg's scene score on the preview (`select='gt(scene,T)'`, T 0.05 by default, the last frame of a burst under half a second, as PySceneDetect's minimum scene length), plus the first and last. Each is compared by `ssim` with the last run's still of the same frame (kept in `previous/`), so after a change `--changed` shows only what moved. Stills go twelve to a labelled sheet because an agent reads one image at a time. Chrome (Playwright) lays out the sheets because FFmpeg builds without `drawtext` (Homebrew's, Remotion's) cannot write labels. `--frame` renders exact frames full size with `renderStill` for one moment. The loop is `review --changed` after each change, `--frame` for a detail, and a full `render` only to deliver.
+- Render: `vibereel render [video ...] [--master | --preview]`: `remotion bundle` once, `@remotion/renderer`'s `getCompositions` to find the video versions when none is named, `remotion render` each to `out/<video>.mp4`; master: two-pass ffmpeg `loudnorm`, to `out/<video>.mastered.mp4`. `--preview` is `--scale=0.5 --x264-preset=ultrafast` to `out/<video>.preview.mp4`, plus the timeline `calculateMetadata` worked out (each beat's start frame and line) in `out/<video>.preview.json`. It keeps Remotion's concurrency: on a film of Live components, more tabs were slower, so the project sets it (`Config.setConcurrency`).
+- Review: `vibereel review <video>` is what an agent reads to check its own film, in place of each project's frame and contact-sheet scripts. The frames come from the film, not from a guess about it: FFmpeg's scene score on the preview (`select='gt(scene,T)'`, T 0.05 by default, the last frame of a burst under half a second, as PySceneDetect's minimum scene length), plus the first and last. Each is compared by `ssim` with the last run's still of the same frame (kept in `previous/`), so after a change `--changed` shows only what moved. Stills go twelve to a labelled sheet because an agent reads one image at a time. Chrome (Playwright) lays out the sheets because FFmpeg builds without `drawtext` (Homebrew's, Remotion's) cannot write labels. `--frame` renders exact frames full size with `renderStill` for one moment. The loop is `review --changed` after each change, `--frame` for a detail, and a full `render` only to deliver.
 - Captions: `@remotion/captions` from the take's words; WebVTT export.
 - Theme: the config's tokens go straight to snapcn's theme (`SnapCnTheme`) plus fonts; our own style system shrinks to what snapcn's theme lacks.
 - Studio for tuning a shot by hand; `review` for checking a change.
 
 ## 10. Project layout (researched; each piece follows a named convention)
 
-`reelvibe init [dir]` writes the authored files; the tools write `.reelvibe/` and `out/`.
+`vibereel init [dir]` writes the authored files; the tools write `.vibereel/` and `out/`.
 
 ```
 <project>/
-  reelvibe.config.yaml            # theme, voice, defaults (fps, size, baseUrl: $APP_ORIGIN); $VAR from the environment
+  vibereel.config.yaml            # theme, voice, defaults (fps, size, baseUrl: $APP_ORIGIN); $VAR from the environment
                                   # or .env                                         (webreel.config.json, manim.cfg)
   remotion.ts                     # Remotion entry registering each video's Compositions (Remotion's own entry)
-  remotion.config.ts              # entry, public dir .reelvibe/, YAML imported as data, the @/ alias (Remotion config)
+  remotion.config.ts              # entry, public dir .vibereel/, YAML imported as data, the @/ alias (Remotion config)
   modules.d.ts                    # types for *.yaml and asset (png, svg, mp3) imports
   package.json, tsconfig.json, pnpm-workspace.yaml
   components.json  components/    # shadcn/snapcn and project components (shadcn convention)
@@ -118,9 +118,9 @@ export default (
                                   #                                                   (Hugo leaf bundle)
   videos/<video>/narration.yaml   # each beat's line by narration key (<beat> or <beat>.<variant>); voiced by
                                   # `voice`, imported by video.tsx
-  .auth/<name>.json               # Playwright storageState sign-ins, gitignored; outside .reelvibe/, so never
+  .auth/<name>.json               # Playwright storageState sign-ins, gitignored; outside .vibereel/, so never
                                   # bundled or served                                   (Playwright .auth)
-  .reelvibe/                      # generated, gitignored; Remotion's public dir      (webreel .webreel/)
+  .vibereel/                      # generated, gitignored; Remotion's public dir      (webreel .webreel/)
     captures/<recording>/raw.mp4, events.json   (failed.json while a take is incomplete or failed)
     tts/<hash8>.mp3, .json, .vtt  # voice takes, shared by every video              (manim-voiceover)
     tts/<video>/takes.json        # each key's take for the current config: the one the video plays
@@ -151,13 +151,13 @@ Ours, because nothing provides it: the step runner (webreel format on Playwright
 
 ## 12. Removed
 
-json-render; the YAML video spec, `compile` and the shot/overlay registry; the phrase matcher and number normalisation; `sized()`; render-time covers for recorded footage; estimated draft word timings; the old custom login script; each project's own still and contact-sheet scripts (now `reelvibe review`); brand.json/pronunciation.json as separate files; the old `beats/<id>/record.mjs` project mode.
+json-render; the YAML video spec, `compile` and the shot/overlay registry; the phrase matcher and number normalisation; `sized()`; render-time covers for recorded footage; estimated draft word timings; the old custom login script; each project's own still and contact-sheet scripts (now `vibereel review`); brand.json/pronunciation.json as separate files; the old `beats/<id>/record.mjs` project mode.
 
 ## 13. Scope now: minimal extendable core
 
 Now (two units of work):
 0. **PR #8** (ecosystem adoption): code review, then merge.
-1. **core** (reworks PR #9): remove json-render, the YAML video spec, `compile` and the shot/overlay registry. Keep: the recording schema (webreel steps) and the Playwright step runner, the sidecar schemas, the browser-safe core boundary. Videos stay TSX with the existing parts. The project layout (section 10) and `reelvibe init` are in scope now: the layout is a contract every project builds on, so it is not deferred. Proof: r10 as TSX renders the same frames as the approved render (SSIM ≥ 0.99, identical audio).
+1. **core** (reworks PR #9): remove json-render, the YAML video spec, `compile` and the shot/overlay registry. Keep: the recording schema (webreel steps) and the Playwright step runner, the sidecar schemas, the browser-safe core boundary. Videos stay TSX with the existing parts. The project layout (section 10) and `vibereel init` are in scope now: the layout is a contract every project builds on, so it is not deferred. Proof: r10 as TSX renders the same frames as the approved render (SSIM ≥ 0.99, identical audio).
 
 It is extendable because a video is plain Remotion (any component or library), recordings use a standard step format, and every file has a schema.
 

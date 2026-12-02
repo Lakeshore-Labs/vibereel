@@ -1,4 +1,4 @@
-// The project config, reelvibe.config.yaml, and narration, as zod/mini: a video parses these hand-written files in
+// The project config, vibereel.config.yaml, and narration, as zod/mini: a video parses these hand-written files in
 // the browser, and zod/mini keeps that to the checks it uses (full zod would weigh several hundred KB in a Player).
 import * as z from 'zod/mini'
 import { styleSchema } from './style'
@@ -16,7 +16,7 @@ export const voiceSchema = z.strictObject({
 })
 export type Voice = z.infer<typeof voiceSchema>
 
-// reelvibe.config.yaml. `$VAR` and `${VAR}` in a value come from the environment (src/node/load.ts readConfig); a
+// vibereel.config.yaml. `$VAR` and `${VAR}` in a value come from the environment (src/node/load.ts readConfig); a
 // video reading the file in the browser parses it as written.
 export const configSchema = z.strictObject({
   $schema: z.exactOptional(z.string()),

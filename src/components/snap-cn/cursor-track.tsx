@@ -9,7 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-// reelvibe: the arrow is @remotion/mac-cursors' macOS artwork instead of snapcn's drawn SVG; the motion is snapcn's.
+// vibereel: the arrow is @remotion/mac-cursors' macOS artwork instead of snapcn's drawn SVG; the motion is snapcn's.
 import { MacOSCursor } from "@remotion/mac-cursors";
 import { type SnapCnTheme, useSnapCnTheme, withAlpha } from "../../lib/snap-cn-ui";
 

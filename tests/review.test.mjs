@@ -4,10 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { changes } from '@lakeshore-labs/reelvibe/node'
+import { changes } from '@lakeshore-labs/vibereel/node'
 
 test('review picks the frames where the picture changes, with the first and last', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'reelvibe-review-'))
+  const dir = mkdtempSync(path.join(tmpdir(), 'vibereel-review-'))
   try {
     // 2 s at 10 fps: grey, then a white box at 0.5 s and a black one at 0.6 s (one burst), then all black at 1.5 s.
     const video = path.join(dir, 'v.mp4')

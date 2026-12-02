@@ -2,9 +2,9 @@
 // side (src/node/artifacts.ts), which parses each file it writes or reads; a video reads them as these types, so a
 // Player bundles no zod.
 
-// A project's generated files are in .reelvibe/, which is also its Remotion public dir (remotion.config.ts), so a
+// A project's generated files are in .vibereel/, which is also its Remotion public dir (remotion.config.ts), so a
 // video reads them at these paths with staticFile().
-export const generatedDir = '.reelvibe'
+export const generatedDir = '.vibereel'
 // Playwright sign-ins (storageState files) are kept out of it, so they never reach a bundle: .auth/<name>.json.
 export const authDir = '.auth'
 export const captureFiles = (recording: string) => {

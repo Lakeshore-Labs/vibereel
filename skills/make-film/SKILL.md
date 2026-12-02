@@ -1,17 +1,17 @@
 ---
 name: make-film
-description: Use when making or changing a product film with reelvibe — a new project, a new video or beat, a recording, narration, music, an audience version or a render. Covers the script → storyboard → record → compose → voice → render workflow and its conventions.
+description: Use when making or changing a product film with vibereel — a new project, a new video or beat, a recording, narration, music, an audience version or a render. Covers the script → storyboard → record → compose → voice → render workflow and its conventions.
 ---
 
-# Make a film with reelvibe
+# Make a film with vibereel
 
-A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `reelvibe.config.yaml` holds the theme, voice and defaults. Generated files go to `.reelvibe/` and renders to `out/`; neither is committed. The README describes every file and command; docs/design.md explains why.
+A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. The README describes every file and command; docs/design.md explains why.
 
-Start a project with `pnpm exec reelvibe init <dir>`. Then run `pnpm install` and `pnpm exec playwright install chrome ffmpeg` there. Run every command below from the project directory. Every reelvibe command is `pnpm reelvibe <command>`; `pnpm reelvibe` alone lists them.
+Start a project with `pnpm exec vibereel init <dir>`. Then run `pnpm install` and `pnpm exec playwright install chrome ffmpeg` there. Run every command below from the project directory. Every vibereel command is `pnpm vibereel <command>`; `pnpm vibereel` alone lists them.
 
 Work from the project directory, where `pnpm install` put the skills (`.claude/skills`, `.agents/skills`); an agent started at a parent repository's root does not see them. Load these as you reach them:
 
-| Step | Skill | reelvibe parts |
+| Step | Skill | vibereel parts |
 | --- | --- | --- |
 | Record | (this one) | recording files, `login`, `record` |
 | Compose, animate | `remotion-best-practices` (it routes to `remotion-markup`, `remotion-interactivity`, …) | `beat`, `createComposition`, `Bleed`, `Lift`, `Marker`, `EndDim`, `Title`, `Headline`, `Captions`, `Live` |
@@ -36,8 +36,8 @@ When the product's UI is React components you can import, skip recording: film t
    - The yaml-language-server comment at the top gives autocomplete and checks the file.
 2. For a page that only updates on reload, use `{ action: wait, text: Succeeded, reload: 10000, timeout: 600000 }`. To fail a take that missed the data the storyboard needs, add `expect: [{ label, text | selector, count? }]`. The results land in `events.json`.
 3. Privacy comes first. List every element that shows a name, email, account id or hostname under `redact: [{ selector }]`. Every match is masked in every frame, so the footage never holds it. Check the footage anyway.
-4. For a logged-in app, run `pnpm reelvibe login <app> [url]` (the url defaults to `$APP_ORIGIN`), sign in, and close the browser. It saves `.auth/<app>.json`. Then add `auth: <app>` to the recording. Each take starts in a fresh session: add steps that dismiss first-visit tips and banners and set remembered UI state (zoom, panels) before the first labelled step, and run `login` again when a take lands on a login page. Relative urls resolve against the recording's `baseUrl`, then `HOST_ORIGIN`, then the config's `defaults.baseUrl` (`$APP_ORIGIN`: set `APP_ORIGIN` in `.env`, never in a committed file).
-5. Run `pnpm reelvibe record recordings/<name>.yaml`. It writes `.reelvibe/captures/<name>/raw.mp4` and `events.json`, with each step's start, end and target rect.
+4. For a logged-in app, run `pnpm vibereel login <app> [url]` (the url defaults to `$APP_ORIGIN`), sign in, and close the browser. It saves `.auth/<app>.json`. Then add `auth: <app>` to the recording. Each take starts in a fresh session: add steps that dismiss first-visit tips and banners and set remembered UI state (zoom, panels) before the first labelled step, and run `login` again when a take lands on a login page. Relative urls resolve against the recording's `baseUrl`, then `HOST_ORIGIN`, then the config's `defaults.baseUrl` (`$APP_ORIGIN`: set `APP_ORIGIN` in `.env`, never in a committed file).
+5. Run `pnpm vibereel record recordings/<name>.yaml`. It writes `.vibereel/captures/<name>/raw.mp4` and `events.json`, with each step's start, end and target rect.
    - `HEADED=1` shows the browser.
    - A failed take leaves `failed.json` with the command to run again, and the video refuses to render until the take is redone.
 6. Review the take: open it in Studio, or extract stills at the labelled times with FFmpeg. Check each state is readable and nothing private shows. Re-record a take that shows a spinner, an error, a login page or the wrong result.
@@ -56,8 +56,8 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
   - Establish the whole screen before an eased push. For a first cut, use `camera="auto"`.
   - `redact` covers or blurs rects in recording px, for anything still visible; `marks` highlights them.
 - End on evidence: `EndDim` darkens the end frame, and `Lift` floats regions of a recording frame on labelled cards.
-- To tune a shot by eye, register (from `@lakeshore-labs/reelvibe/studio`) `<BleedStudio id="tune-…" style={style} defaultProps={{ src, clips, page, camera }} />` (or `LiftStudio`) beside the compositions. Edit it in Studio's props panel, then copy the values into the beat.
-- For a product whose UI is React components, `Live` (from `@lakeshore-labs/reelvibe/parts`; `src/parts/Live.tsx` in reelvibe documents it) films them instead of a recording: import them from the product's source, replace its data layer with an in-memory fake (a webpack `NormalModuleReplacementPlugin` in `remotion.config.ts`), and drive them with acts at frames (`click`, `dblclick`, `typeText`, `point`, `run`). Freeze their CSS animations and transitions in the project's CSS.
+- To tune a shot by eye, register (from `@lakeshore-labs/vibereel/studio`) `<BleedStudio id="tune-…" style={style} defaultProps={{ src, clips, page, camera }} />` (or `LiftStudio`) beside the compositions. Edit it in Studio's props panel, then copy the values into the beat.
+- For a product whose UI is React components, `Live` (from `@lakeshore-labs/vibereel/parts`; `src/parts/Live.tsx` in vibereel documents it) films them instead of a recording: import them from the product's source, replace its data layer with an in-memory fake (a webpack `NormalModuleReplacementPlugin` in `remotion.config.ts`), and drive them with acts at frames (`click`, `dblclick`, `typeText`, `point`, `run`). Freeze their CSS animations and transitions in the project's CSS.
 - Titles: `Title` and `Headline`; `*word*` accents a word. They shrink to fit by themselves.
 - Any other component is plain Remotion: `npx shadcn@latest add @snapcn/<name>` installs into `components/`. Use only names listed at <https://snapcn.dev/llms.txt>.
 - Keep the look in the config's `theme`: `mode`, `font`, `palette`, `pace`, `sound`, `cue`. Keep logos, fonts and music in `assets/`, imported from the video.
@@ -66,26 +66,26 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
 ## Voice
 
 1. Write each beat's line in `videos/<slug>/narration.yaml`, keyed by beat id; a variant line is `<id>.<variant>`. In the beat, split the line into `say` phrases that cover its words in order: `say: 'whole line'`, or `say: [{ at, say }, …]` with part-relative frames. A part lasts at least as long as its phrases.
-2. Run `pnpm reelvibe voice --draft` for free macOS `say` takes while timing the cut.
+2. Run `pnpm vibereel voice --draft` for free macOS `say` takes while timing the cut.
 3. For the paid voice:
    - Set `voice` in the config and `ELEVENLABS_API_KEY` in `.env`.
-   - Run `pnpm reelvibe voice --preflight` (0 credits), then `pnpm reelvibe voice [slug]`.
-   - Each line is voiced once into `.reelvibe/tts/<hash8>.mp3/.json`, and `tts/<slug>/takes.json` names the take the video plays. An unchanged line is reused, also by every other video that says it, so re-running or adding an audience cut costs nothing for the lines it shares.
+   - Run `pnpm vibereel voice --preflight` (0 credits), then `pnpm vibereel voice [slug]`.
+   - Each line is voiced once into `.vibereel/tts/<hash8>.mp3/.json`, and `tts/<slug>/takes.json` names the take the video plays. An unchanged line is reused, also by every other video that says it, so re-running or adding an audience cut costs nothing for the lines it shares.
    - If the voice mispronounces a word, add `voice.pronunciations: [{ string_to_replace, alias }]` and run it again; only the lines with that word are re-voiced.
-   - To recover a lost MP3 for 0 credits, run `pnpm reelvibe voice --restore <slug>/<key>`.
+   - To recover a lost MP3 for 0 credits, run `pnpm vibereel voice --restore <slug>/<key>`.
 4. A phrase the take does not say fails the render, naming the beat and the phrase. Fix the phrase, or re-voice the line.
-5. For WebVTT files, run `pnpm reelvibe captions [slug]`. Each file is written beside its take, with times in seconds of that take.
+5. For WebVTT files, run `pnpm vibereel captions [slug]`. Each file is written beside its take, with times in seconds of that take.
 
 ## Review
 
 Do not wait for a full render to see a change. After each change:
 
-1. Run `pnpm reelvibe review <version> --changed`. It renders the half-size preview again if anything changed, picks the frames where the picture changes, and prints the paths of `out/review/<version>/sheet-N.jpg` with a summary (`N frames, M changed since the last review`). The first run shows every frame.
+1. Run `pnpm vibereel review <version> --changed`. It renders the half-size preview again if anything changed, picks the frames where the picture changes, and prints the paths of `out/review/<version>/sheet-N.jpg` with a summary (`N frames, M changed since the last review`). The first run shows every frame.
 2. Read the sheets one at a time. Each still is labelled with its frame, time, status and the line being said. Check each beat against its storyboard row: footage present, text fitting, nothing private on screen, and only the frames you meant to change marked changed. `index.json` lists every frame.
-3. For a detail, run `pnpm reelvibe review <version> --frame <n> ...`: exact frames, full size, in `out/review/<version>/frames/`.
+3. For a detail, run `pnpm vibereel review <version> --frame <n> ...`: exact frames, full size, in `out/review/<version>/frames/`.
 4. For motion, timing and sound, watch `out/<version>.preview.mp4`. `pnpm studio` is for tuning a shot by hand.
 
 ## Render and deliver
 
-1. Render in full only at the end: `pnpm reelvibe render <version>` (to `out/<version>.mp4`; with no version named, every version in `remotion.ts`).
-2. Master for -16 LUFS and -1.5 dBTP: render with `--master` (writes `out/<version>.mastered.mp4`), or run `pnpm reelvibe master <in.mp4> <out.mp4>`. Heed its warning if the mix needs evening out (`theme.sound.music`, `ducked`).
+1. Render in full only at the end: `pnpm vibereel render <version>` (to `out/<version>.mp4`; with no version named, every version in `remotion.ts`).
+2. Master for -16 LUFS and -1.5 dBTP: render with `--master` (writes `out/<version>.mastered.mp4`), or run `pnpm vibereel master <in.mp4> <out.mp4>`. Heed its warning if the mix needs evening out (`theme.sound.music`, `ducked`).
