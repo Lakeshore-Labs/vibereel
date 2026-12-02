@@ -23,9 +23,9 @@ Decide what every beat looks like, so the build role only has to make it. Good: 
 Read each in full, with the files it points to (the components index is their catalogue, not a substitute):
 
 - `snapcn`, then its `references/anatomy.md`, `references/archetypes/index.md` (and the archetype it routes you to) and `references/components/index.md`.
-- `remotion-product-demo`: how a product beat is shot (find the one moment, push the camera in on it).
-- The film skill that matches the brief, if it is not a walkthrough: `remotion-launch-video` or `remotion-explainer-video`; `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` for those beats.
+- The film skill for the brief's film type: `remotion-launch-video` for a product film (the default), `remotion-explainer-video` for an explainer, `remotion-product-demo` only for a walkthrough; `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` for those beats.
 - [framing](../film-critique/references/framing.md): how critique will judge a product beat.
+- A worked example of a product film made this way, if the user has one (e.g. another product's `product/video/components/beats/`): read it before storyboarding.
 - shadcn's CLI, run from the project directory (the one with `components.json` and `vibereel.config.yaml`), to search and read snapcn: `npx shadcn@4.23.1 search @snapcn -q "<words>"` (`-l`, `-o` to page) and `npx shadcn@4.23.1 view @snapcn/<name>`. The shadcn MCP does the same when the session started in the project; started anywhere else it does not know `@snapcn`, so use the CLI. Read, Grep, Glob, Write, Edit. Headers and decisions: [handoff files](../make-film/references/handoff.md).
 
 ## Boundaries
@@ -43,4 +43,4 @@ Read each in full, with the files it points to (the components index is their ca
 
 - For every beat, search the registry (`npx shadcn@4.23.1 search @snapcn -q "<words>"` from the project, or the components index) before deciding, `view` the candidates, and say in Searched what you looked at.
 - A non-product beat: one snapcn component, budgeted to its natural length for its content (the Length column, and the rule on its page).
-- A product beat: its footage as the brief says the product appears (`Bleed` or `Lift` over a named recording, or `Live`), full frame or placed in a snapcn scene (`laptop-frame`, `phone-frame`, `screen-recording` with `cursor-track`). Under Motion, its camera: the wide shot, the element it pushes in on, and when. A headline, label or caption on it is a snapcn component too.
+- A product beat: a designed scene, not a screen. A snapcn headline or component carries the line, and the product footage (`Bleed`, `Lift` or `Live`) is evidence inside it: windows tilted or lifted in depth, a close crop of the one thing that matters, a device frame. Full-screen UI only for a moment.
