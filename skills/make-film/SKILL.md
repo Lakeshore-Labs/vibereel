@@ -7,7 +7,7 @@ description: Use when making or changing a product film with vibereel — a new 
 
 A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. The README describes every file and command; docs/design.md explains why.
 
-Start a project with `pnpm exec vibereel init <dir>`. Then run `pnpm install` and `pnpm exec playwright install chrome ffmpeg` there. Run every command below from the project directory. Every vibereel command is `pnpm vibereel <command>`; `pnpm vibereel` alone lists them.
+Start a project with `pnpm exec vibereel init <dir>` (or `node scripts/cli.mjs init <dir>` from a vibereel checkout). Then run `pnpm install` there. Its example video (`videos/example/`) renders with no app, recording or API key: `pnpm vibereel voice --draft`, then `pnpm vibereel review example`. Recording an app also needs `pnpm exec playwright install ffmpeg`. When a command stops on a missing prerequisite (Chrome, FFmpeg, a key), it prints the one-line fix: run it, or tell the user. Run every command below from the project directory. Every vibereel command is `pnpm vibereel <command>`; `pnpm vibereel` alone lists them.
 
 Work from the project directory, where `pnpm install` put the skills (`.claude/skills`, `.agents/skills`); an agent started at a parent repository's root does not see them. Load these as you reach them:
 
@@ -19,6 +19,11 @@ Work from the project directory, where `pnpm install` put the skills (`.claude/s
 | Voice, music, sound | `text-to-speech`, `music`, `sound-effects` (`setup-api-key` for a bad key) | `voice`, `captions`, `theme.sound` |
 | Render | `remotion-render` | `render`, `master` |
 
+The project's `.mcp.json` adds two MCP servers (Claude Code reads it; Codex needs them in `~/.codex/config.toml`, see the project README):
+
+- **shadcn MCP**: to find and install components. Search it before writing a component by hand; it searches the registries in `components.json`, `@snapcn` (Remotion video components) included, and shows a component's files and its `npx shadcn@latest add @snapcn/<name>` command.
+- **Playwright MCP**: to look at the app before writing a recording. Open the page, take a snapshot, and read the roles and accessible names it shows; those are the selectors to use (`role=button[name="Run"]`). Check the page a step leads to, and what to redact. Never use it to make footage: `vibereel record` does that.
+
 ## Script and storyboard
 
 1. In `script.md`, write the audience, the one-line pitch, and the story in beats. Give each beat a `Screen:` description and a `VO:` line.
@@ -28,7 +33,7 @@ Work from the project directory, where `pnpm install` put the skills (`.claude/s
 
 When the product's UI is React components you can import, skip recording: film the real components with `Live` (see Compose) instead.
 
-1. Write `recordings/<name>.yaml` in webreel's step vocabulary, with `url` and `waitFor`. Give a `label` to every step a video will point at.
+1. Look at the page with the Playwright MCP first, to find its selectors. Then write `recordings/<name>.yaml` (start from `recordings/app.yaml`) in webreel's step vocabulary, with `url` and `waitFor`. Give a `label` to every step a video will point at.
    - Steps: `click`, `type`, `key`, `scroll`, `hover`, `moveTo`, `drag`, `select`, `wait`, `navigate`, `pause`. Targets: `text`, `selector`, `within`.
    - A selector is a Playwright selector. Prefer roles and accessible names, such as `role=button[name="Run"]`.
    - Hold each state long enough to read it: a labelled `pause` of 1.5–3 s.
@@ -46,7 +51,7 @@ A recording is reusable: several videos can use it, and each beat names the reco
 
 ## Compose
 
-In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], parts, recordings)` and register them with `createComposition({ video: '<slug>', beats, versions, style, output })`. The example from `init` shows the whole file. Import the video's `Compositions` in `remotion.ts`.
+In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], parts, recordings)` and register them with `createComposition({ video: '<slug>', beats, versions, style, output })`. The example from `init` shows the whole file: a `Title` beat and a `Live` beat. Import the video's `Compositions` in `remotion.ts`.
 
 - A part is `{ len, el, say?, keep?, enter?, exit?, caption? }`. `len` is in frames: use `style.sec(s)`.
 - Full-frame footage is `Bleed`, with `src` the recording name and `rec` its events (`recs[name]`):
@@ -59,7 +64,7 @@ In `videos/<slug>/video.tsx`, build beats with `beat(id, title, narration[id], p
 - To tune a shot by eye, register (from `@lakeshore-labs/vibereel/studio`) `<BleedStudio id="tune-…" style={style} defaultProps={{ src, clips, page, camera }} />` (or `LiftStudio`) beside the compositions. Edit it in Studio's props panel, then copy the values into the beat.
 - For a product whose UI is React components, `Live` (from `@lakeshore-labs/vibereel/parts`; `src/parts/Live.tsx` in vibereel documents it) films them instead of a recording: import them from the product's source, replace its data layer with an in-memory fake (a webpack `NormalModuleReplacementPlugin` in `remotion.config.ts`), and drive them with acts at frames (`click`, `dblclick`, `typeText`, `point`, `run`). Freeze their CSS animations and transitions in the project's CSS.
 - Titles: `Title` and `Headline`; `*word*` accents a word. They shrink to fit by themselves.
-- Any other component is plain Remotion: `npx shadcn@latest add @snapcn/<name>` installs into `components/`. Use only names listed at <https://snapcn.dev/llms.txt>.
+- Any other component is plain Remotion: find it with the shadcn MCP (or <https://snapcn.dev/llms.txt>), and `npx shadcn@latest add @snapcn/<name>` installs it into `components/`. Use only names the registry lists.
 - Keep the look in the config's `theme`: `mode`, `font`, `palette`, `pace`, `sound`, `cue`. Keep logos, fonts and music in `assets/`, imported from the video.
 - A version is an audience's list of beats (`{ tour: ['intro', 'ask:short'] }`, where `ask:short` plays beat `ask` with the variant line `short`, given as `beat(…, recordings, { short: narration['ask.short'] })`). Every beat also renders alone as `<slug>-beat-<id>`.
 
