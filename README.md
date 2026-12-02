@@ -58,6 +58,10 @@ pnpm studio
 pnpm reelvibe render example
 ```
 
+## Start agents in the project
+
+Run Claude Code or Codex from the project directory, the one with `reelvibe.config.yaml`: the skills are installed there, in `.claude/skills` (Claude Code) and `.agents/skills` (Codex), and an agent loads its project skills from the directory it starts in. A project nested in a repository (`product/video`) means starting the agent in `product/video`, not at the repository root. Then ask for the film: `make-film` names the other skills to load at each step.
+
 ## The command line
 
 `reelvibe <command>` runs in a project (`pnpm reelvibe <command>`, or `pnpm exec reelvibe`), and reads `.env` first. Each command runs the upstream tool itself (Playwright, Remotion's CLI and renderer, ElevenLabs, FFmpeg) and adds the project's conventions:
