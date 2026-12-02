@@ -20,7 +20,7 @@ const usage = `Usage: vibereel <command> [arguments]
   render [video ...] [--master | --preview]
                                      Each video (default: every one in remotion.ts) to out/<video>.mp4; --master masters each;
                                      --preview: half size, fast, to out/<video>.preview.mp4
-  review <video> [--changed] [--scene <0-1>]
+  review <video> [--changed] [--threshold <1-255>]
                                      From the preview, the frames where the picture changes: out/review/<video>/sheet-N.jpg,
                                      <frame>.png, index.json, each marked new, changed or same since the last review
   review <video> --frame <n> ...     Exact frames, full size, to out/review/<video>/frames/<n>.png

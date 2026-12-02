@@ -1,7 +1,7 @@
-// `vibereel review <video> [--changed] [--scene <score>]`: what an agent reads to check its film. From the video's preview
-// (`render --preview`, rendered again first when it is missing or older than the project's files), FFmpeg's scene
-// detection picks the frames where the picture changes, plus the first and last. They are extracted at the preview's
-// size to out/review/<video>/<frame>.png and listed in index.json with their time, the beat's narration line and whether
+// `vibereel review <video> [--changed] [--threshold <n>]`: what an agent reads to check its film. From the video's
+// preview (`render --preview`, rendered again first when it is missing or older than the project's files), FFmpeg's
+// mpdecimate picks the frames where the picture has changed since the last one it kept, plus the first and last. They
+// are extracted at the preview's size to out/review/<video>/<frame>.png and listed in index.json with their time, the beat's narration line and whether
 // they changed since the last review: each is compared by SSIM with the previous run's still of the same frame, kept in
 // previous/. sheet-1.jpg, sheet-2.jpg, … show them twelve to a sheet, labelled (only the changed ones with --changed).
 // `vibereel review <video> --frame <n> ...` instead renders exact frames full size from the composition, to
@@ -18,14 +18,20 @@ import { ffmpeg } from './master'
 import { launchChrome, needTools } from './prereq'
 import { previewFiles, render, timelineSchema, withBundle } from './render'
 
-const usage = 'Usage: vibereel review <video> [--changed] [--scene <0-1>] | vibereel review <video> --frame <n> ...'
+const usage = 'Usage: vibereel review <video> [--changed] [--threshold <1-255>] | vibereel review <video> --frame <n> ...'
 
-// FFmpeg's scene score (0–1) above which a frame is a change. Its docs' 0.3–0.4 finds cuts between shots; a product film
-// changes within one screen (a panel opens, a title lands), which scores 0.05–0.2.
-const defaultScene = 0.05
-// Changes less than half a second apart are one change, a burst of motion: its last frame is kept (PySceneDetect's
-// minimum scene length, 15 frames at 30 fps).
-const burst = 0.5
+// mpdecimate compares each frame with the last one it kept, in 8×8 blocks, so a gradual change (a crossfade, a row
+// sliding in, a slow camera move) adds up until it counts. A frame is kept when one block differs by more than the
+// threshold a pixel on average (hi, 0–255), or a third of them by 5/12 of it (lo, as FFmpeg's own hi:lo). FFmpeg's
+// default, 12, keeps any motion; 96 keeps a line of text typed or a box ticked at the preview's half size, and a camera
+// drifting for a second or two.
+const defaultThreshold = 96
+// Changes less than 0.4 s apart are one change, a burst of motion: its last frame is kept. Shorter than PySceneDetect's
+// half second (its minimum scene length), because mpdecimate keeps a frame only once change has added up: a cursor
+// gliding to a button just after typing is a new change. A burst lasting longer than 3 s (a camera drifting through a
+// whole shot) gives a frame every 3 s.
+const burst = 0.4
+const longest = 3
 // A frame whose SSIM with the last review's still of the same frame is below this changed. Re-encoding an unchanged
 // film moves SSIM a little in the frames after a change, through x264's references.
 const unchanged = 0.995
@@ -38,17 +44,17 @@ function parse(args: string[]) {
   const [video, ...rest] = args
   if (!video || video.startsWith('-')) throw new Error(usage)
   let changed = false
-  let scene = defaultScene
+  let threshold = defaultThreshold
   const frames: number[] = []
   for (let i = 0; i < rest.length; i++) {
     const flag = rest[i]
     if (flag === '--changed') { changed = true; continue }
     const value = Number(rest[++i])
-    if (flag === '--scene' && value > 0 && value < 1) scene = value
+    if (flag === '--threshold' && value >= 1 && value <= 255) threshold = value
     else if (flag === '--frame' && Number.isInteger(value) && value >= 0) frames.push(value)
     else throw new Error(usage)
   }
-  return { video: projectId(video, 'video'), changed, scene, frames }
+  return { video: projectId(video, 'video'), changed, threshold, frames }
 }
 
 // When the project's files last changed: every file but node_modules/, out/ and dot directories other than .vibereel/.
@@ -71,15 +77,16 @@ function probe(file: string) {
   return { fps: num / den, frames: stream.nb_frames }
 }
 
-// The frames where the picture changes (FFmpeg's select on the scene score, showinfo printing each), the last of each
-// burst, with the first and last frame.
-export function changes(file: string, fps: number, frames: number, scene: number) {
-  const log = ffmpeg(['-i', file, '-an', '-vf', `select='gt(scene,${scene})',showinfo`, '-f', 'null', '-'])
+// The frames where the picture has changed since the last one kept (FFmpeg's mpdecimate, showinfo printing each), the
+// last of each burst, with the first and last frame.
+export function changes(file: string, fps: number, frames: number, threshold: number) {
+  const log = ffmpeg(['-i', file, '-an', '-vf', `mpdecimate=hi=${64 * threshold}:lo=${Math.round((64 * threshold * 5) / 12)}:frac=0.33,showinfo`, '-f', 'null', '-'])
   const kept: number[] = []
+  let start = 0
   for (const [, t] of log.matchAll(/pts_time:([\d.]+)/gu)) {
     const frame = Math.round(Number(t) * fps)
-    if (kept.length && frame - (kept.at(-1) ?? 0) < burst * fps) kept[kept.length - 1] = frame
-    else kept.push(frame)
+    if (kept.length && frame - (kept.at(-1) ?? 0) < burst * fps && frame - start < longest * fps) kept[kept.length - 1] = frame
+    else { kept.push(frame); start = frame }
   }
   return [...new Set([0, ...kept, frames - 1])].sort((a, b) => a - b)
 }
@@ -137,14 +144,14 @@ async function exactFrames(video: string, frames: number[]) {
 }
 
 export async function review(args: string[]) {
-  const { video, changed, scene, frames } = parse(args)
+  const { video, changed, threshold, frames } = parse(args)
   if (frames.length) return exactFrames(video, frames)
   needTools('ffmpeg', 'ffprobe')
   const files = previewFiles(video)
   if (!existsSync(files.video) || statSync(files.video).mtimeMs < newest()) await render(['--preview', video])
   const timeline = existsSync(files.timeline) ? parseFile(timelineSchema, files.timeline) : undefined
   const { fps, frames: length } = probe(files.video)
-  const picked = changes(files.video, fps, length, scene)
+  const picked = changes(files.video, fps, length, threshold)
 
   // This run's stills replace the last run's, which move to previous/ to compare with.
   const dir = path.join('out', 'review', video)
