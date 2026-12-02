@@ -18,12 +18,12 @@ Then **ask your agent to make a video of your product**, from the product's fold
 
 ## Try it by hand (10 minutes)
 
-The commands the agent runs, to try vibereel yourself. No app, no recording and no API key: the example video is a title and a small React component, narrated with the free macOS voice.
+The commands the agent runs, to try vibereel yourself. No app, no recording and no API key: the example video is a snapcn title (`announce-title`), a small React component filmed with `Live`, and a snapcn close (`wordmark-cut`), narrated with the free macOS voice.
 
 1. **Make a project** with the vibereel release, packed and attached to its GitHub Release (nothing to build):
 
    ```sh
-   pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.1/lakeshore-labs-vibereel-0.1.1.tgz init my-films
+   pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.2/lakeshore-labs-vibereel-0.1.2.tgz init my-films
    ```
 
 2. **Install it**. Its `package.json` depends on the same release tarball, and `pnpm install` also installs the agent skills:
@@ -37,7 +37,7 @@ The commands the agent runs, to try vibereel yourself. No app, no recording and 
 4. **Look** at it in Remotion Studio: `pnpm studio`, then open the `example` composition at the address it prints.
 5. **Render a preview**, half size and fast: `pnpm vibereel render example --preview` writes `out/example.preview.mp4`. The first render downloads Remotion's headless browser.
 6. **Review** it as stills: `pnpm vibereel review example` prints `out/review/example/sheet-1.jpg`, the frames where the picture changes, each labelled with its time and line.
-7. **Edit**: change the title in `videos/example/video.tsx` or a line in `videos/example/narration.yaml` (then `pnpm vibereel voice --draft` again), and run `pnpm vibereel review example --changed` to see only what changed.
+7. **Edit**: change the title's copy (`AnnounceTitle`'s props) in `videos/example/video.tsx` or a line in `videos/example/narration.yaml` (then `pnpm vibereel voice --draft` again), and run `pnpm vibereel review example --changed` to see only what changed.
 8. **Render** the final film: `pnpm vibereel render example` writes `out/example.mp4`.
 
 To have an agent make films here, ask for the film: the `make-film` skill (from the plugin, or the project's skills when the agent starts in `my-films`) takes it from script to render. For the real voice, put `ELEVENLABS_API_KEY` in `.env` (copy `.env.example`) and run `pnpm vibereel voice` without `--draft`.
@@ -60,7 +60,7 @@ When the product's UI is React, film its components instead of recording the app
 ## Start a project
 
 ```sh
-pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.1/lakeshore-labs-vibereel-0.1.1.tgz init my-product-videos
+pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.1.2/lakeshore-labs-vibereel-0.1.2.tgz init my-product-videos
 ```
 
 From a vibereel checkout (`pnpm install --frozen-lockfile && pnpm build`), `node scripts/cli.mjs init <dir>` does the same.
@@ -74,9 +74,10 @@ remotion.config.ts       entry, public dir .vibereel/, YAML imported as data, th
 modules.d.ts             types for YAML and asset imports
 components.json          shadcn and snapcn (@snapcn registry) components go to components/
 components/task-list.tsx the example's React component, filmed with Live
+components/snap-cn/      snapcn components (announce-title, wordmark-cut), and lib/snap-cn-ui/ their shared core
 assets/                  logo, fonts, music: imported by the videos
 recordings/app.yaml      an example recording of your own app (the example video does not use it); include/ holds shared steps
-videos/example/          video.tsx and narration.yaml: a title and a Live beat, needing no app, recording or key
+videos/example/          video.tsx and narration.yaml: snapcn title, Live beat, snapcn close; no app, recording or key
 .gitignore               node_modules/ .vibereel/ .auth/ out/ .env .env.* (but not .env.example)
 .env.example             ELEVENLABS_API_KEY, APP_ORIGIN: neither needed for the example
 README.md                what goes where, and the commands

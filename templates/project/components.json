@@ -6,10 +6,10 @@
   "tailwind": { "config": "", "css": "", "baseColor": "neutral", "cssVariables": true },
   "aliases": {
     "components": "@/components",
-    "utils": "@/components/lib/utils",
+    "utils": "@/lib/utils",
     "ui": "@/components/ui",
-    "lib": "@/components/lib",
-    "hooks": "@/components/hooks"
+    "lib": "@/lib",
+    "hooks": "@/hooks"
   },
   "iconLibrary": "lucide",
   "registries": { "@snapcn": "https://snapcn.dev/r/{name}.json" }

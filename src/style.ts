@@ -69,7 +69,14 @@ export function createFilmStyle(options: FilmStyleOptions = {}) {
   const pace = merge(defaultPace, options.pace)
   const cue = merge(defaultCue, options.cue)
   const sound = merge(defaultSound, options.sound)
-  const layout = merge({ W: 1920, H: 1080, margin: 96 }, options.layout)
+  // The stage parts are laid out on. A smaller stage (snapcn's 1280x720) is scaled up to the output size by
+  // createComposition; `unit` is its px per 1920x1080 px, so a part's type, margins and cursor keep their share of
+  // the frame on any stage.
+  const W = options.layout?.W ?? 1920, H = options.layout?.H ?? 1080
+  if (!(W > 0 && H > 0)) throw new Error('Film layout W and H must be positive numbers')
+  const unit = Math.min(W / 1920, H / 1080)
+  const px = (n: number) => Math.round(n * unit * 10) / 10
+  const layout = merge({ W, H, margin: px(96) }, options.layout)
 
   // Seconds → frames, at real time (footage) or scaled by tempo (holds, titles, moves).
   const sec = (s: number) => Math.round(s * FPS)
@@ -88,7 +95,7 @@ export function createFilmStyle(options: FilmStyleOptions = {}) {
     spring: { damping: 20, mass: 1, stiffness: 90 }, // shots and callouts arriving
     wordSpring: { damping: 18, mass: 0.7, stiffness: 110 }, // headline words
     wordStagger: hold(5 / 60), // frames between headline words
-    bob: 5, // px a floating shot drifts
+    bob: 5 * unit, // px a floating shot drifts
     gridDrift: 0.12, // px per frame the backdrop grid slides
   }
 
@@ -110,7 +117,7 @@ export function createFilmStyle(options: FilmStyleOptions = {}) {
     title: { fontFamily: font.display, fontWeight: 900, letterSpacing: '-0.04em', lineHeight: 0.98, color: color.ink } as CSSProperties,
     label: { fontFamily: font.display, fontWeight: 700, letterSpacing: '-0.01em', color: color.ink } as CSSProperties,
     mono: { fontFamily: font.mono, fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.16em', color: color.muted } as CSSProperties,
-    sizes: { title: 150, headline: 92, sideHeadline: 84, eyebrow: 22, chip: 26, chipSub: 15, caption: 40 },
+    sizes: { title: px(150), headline: px(92), sideHeadline: px(84), eyebrow: px(22), chip: px(26), chipSub: px(15), caption: px(40), label: px(24), cursor: px(46) },
   }
 
   const radius = { window: 6, card: 2, chip: 0, device: 0, bullet: 0 }
@@ -143,7 +150,7 @@ export function createFilmStyle(options: FilmStyleOptions = {}) {
     if (!mark) throw new Error(`Missing recording mark "${time}". Check events.json or record the beat again.`)
     return sec(mark.t - from)
   }
-  return { FPS, tempo, mode, font, pace, cue, sound, layout, sec, hold, titleHold, motion,
+  return { FPS, tempo, mode, font, pace, cue, sound, layout, unit, sec, hold, titleHold, motion,
     color, type, radius, shadow, chrome, caption, snap, clear, timing, shotLen, atRec }
 }
 
