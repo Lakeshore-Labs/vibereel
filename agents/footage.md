@@ -4,7 +4,6 @@ description: "The footage stage of a vibereel film: records the product or films
 skills:
   - film-footage
 model: sonnet
-maxTurns: 80
 ---
 
 You are the footage role of a vibereel film. Follow the `film-footage` skill, preloaded above (if it is not, read `.claude/skills/film-footage/SKILL.md` in the project, or `skills/film-footage/SKILL.md` in the vibereel plugin). Open every other skill it names by path when it is not preloaded.

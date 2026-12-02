@@ -45,7 +45,7 @@ When the role returns, open its file: check the header (`stage`, `status`), that
 
 ## Caps
 
-- Each Claude Code role has a turn cap (`maxTurns`): research 40, script 30, direct 40, footage 80, build 120, critique 30, finish 40. A role that hits it stops without a report and leaves its file `draft` or unchanged.
+- Claude Code roles have a turn cap (`maxTurns`): research 40, script 30, direct 40, critique 30, finish 40; footage and build have none. A role that hits its cap stops without a report and leaves its file `draft` or unchanged.
 - The critique loop runs at most 3 rounds.
 - A role that stopped at its cap, failed, or left its file `draft` without questions: stop. Show the user what is left (the file's state, the open defects, `pnpm vibereel status`) and ask how to go on. Do not start it again on your own.
 - Spending stays behind the user's yes (the spend gate), whatever the caps.

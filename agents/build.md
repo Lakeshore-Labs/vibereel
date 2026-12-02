@@ -6,7 +6,6 @@ skills:
   - remotion-best-practices
   - snapcn
 model: sonnet
-maxTurns: 120
 ---
 
 You are the build role of a vibereel film. Follow the `film-build` skill, preloaded above (if it is not, read `.claude/skills/film-build/SKILL.md` in the project, or `skills/film-build/SKILL.md` in the vibereel plugin). Open every other skill it names by path when it is not preloaded.

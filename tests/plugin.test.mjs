@@ -37,6 +37,8 @@ test('the plugin ships an agent and a skill per pipeline role', () => {
     assert.equal(header.skills[0], `film-${role.name}`)
     assert.equal(header.model, role.model)
     assert.equal(header.maxTurns, role.maxTurns)
+    // Footage and build run uncapped (the critique loop's rounds and the spend gate hold them); the others are capped.
+    assert.equal(header.maxTurns === undefined, ['footage', 'build'].includes(role.name), role.name)
     const skill = readFileSync(`skills/film-${role.name}/SKILL.md`, 'utf8')
     assert.equal(parse(/^---\n([\s\S]*?)\n---\n/u.exec(skill)[1]).name, `film-${role.name}`)
     // Every role skill opens with the role brief's six sections, in order (skills/make-film/references/role-brief.md).

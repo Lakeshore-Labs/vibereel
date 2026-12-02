@@ -50,7 +50,7 @@ Roles never ask the user anything (neither host lets a subagent do it): a role t
 
 **Fixes go back to the agent that did the work.** The orchestrator keeps each role's agent (its id in Claude Code, its task name in Codex) and resumes it with the defects, answers or upstream change, so it keeps what it read and why it chose. It starts a fresh agent only when the old one cannot be resumed (a new session, an error, or it hit its cap); the fresh one reads its file and `decisions.md` first.
 
-**Caps.** Each Claude Code role has a turn cap (`maxTurns`: research 40, script 30, direct 40, footage 80, build 120, critique 30, finish 40); the critique loop has 3 rounds. When a role hits its cap, fails, or the loop runs out, the orchestrator stops and shows the user what is left; it does not restart on its own. Spending stays behind the user's yes.
+**Caps.** The Claude Code roles that read and decide have a turn cap (`maxTurns`: research 40, script 30, direct 40, critique 30, finish 40); footage and build have none, since a take or a whole film has no fair bound; the critique loop's 3 rounds and the spend gate hold them. When a role hits its cap, fails, or the loop runs out, the orchestrator stops and shows the user what is left; it does not restart on its own. Spending stays behind the user's yes.
 
 ## How each host runs it
 
