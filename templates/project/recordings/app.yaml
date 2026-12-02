@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=../node_modules/@lakeshore-labs/vibereel/dist/recording.schema.json
+# An example of recording your own app (the example video does not use it). What Playwright opens and does while it
+# records, in webreel's step vocabulary. Set APP_ORIGIN in .env and defaults.baseUrl in vibereel.config.yaml, then
+# `vibereel record recordings/app.yaml` captures it to .vibereel/captures/app/ (raw.mp4 and events.json, with each
+# labelled step's start, end and target rect). A beat uses it by naming `app` in its recordings and playing
+# `<Bleed src="app" rec={recs.app} />`.
+url: /
+waitFor: h1
+# auth: app                # start signed in: save the session first with `vibereel login app`
+include: [include/settle.yaml]
+steps:
+  - { action: pause, ms: 1500, label: page }
+  - { action: moveTo, selector: a, label: link }
+  - { action: pause, ms: 2000 }
+# redact:                  # mask every element that shows a name, email, account id or hostname
+#   - { selector: '[data-testid=account-menu]' }

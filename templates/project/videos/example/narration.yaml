@@ -1,3 +1,5 @@
 # yaml-language-server: $schema=../../node_modules/@lakeshore-labs/vibereel/dist/narration.schema.json
-# Each beat's line, by beat id. `vibereel voice` voices it into .vibereel/tts/; video.tsx imports it.
-example: This is the example page, recorded with Playwright and narrated over its link.
+# Each beat's line, by beat id. `vibereel voice` voices it into .vibereel/tts/ (--draft: free, macOS say); video.tsx
+# imports it.
+intro: This is a vibereel film, made from code.
+tasks: Here a real React component runs in the frame. We add a task, then tick one off.

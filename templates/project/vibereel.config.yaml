@@ -10,4 +10,6 @@ voice:
 defaults:
   fps: 30
   size: { width: 1920, height: 1080 }
-  baseUrl: $APP_ORIGIN # the app's origin, from .env: it stays out of the videos and the repo
+  # To record your own app, set APP_ORIGIN in .env and uncomment this: relative recording urls resolve against it, and
+  # the origin stays out of the videos and the repo.
+  # baseUrl: $APP_ORIGIN
