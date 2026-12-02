@@ -24,9 +24,9 @@ Run every command from the project directory ([CLI](references/cli.md)). The exa
 
 | Role | Inputs (always with `decisions.md`) | It writes |
 | --- | --- | --- |
-| research | the product's directory, the film directory, the user's request in their words | `brief.md`, `facts.md` |
+| research | the product's directory, the film directory, the user's request in their words | `brief.md`, `facts.md`, `references.md` |
 | script | `brief.md`, `facts.md` | `script.md`, `narration.yaml` |
-| direct | `brief.md`, `script.md` | `storyboard.md` |
+| direct | `brief.md`, `script.md`, `references.md` | `storyboard.md` |
 | build (style frames) | `storyboard.md`, `script.md`, "style frames" | `frames.md` |
 | footage | `storyboard.md`, `brief.md`, the product's directory | `footage.md` and the footage |
 | build | `storyboard.md`, `script.md`, `footage.md` | `build.md`, `video.tsx`, review sheets |
@@ -52,7 +52,7 @@ When the role returns, open its file: check the header (`stage`, `status`), that
 
 ## The gates
 
-1. **Brief**: after research, show the user `brief.md` and `facts.md` in one message and ask them to confirm or correct them. On their yes, set both to `status: approved`; on a correction, write it into the file and resume research. If no one can answer, end your turn with the brief: never build on a brief nobody confirmed.
+1. **Brief and references**: after research, show the user `brief.md`, `facts.md` and `references.md` (with its stills) in one message; ask them to confirm or correct the brief and pick the references the film should follow. On their yes, set both to `status: approved`; on a correction, write it into the file and resume research. If no one can answer, end your turn with the brief: never build on a brief nobody confirmed.
 2. **Script and storyboard**: after script, direct and the style frames (build renders 3-4 key beats as stills), show the user the storylines and the pick, the script, the storyboard and the frames (`out/review/<slug>/frames/*.png`). On their yes, set `script.md`, `storyboard.md` and `frames.md` to `approved`. A yes "with fixes" is not yet an approval: send each fix to its owner (resume script or direct); if a fix changes how a beat looks (its layout, its component, its camera), resume build to render those beats' style frames again, and show the user the new frames before setting anything `approved`. A fix only to words that are not on screen needs no new frames. Footage and the full build start only after this.
 3. **Critique loop**: build, then critique. Critique lists each defect with its owner (`script`, `direct`, `footage`, `build`). Send each owner only its rows, upstream first, resuming its agent; then resume the roles downstream of what changed, so they re-check against it: a script change goes to direct, then build; a storyboard change to footage (if a product beat's shot changed), then build; a footage change to build. Build always runs last (its `round` goes up by one), then critique again. Fixes inside the loop keep their files `approved`; their `decisions.md` entries show the user what changed. At most 3 rounds: after the third without a pass, stop and show the user `critique.md` and the sheets. On a pass, set `build.md` to `approved`.
 4. **Spend**: finish first writes `finish.md` with what it would spend (voice characters, music) and stops. Ask the user, showing it and the decisions changed in the critique loop; on their yes, set it to `approved` and resume finish to voice, render and master. Nothing spends ElevenLabs credits, records a signed-in app, or pushes or publishes without the user's yes.
