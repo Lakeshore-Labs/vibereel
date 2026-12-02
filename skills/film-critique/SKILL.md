@@ -49,6 +49,7 @@ Read each `sheet-N.jpg`; where a still is too small to judge, open its frame, `o
 
 - **The storyboard**: each beat is the component or shot it names, at about its frames. A title, logo or text beat drawn by hand where a snapcn component fits is a defect.
 - **snapcn's render audit**, design defaults and anti-patterns.
+- **snapcn carries the film**: compare the components the storyboard names with those installed in `components/snap-cn/`; a beat carried only by footage, captions or a title is a defect owned by `direct`.
 - **Product film, not a screencast**: for a product film, a run of full-screen UI beats with a caption pill is a defect owned by `direct`; each beat is a designed scene with the product as evidence in it.
 - **Framing**: a small subject, an unframed full-screen UI or a mostly empty frame needs a push, a `Lift` or a cut. Anything cropped or clipped at the frame edge (a dialog, a panel, a card, text) is a defect.
 - **Placement**: a snapcn component that looks oversized, cropped or off-centre is either its design (check its page) or a container around it, a skipped station, or content too long for it.
