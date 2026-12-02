@@ -2,6 +2,7 @@
 // (dist/board/index.html, built from board/) the film's data as JSON (board-data.ts), its stills and MP4 from out/, and
 // an event each time a file in videos/<video>/ or out/ changes, so the page stays current. Send appends the edits and
 // notes to videos/<video>/feedback.md, one entry each, for the role that owns it; the board never edits a role's file.
+// It starts Remotion Studio for the Open in Studio links (board-studio.ts) and stops it on exit.
 // `--snapshot <out.html>` writes the same page as one file, with the data and stills inlined and sending off.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, createReadStream, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
@@ -11,7 +12,8 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { feedbackEntries, feedbackHeader, type Edit } from '../board'
-import { boardData, studio } from './board-data'
+import { boardData } from './board-data'
+import { startStudio } from './board-studio'
 import { projectId } from './load'
 
 const usage = 'Usage: vibereel board [video] [--port <n>] | vibereel board [video] --snapshot <out.html>'
@@ -102,7 +104,8 @@ function serve(project: string, video: string, port: number) {
   const html = page()
   const clients = new Set<ServerResponse>()
   const out = path.join(project, 'out')
-  const data = () => boardData(project, video, (f) => `/file/${f.split(path.sep).map(encodeURIComponent).join('/')}?v=${statSync(path.join(project, f)).mtimeMs.toFixed(0)}`)
+  let studio: string | undefined
+  const data = () => boardData(project, video, (f) => `/file/${f.split(path.sep).map(encodeURIComponent).join('/')}?v=${statSync(path.join(project, f)).mtimeMs.toFixed(0)}`, studio)
 
   const server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost')
@@ -112,13 +115,6 @@ function serve(project: string, video: string, port: number) {
     }
     if (req.method === 'GET' && url.pathname === '/api/board') {
       send(res, 200, 'application/json', JSON.stringify(data()))
-      return
-    }
-    if (req.method === 'GET' && url.pathname === '/api/studio') {
-      // Whether Remotion Studio answers, for the page to say how to start it when it does not.
-      fetch(studio, { signal: AbortSignal.timeout(1000) }).then(() => true, () => false).then((running) => {
-        send(res, 200, 'application/json', JSON.stringify({ running }))
-      }, () => undefined)
       return
     }
     if (req.method === 'GET' && url.pathname === '/api/events') {
@@ -159,10 +155,22 @@ function serve(project: string, video: string, port: number) {
   }
   const watchers: FSWatcher[] = [path.join(project, 'videos', video), out].filter((d) => existsSync(d)).map((d) => watch(d, { recursive: true }, changed))
   const ping = setInterval(() => { for (const c of clients) c.write(': ping\n\n') }, 25_000)
+  // The links go to the Studio's port once it is known; the pages fetch the data again to pick it up.
+  const stopStudio = startStudio(project, (url) => {
+    studio = url
+    changed()
+  })
   server.on('close', () => {
     for (const w of watchers) w.close()
     clearInterval(ping)
+    stopStudio()
   })
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => {
+      stopStudio()
+      process.exit(0)
+    })
+  }
   server.listen(port, '127.0.0.1', () => {
     console.log(`vibereel board: http://localhost:${port} (${video}; Ctrl-C to stop)`)
   })

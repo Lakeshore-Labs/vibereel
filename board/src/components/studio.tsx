@@ -1,4 +1,3 @@
-import * as React from "react"
 import { ArrowUpRightIcon, ClapperboardIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -25,30 +24,4 @@ export function StudioButton({ href, what, short, className }: { href: string; w
       <ArrowUpRightIcon data-icon="inline-end" className="text-muted-foreground" aria-hidden="true" />
     </Button>
   )
-}
-
-// On the live board: whether Remotion Studio answers, checked now and every 10 s, so the note on how to start it goes
-// once it runs. Undefined in a snapshot, or until the first check.
-export function useStudioRunning(live: boolean) {
-  const [running, setRunning] = React.useState<boolean>()
-  React.useEffect(() => {
-    if (!live) return
-    let stop = false
-    const check = async () => {
-      try {
-        const response = await fetch("/api/studio", { cache: "no-store" })
-        const { running } = (await response.json()) as { running: boolean }
-        if (!stop) setRunning(running)
-      } catch {
-        // The board server is down: the page says so on its own.
-      }
-    }
-    void check()
-    const timer = window.setInterval(() => void check(), 10_000)
-    return () => {
-      stop = true
-      window.clearInterval(timer)
-    }
-  }, [live])
-  return running
 }

@@ -230,8 +230,8 @@ function standing(dir: string): { standing: Board['standing']; finish?: string; 
   return { standing: { line, ...(detail && { detail }), finished: false }, ...(reopened && { reopened }) }
 }
 
-// Where `pnpm studio` (remotion studio) serves the film's compositions.
-export const studio = 'http://localhost:3000'
+// Where Remotion Studio serves the film's compositions when the board has not been told otherwise (a snapshot).
+const defaultStudio = 'http://localhost:3000'
 
 // The newest MP4 of the film in out/: the final film when finish delivered it and it is the newest.
 function newestFilm(project: string, video: string, finish: string | undefined) {
@@ -243,8 +243,8 @@ function newestFilm(project: string, video: string, finish: string | undefined) 
 }
 
 // The board for videos/<video>/ in the project at `project`. `src` turns a file's path (relative to the project) into
-// the URL the page loads.
-export function boardData(project: string, video: string, src: (file: string) => string): Board {
+// the URL the page loads; `studio` is the Studio the links open.
+export function boardData(project: string, video: string, src: (file: string) => string, studio = defaultStudio): Board {
   const dir = path.join(project, 'videos', video)
   const voice = narration(dir)
   const ids = [...voice.keys()]

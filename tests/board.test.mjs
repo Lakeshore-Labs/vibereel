@@ -105,7 +105,6 @@ test('board Send appends edits and notes to feedback.md, for the role that owns 
     const data = await (await fetch(`${base}/api/board`)).json()
     assert.match(data.beats[0].cut[0].src, /^\/file\/out\/review\/launch\/0\.png\?v=/u)
     assert.equal((await fetch(`${base}/file/videos/launch/brief.md`)).status, 404)
-    assert.equal(typeof (await (await fetch(`${base}/api/studio`)).json()).running, 'boolean')
     const range = await fetch(`${base}/file/out/launch.mp4`, { headers: { range: 'bytes=1-2' } })
     assert.deepEqual([range.status, await range.text()], [206, 'p4'])
 

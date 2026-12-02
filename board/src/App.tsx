@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CameraIcon, ClapperboardIcon, ListIcon, MoonIcon, RotateCwIcon, SunIcon } from "lucide-react"
+import { CameraIcon, ListIcon, MoonIcon, RotateCwIcon, SunIcon } from "lucide-react"
 import type { Board } from "../../src/board"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -13,7 +13,7 @@ import { Contents } from "@/components/nav"
 import { ReviewText } from "@/components/review-text"
 import { SendChanges } from "@/components/send"
 import { Film, Standing } from "@/components/standing"
-import { StudioButton, useStudioRunning } from "@/components/studio"
+import { StudioButton } from "@/components/studio"
 import { useTheme } from "@/components/theme-provider"
 import { useBoard } from "@/lib/data"
 import { EditsProvider, useEdits } from "@/lib/edits"
@@ -53,7 +53,6 @@ function BoardPage({ board }: { board: Board }) {
   const { changes } = useEdits()
   const pending = Object.keys(changes).length
   const [navOpen, setNavOpen] = React.useState(false)
-  const studioRunning = useStudioRunning(!snapshot)
 
   // Changes not sent are kept in this browser, but a warning before leaving says they have not gone anywhere.
   React.useEffect(() => {
@@ -115,21 +114,6 @@ function BoardPage({ board }: { board: Board }) {
               <AlertDescription>
                 <p>
                   Edits and notes work here but stay in this browser. To send them, open the live board: <Code>vibereel board {board.video}</Code>
-                </p>
-                <p>
-                  Open in Studio works on a computer where Remotion Studio is running: <Code>pnpm studio</Code> in the film&rsquo;s project.
-                </p>
-              </AlertDescription>
-            </Alert>
-          )}
-          {studioRunning === false && (
-            <Alert className="mt-6">
-              <ClapperboardIcon aria-hidden="true" />
-              <AlertTitle>Remotion Studio isn&rsquo;t running</AlertTitle>
-              <AlertDescription>
-                <p>
-                  To open the film or a beat in Studio, run <Code>pnpm studio</Code> in the film&rsquo;s project, then use Open in Studio. This note goes
-                  once Studio is up.
                 </p>
               </AlertDescription>
             </Alert>
