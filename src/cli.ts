@@ -1,5 +1,6 @@
 // vibereel: the command line, on top of the node entry. Run in a project (vibereel init).
 import { existsSync } from 'node:fs'
+import { board } from './node/board'
 import { captions } from './node/captions'
 import { init } from './node/init'
 import { messageOf } from './node/load'
@@ -16,6 +17,10 @@ const usage = `Usage: vibereel <command> [arguments]
   init [dir]                         A new project: config, Remotion entry, the Codex film roles, an example video that needs no app
   init --agents [dir]                (Re)write the Codex film roles, .codex/agents/<role>.toml, in an existing project
   status [video ...]                 Each film's pipeline stages from its handoff files, and what waits for you
+  board [video] [--port <n>]         The film's review board at http://localhost:4321: the brief, each beat's lines and
+                                     frames, the current cut; edits and notes go to videos/<video>/feedback.md
+  board [video] --snapshot <out.html>
+                                     The same board as one self-contained HTML file, sending off
   login <name> [url]                 Sign in in Chrome (url defaults to $APP_ORIGIN); saves .auth/<name>.json for auth: <name>
   record <recordings/name.yaml> ...  Run each recording's steps in Chrome; capture to .vibereel/captures/<name>/
   voice [video ...] [--draft]        Voice each narration line into .vibereel/tts/ (ElevenLabs, or macOS say)
@@ -44,6 +49,9 @@ async function main(argv: string[]): Promise<number> {
       return 0
     case 'status':
       status(args)
+      return 0
+    case 'board':
+      board(args)
       return 0
     case 'login':
       await login(args)

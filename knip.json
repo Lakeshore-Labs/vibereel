@@ -1,20 +1,28 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": [
-    "src/{core,node,film,timeline,theme,style}.ts",
-    "src/composition.tsx",
-    "src/studio.tsx",
-    "src/parts/index.ts",
-    "src/components/snap-cn/*.tsx",
-    "scripts/*.mjs",
-    "tests/**/*.test.mjs",
-    "tests/fixtures/*.tsx"
-  ],
-  "project": [
-    "src/**/*.{ts,tsx,mjs,mts}",
-    "scripts/**/*.{mjs,mts}",
-    "tests/**/*.{mjs,tsx}"
-  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/{core,node,film,timeline,theme,style}.ts",
+        "src/composition.tsx",
+        "src/studio.tsx",
+        "src/parts/index.ts",
+        "src/components/snap-cn/*.tsx",
+        "scripts/*.mjs",
+        "tests/**/*.test.mjs",
+        "tests/fixtures/*.tsx"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,mjs,mts}",
+        "scripts/**/*.{mjs,mts}",
+        "tests/**/*.{mjs,tsx}"
+      ]
+    },
+    "board": {
+      "project": ["src/**/*.{ts,tsx,css}"],
+      "ignore": ["src/components/ui/**"]
+    }
+  },
   "ignoreBinaries": [
     "ffmpeg",
     "ffprobe"

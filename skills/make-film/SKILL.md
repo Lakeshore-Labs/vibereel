@@ -11,7 +11,7 @@ You are the orchestrator. You do not write the film: each stage is a role, a fre
 
 The project is the directory with `vibereel.config.yaml`: the current directory, or one below it (`find . -name vibereel.config.yaml -not -path '*/node_modules/*'`). If there is none, read [getting started](references/getting-started.md), then make one where the user wants it (for a product, a `video/` folder in its repository; ask when unsure):
 
-1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.2.1/lakeshore-labs-vibereel-0.2.1.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
+1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.3.0/lakeshore-labs-vibereel-0.3.0.tgz init <dir>`. In a vibereel checkout, `node scripts/cli.mjs init <dir>` does the same.
 2. `cd <dir> && pnpm install`. It installs vibereel, the role skills and the upstream skills (snapcn, Remotion, ElevenLabs, `copywriting`, `ad-creative`) into `.claude/skills/` and `.agents/skills/`.
 
 Run every command from the project directory ([CLI](references/cli.md)). The example video from `init` is a smoke test that the tools work; a film replaces it, it is not built by editing it. Pick the film's slug (`videos/<slug>/`) from the request.
@@ -51,6 +51,8 @@ When the role returns, open its file: check the header (`stage`, `status`), that
 - Spending stays behind the user's yes (the spend gate), whatever the caps.
 
 ## The gates
+
+At each gate, tell the user in one line that they can also review in the browser with `pnpm vibereel board <slug>`. What they send from it lands in `videos/<slug>/feedback.md` ([handoff files](references/handoff.md#feedbackmd)): route its open entries to their owners like critique's defects, and mark each done once applied.
 
 1. **Brief and references**: after research, show the user `brief.md`, `facts.md` and `references.md` (with its stills) in one message; recommend one direction from the references and ask them to confirm or correct the brief and that direction (they may pick others). On their yes, set both to `status: approved`; on a correction, write it into the file and resume research. If no one can answer, end your turn with the brief: never build on a brief nobody confirmed.
 2. **Script and storyboard**: after script, direct and the style frames (build renders 3-4 key beats as stills), list each beat's carrying snapcn component and confirm it is installed (`components/snap-cn/`), then show the user the storylines and the pick, the script, the storyboard and the frames (`out/review/<slug>/frames/*.png`). On their yes, set `script.md`, `storyboard.md` and `frames.md` to `approved`. A yes "with fixes" is not yet an approval: send each fix to its owner (resume script or direct); if a fix changes how a beat looks (its layout, its component, its camera), resume build to render those beats' style frames again, and show the user the new frames before setting anything `approved`. A fix only to words that are not on screen needs no new frames. Footage and the full build start only after this.

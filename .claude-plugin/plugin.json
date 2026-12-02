@@ -1,7 +1,7 @@
 {
   "name": "vibereel",
   "displayName": "vibereel",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Make narrated product videos of real web apps: the make-film skill, plus the shadcn MCP (components, @snapcn) and the Playwright MCP (look at the app, find selectors).",
   "author": { "name": "Lakeshore Labs", "url": "https://github.com/Lakeshore-Labs" },
   "homepage": "https://github.com/Lakeshore-Labs/vibereel",
