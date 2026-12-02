@@ -5,7 +5,7 @@
 A video is a Remotion composition. The example's `video.tsx`, a snapcn title, the product filmed with `Live`, and a snapcn close:
 
 ```tsx
-// A video: a Remotion composition. Its title and close are snapcn components (npx shadcn@latest add @snapcn/<name>,
+// A video: a Remotion composition. Its title and close are snapcn components (npx shadcn@4.23.1 add @snapcn/<name>,
 // installed into components/snap-cn), and the product beat is the product itself: here a React component
 // (components/task-list.tsx) filmed with vibereel's Live. It needs no app and no recording. Build a film the same way:
 // every beat that is not the product is a snapcn component, picked with snapcn's skill; the product is footage
@@ -115,7 +115,7 @@ A new project's videos are laid out on snapcn's stage, 1280x720, the size snapcn
 
 ## snapcn parts
 
-A snapcn component is a part like any other. Find it in snapcn's component index (`.claude/skills/snapcn/references/components/index.md`), read its own page (`components/<name>.md` beside the index, or `https://snapcn.dev/docs/<category>/<name>.md`) for its props, its length and when not to use it, install it with `npx shadcn@latest add @snapcn/<name>` (into `components/snap-cn/`, its core into `lib/snap-cn-ui/`), and import it from `@/components/snap-cn/<name>`.
+A snapcn component is a part like any other. Find it in snapcn's component index (`.claude/skills/snapcn/references/components/index.md`) or with shadcn's CLI from the project directory (`npx shadcn@4.23.1 search @snapcn -q "<words>"`, then `npx shadcn@4.23.1 view @snapcn/<name>` for its files), read its own page (`components/<name>.md` beside the index, or `https://snapcn.dev/docs/<category>/<name>.md`) for its props, its length and when not to use it, install it with `npx shadcn@4.23.1 add @snapcn/<name>` (into `components/snap-cn/`, its core into `lib/snap-cn-ui/`), and import it from `@/components/snap-cn/<name>`.
 
 - `len` is the component's natural length for your content: the index's Length column, adjusted by the rule on its page (status-cycle: 198 frames for four statuses and five chips, 30 more per status and 8 per chip). `keep: true` holds it that long however short the line is. Without `keep`, a part with `say` ends shortly after its phrase, cutting the component off mid-shot. A line longer than the part holds the component's last frame: the component never runs past its own length.
 

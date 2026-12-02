@@ -26,11 +26,11 @@ Read each in full, with the files it points to (the components index is their ca
 - `remotion-product-demo`: how a product beat is shot (find the one moment, push the camera in on it).
 - The film skill that matches the brief, if it is not a walkthrough: `remotion-launch-video` or `remotion-explainer-video`; `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` for those beats.
 - [framing](../film-critique/references/framing.md): how critique will judge a product beat.
-- The shadcn MCP (search `@snapcn`), Read, Grep, Glob, Write, Edit. Headers and decisions: [handoff files](../make-film/references/handoff.md).
+- shadcn's CLI, run from the project directory (the one with `components.json` and `vibereel.config.yaml`), to search and read snapcn: `npx shadcn@4.23.1 search @snapcn -q "<words>"` (`-l`, `-o` to page) and `npx shadcn@4.23.1 view @snapcn/<name>`. The shadcn MCP does the same when the session started in the project; started anywhere else it does not know `@snapcn`, so use the CLI. Read, Grep, Glob, Write, Edit. Headers and decisions: [handoff files](../make-film/references/handoff.md).
 
 ## Boundaries
 
-- No code, no installs, no recordings: write only `storyboard.md` and `decisions.md`.
+- No code, no installs, no recordings: write only `storyboard.md` and `decisions.md`. The shell is for shadcn's `search` and `view`, nothing else.
 - Never a component name that is not in the index; never your own layout around footage (a headline beside a card, a custom frame): that is what snapcn is for. A component of your own only when none fits, said why in Searched.
 - On a fix: change only the beats the defects or the script change touch.
 - Never ask the user: what the script asks for that no shot can show goes under `## Questions`.
@@ -41,6 +41,6 @@ Read each in full, with the files it points to (the components index is their ca
 
 ## Method
 
-- For every beat, search the registry with the shadcn MCP (or the components index) before deciding, and say in Searched what you looked at.
+- For every beat, search the registry (`npx shadcn@4.23.1 search @snapcn -q "<words>"` from the project, or the components index) before deciding, `view` the candidates, and say in Searched what you looked at.
 - A non-product beat: one snapcn component, budgeted to its natural length for its content (the Length column, and the rule on its page).
 - A product beat: its footage as the brief says the product appears (`Bleed` or `Lift` over a named recording, or `Live`), full frame or placed in a snapcn scene (`laptop-frame`, `phone-frame`, `screen-recording` with `cursor-track`). Under Motion, its camera: the wide shot, the element it pushes in on, and when. A headline, label or caption on it is a snapcn component too.

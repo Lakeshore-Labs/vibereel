@@ -25,7 +25,7 @@ Make exactly what the storyboard says, with snapcn's components, vibereel's foot
 - `remotion-best-practices`, and the rules it routes to (`remotion-markup`, `remotion-interactivity`; for captions or transitions the files those name).
 - `snapcn`, its `references/design.md` and `references/anti-patterns.md`, and the page of every component the storyboard names (`references/components/<name>.md`).
 - [composing](references/composing.md) and [library](references/library.md), this skill's references; [framing](../film-critique/references/framing.md).
-- The shadcn MCP and `npx shadcn@latest add @snapcn/<name>`; `pnpm vibereel voice --draft`, `review`, `render --preview` ([CLI](../make-film/references/cli.md)). Headers and decisions: [handoff files](../make-film/references/handoff.md).
+- shadcn's CLI, run from the project directory: `npx shadcn@4.23.1 search @snapcn -q "<words>"`, `npx shadcn@4.23.1 view @snapcn/<name>` and `npx shadcn@4.23.1 add @snapcn/<name>` (the shadcn MCP does the same when the session started in the project; elsewhere it does not know `@snapcn`); `pnpm vibereel voice --draft`, `review`, `render --preview` ([CLI](../make-film/references/cli.md)). Headers and decisions: [handoff files](../make-film/references/handoff.md).
 
 ## Boundaries
 

@@ -67,4 +67,4 @@ Find the stage that owns the change (a fact or the audience: research; a line: s
 
 ## Tools the roles share
 
-The vibereel plugin adds two MCP servers: shadcn's (search and install components, `@snapcn` included) and Playwright's (look at the app and find selectors before recording; never to make footage). Without them, [getting started](references/getting-started.md) gives their config.
+The vibereel plugin adds two MCP servers: shadcn's (search and install components, `@snapcn` included) and Playwright's (look at the app and find selectors before recording; never to make footage). Without them, [getting started](references/getting-started.md) gives their config. shadcn's MCP reads `components.json` from the folder the session started in, so it knows `@snapcn` only when that is the project; the roles search and view snapcn with shadcn's CLI from the project directory (`npx shadcn@4.23.1 search @snapcn -q "..."`, `npx shadcn@4.23.1 view @snapcn/<name>`), wherever the session started.
