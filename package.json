@@ -103,6 +103,7 @@
   },
   "files": [
     "dist",
+    "docs",
     "templates/project",
     "skills",
     "scripts/cli.mjs"

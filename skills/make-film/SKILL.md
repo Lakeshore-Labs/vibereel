@@ -5,7 +5,7 @@ description: Use when making or changing a product film with vibereel — a new 
 
 # Make a film with vibereel
 
-A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. The README describes every file and command; docs/design.md explains why.
+A project holds recordings (`recordings/<name>.yaml`, webreel steps run by Playwright) and videos (`videos/<slug>/video.tsx`, Remotion compositions in TSX, with `narration.yaml` beside them). `vibereel.config.yaml` holds the theme, voice and defaults. Generated files go to `.vibereel/` and renders to `out/`; neither is committed. vibereel's docs describe every file and command (`docs/getting-started.md`, `recording.md`, `narration.md`, `composing.md`, `cli.md`, `library.md`, in this package); `docs/design.md` explains why.
 
 ## Find or make the project
 
