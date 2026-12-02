@@ -94,6 +94,7 @@ Recordings use [webreel](https://github.com/vercel-labs/webreel)'s step vocabula
 ## Documentation
 
 - **[Getting started](skills/make-film/references/getting-started.md)**: install, try it by hand, record your own app, the project layout, agent setup
+- **[Script](skills/make-film/references/script.md)**: writing a film's narration and on-screen copy: the one moment, the hook, word budgets, claims
 - **[Recording](skills/make-film/references/recording.md)**: recording files, steps, sign-ins, redaction and expects
 - **[Narration](skills/make-film/references/narration.md)**: voicing lines, shared takes, pronunciations and captions
 - **[Composing](skills/make-film/references/composing.md)**: beats, versions and the parts (`Bleed`, `Lift`, `Live`, `Title` and more)

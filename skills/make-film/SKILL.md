@@ -31,7 +31,7 @@ Its example renders with no app, recording or API key: `pnpm vibereel voice --dr
 
 ## The upstream skills
 
-`pnpm install` puts snapcn's, Remotion's and ElevenLabs' skills in the project at `.claude/skills/<name>/` (`.agents/skills/` for Codex). An agent loads skills only from the directory its session started in, so yours may not be loaded. **Open these files directly** at the step that names them, with the files they point to; do not work from memory of them. Paths below are relative to the project.
+`pnpm install` puts snapcn's, Remotion's and ElevenLabs' skills, and the `copywriting` and `ad-creative` skills, in the project at `.claude/skills/<name>/` (`.agents/skills/` for Codex). An agent loads skills only from the directory its session started in, so yours may not be loaded. **Open these files directly** at the step that names them, with the files they point to; do not work from memory of them. Paths below are relative to the project.
 
 The vibereel plugin adds two MCP servers: shadcn's (search and install components, `@snapcn` included) and Playwright's (look at the app and find selectors before recording; never to make footage). Without them, [getting started](references/getting-started.md) gives their config; meanwhile use `.claude/skills/snapcn/references/components/index.md` and `pnpm exec playwright codegen <url>`.
 
@@ -51,7 +51,10 @@ Before writing the script or the storyboard, open and read these two files in fu
 
 Then the film skill that matches the brief, if it is not a walkthrough: `.claude/skills/remotion-launch-video/SKILL.md` (a launch or announcement) or `.claude/skills/remotion-explainer-video/SKILL.md` (a narrated explainer). `remotion-motion-graphics`, `remotion-kinetic-typography` and `remotion-logo-animation` cover those beats.
 
-1. In `script.md`: the audience, the one-line pitch, the one moment (product-demo's step 1: the action only this product does), and the story in beats, each with a `Screen:` and a `VO:` line. Follow the film skill's beat order and rules.
+1. In `script.md`: the audience, the one-line pitch, the one moment (product-demo's step 1: the action only this product does), three storylines and the one you pick, and the story in beats, each with a `Screen:`, a `VO:` and an `On screen:` line. Follow the film skill's beat order and rules.
+   - Read [script](references/script.md) first and write the narration and on-screen copy by it.
+   - Build the opening with `.claude/skills/ad-creative/references/hook-system.md`: an opening move, and the screen, spoken line and caption written together.
+   - Then check every line against `.claude/skills/copywriting/SKILL.md` (its three-question gate and No AI Tells) and fix it from the facts, or flag it `[NEED: ...]`.
 2. In `storyboard.md`: the film skill's beat table, one row per beat: Beat, Component, Frames, Footage, Motion. Each non-product beat names one snapcn component from the index, budgeted to its natural length for its content (the Length column, and the rule on the component's page). Each product beat names its vibereel footage (`Bleed` or `Lift` over a named recording, or `Live`) and, under Motion, its camera: the wide shot, the element it pushes in on, and when.
 3. Get the user's review of the script and storyboard before recording.
 
