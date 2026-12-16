@@ -10,6 +10,7 @@ import { includeFileSchema, recordingSchema, type Recording, type Step } from '.
 import { messageOf, parseFile } from './load'
 import type { ExpectResult, RecordedEvent } from '../artifacts'
 import type { Rect } from '../parts/schema'
+import type { Pace } from './pace'
 
 type Target = { text?: string | undefined; selector?: string | undefined; within?: string | undefined }
 
@@ -156,8 +157,10 @@ export async function openRecording(page: Page, recording: Recording, base: stri
   return (recording.redact ?? []).map((rule) => locateAll(page, rule))
 }
 
-// Runs the steps, logging each on `now`'s clock, then the expect checks (while still recording); returns their results.
-export async function runSteps(page: Page, id: string, recording: Recording, base: string | undefined, now: () => number, log: (event: RecordedEvent) => void): Promise<ExpectResult[]> {
+// Runs the steps, logging each on `now`'s clock, then the expect checks (while still recording); returns their results
+// and the steps to play faster, on the same clock.
+export async function runSteps(page: Page, id: string, recording: Recording, base: string | undefined, now: () => number, log: (event: RecordedEvent) => void): Promise<{ expects: ExpectResult[]; paces: Pace[] }> {
+  const paces: Pace[] = []
   for (const [i, step] of recording.steps.entries()) {
     const start = now()
     let result
@@ -172,6 +175,7 @@ export async function runSteps(page: Page, id: string, recording: Recording, bas
       ...(result.point && { x: result.point.x, y: result.point.y }),
     })
     if (step.action !== 'pause' && step.delay) await page.waitForTimeout(step.delay)
+    if (step.speed !== undefined) paces.push({ from: start, to: now(), speed: step.speed })
   }
   const results: ExpectResult[] = []
   for (const check of recording.expect ?? []) {
@@ -183,5 +187,5 @@ export async function runSteps(page: Page, id: string, recording: Recording, bas
     const pass = check.count === undefined ? count > 0 : count === check.count
     results.push({ label: check.label, pass, ...(pass ? {} : { detail: `found ${count}` }) })
   }
-  return results
+  return { expects: results, paces }
 }

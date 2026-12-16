@@ -36,7 +36,7 @@
 
 vibereel turns your web app into a narrated product film. Playwright records the real app (or films your React components directly), ElevenLabs voices the narration, and the video itself is a [Remotion](https://www.remotion.dev) composition in TSX, so every frame is code you can review, edit and render again.
 
-It ships as a plugin for **Claude Code** and **Codex**: ask your agent for a film and the `make-film` skill runs it as a pipeline of roles (research, script, direct, footage, build, critique, finish), each a fresh agent with its own skills, handing the next a file you can read and edit, and stopping for your approval of the brief, the script and storyboard, and anything that spends.
+It ships as a plugin for **Claude Code** and **Codex**: ask your agent for a film and the `make-film` skill walks your product, films it, cuts it to the voice and improves it from what you say. Ask for the staged pipeline instead and each stage (research, script, direct, footage, build, critique, finish) is a fresh agent with its own skills, handing over files you approve in a review board.
 
 ## Quickstart
 
@@ -101,7 +101,7 @@ Recordings use [webreel](https://github.com/vercel-labs/webreel)'s step vocabula
 - **[Composing](skills/film-build/references/composing.md)**: beats, versions and the parts (`Bleed`, `Lift`, `Live`, `Title` and more)
 - **[Command line](skills/make-film/references/cli.md)**: every `vibereel` command, and how review, render and master work
 - **[Library](skills/film-build/references/library.md)**: the package's entry points and the open source projects vibereel builds on
-- **[Pipeline](docs/pipeline.md)**: the roles, the handoff files and the gates `make-film` runs
+- **[Pipeline](docs/pipeline.md)**: the optional staged pipeline: its roles, handoff files and gates
 - **[Design](docs/design.md)**: why vibereel works the way it does, and what comes next
 
 ## Contributing

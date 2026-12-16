@@ -13,7 +13,8 @@ import { authDir, captureFiles, generatedDir } from '../artifacts'
 import { configSchema } from '../config'
 import type { Recording } from '../recording'
 import { messageOf, projectId, readConfig } from './load'
-import { launchChrome, needTools, playwrightFfmpeg } from './prereq'
+import { pacing, type Pace } from './pace'
+import { needTools, openChrome, playwrightFfmpeg } from './prereq'
 import { openRecording, readRecording, runSteps } from './steps'
 
 // These diagnostics use only recorder-defined text and are safe to display on a redacted take.
@@ -35,7 +36,8 @@ const shellArg = (s: string) => (/^[\w./-]+$/.test(s) ? s : "'" + s.replaceAll("
 // `vibereel record <recordings/name.yaml> ...`, in a project (the current directory): each file's steps, into
 // .vibereel/captures/<name>/. Relative urls resolve against the file's baseUrl, then HOST_ORIGIN, then the config's
 // defaults.baseUrl; the viewport defaults to the config's defaults.size; `auth: <name>` signs in with .auth/<name>.json.
-// Every file is read before Chrome starts. A failed take leaves failed.json and no footage.
+// Every file is read before Chrome starts. A failed take, one whose `expect` fails included, leaves failed.json and no
+// footage. Chrome shows its window, and stays open for the next command; HEADLESS=1 hides it.
 export async function recordFiles(files: string[]): Promise<boolean> {
   if (!files.length || files.some((f) => !/\.ya?ml$/iu.test(f))) throw new Error('Usage: vibereel record <recordings/name.yaml> ...')
   const root = process.cwd()
@@ -51,7 +53,7 @@ export async function recordFiles(files: string[]): Promise<boolean> {
     }
   })
   needTools('ffmpeg')
-  const browser = await launchChrome({ headless: !process.env.HEADED, args: ['--force-device-scale-factor=2'], ignoreDefaultArgs: ['--enable-automation'] })
+  const browser = await openChrome()
   let attempt: Attempt | undefined
   try {
     for (const take of takes) {
@@ -123,31 +125,38 @@ async function capture(take: Take, page: Page, shots: string, attempt: Attempt) 
   const clock = t()
   let end = 0
   let expects: ExpectResult[] = []
+  let paces: Pace[] = []
   const actions = async () => {
-    expects = await runSteps(page, take.id, recording, take.base, t, (event) => {
+    ({ expects, paces } = await runSteps(page, take.id, recording, take.base, t, (event) => {
       if (event.type === 'step' && !/^step-\d+$/.test(event.name)) firstMark ??= event.t
       events.push(event)
-    })
+    }))
     await page.waitForTimeout(500)
     end = t()
   }
   const taken = masks.length ? await captureMasked(page, masks, actions, shots) : await captureScreencast(page, recording.viewport, actions, shots)
+  const failed = expects.filter((e) => !e.pass)
+  if (failed.length) {
+    attempt.stage = 'checking what it expects'
+    throw new RecordingHint(failed.map((e) => `"${e.label}" ${e.detail ?? 'not met'}`).join(', '))
+  }
   attempt.stage = 'encoding the footage'
   // Footage from the picture on screen as the clock starts; event times from the clock's start.
   const start = Math.min(clock, events[0]?.t ?? end, end - 1 / fps)
+  const pace = pacing(paces.map((p) => ({ ...p, from: p.from - start, to: p.to - start })), end - start)
+  const onFootage = (time: number) => pace.at(time - start)
   for (const e of events) {
-    e.t -= start
-    if (e.end !== undefined) e.end -= start
+    e.t = onFootage(e.t)
+    if (e.end !== undefined) e.end = onFootage(e.end)
   }
+  const duration = onFootage(end)
   // The fps filter repeats the frame on screen at `start` (or the first frame, if it came later) and fills the
-  // timeline at a constant 60 fps up to `end`.
-  execFileSync('ffmpeg', ['-v', 'error', ...taken.input, '-vf', `fps=${fps}:start_time=${(start - taken.zero).toFixed(4)},setpts=PTS-STARTPTS,scale=trunc(iw/2)*2:trunc(ih/2)*2`,
-    '-t', (end - start).toFixed(4), '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '14', '-preset', 'slow', path.join(shots, 'footage.mp4')], { cwd: shots, stdio: 'inherit' })
-  const file = { duration: end - start, cutIn: firstMark === undefined ? 0 : Math.max(0, firstMark - start), size: recording.viewport, events, ...(expects.length ? { expects } : {}) }
+  // timeline at a constant 60 fps up to `end`; a paced take then goes back to 60 fps.
+  execFileSync('ffmpeg', ['-v', 'error', ...taken.input, '-vf', `fps=${fps}:start_time=${(start - taken.zero).toFixed(4)},setpts=PTS-STARTPTS${pace.filter ? `,${pace.filter},fps=${fps}` : ''},scale=trunc(iw/2)*2:trunc(ih/2)*2`,
+    '-t', duration.toFixed(4), '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '14', '-preset', 'slow', path.join(shots, 'footage.mp4')], { cwd: shots, stdio: 'inherit' })
+  const file = { duration, cutIn: firstMark === undefined ? 0 : Math.max(0, onFootage(firstMark)), size: recording.viewport, events, ...(expects.length ? { expects } : {}) }
   writeFileSync(path.join(shots, 'events.json'), JSON.stringify(file, null, 2))
-  const failed = expects.filter((e) => !e.pass)
-  if (failed.length) console.warn(`${take.id}: expect failed: ${failed.map((e) => e.label).join(', ')}`)
-  return `${(end - start).toFixed(1)}s, ${events.length} events${expects.length ? `, ${expects.length - failed.length}/${expects.length} expects passed` : ''}`
+  return `${duration.toFixed(1)}s, ${events.length} events${expects.length ? `, ${expects.length} expects passed` : ''}`
 }
 
 // Playwright's screencast records the take to a constant-rate WebM that starts at the first frame Chrome presented, so

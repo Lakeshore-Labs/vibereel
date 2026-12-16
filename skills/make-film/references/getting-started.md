@@ -14,7 +14,7 @@ The plugin gives your agent the `make-film` skill, the film pipeline's role skil
 - Codex: `codex plugin marketplace add Lakeshore-Labs/vibereel && codex plugin add vibereel@vibereel`.
 - Any other agent: `npx skills add Lakeshore-Labs/vibereel -g` installs the skills for your user (the agent then does each role itself, in order) ([skills CLI](https://www.npmjs.com/package/skills)); add the MCP servers as in [Start agents in the project](#start-agents-in-the-project).
 
-Then **ask your agent to make a video of your product**, from the product's folder, in a new session. `make-film` sets up a vibereel project (`vibereel init`, `pnpm install`) and runs the [film pipeline](../../../docs/pipeline.md): a brief for you to confirm, a script, storyboard and style frames for you to approve, records the app or films its React components, voices the narration, checks the result as stills and renders it.
+Then **ask your agent to make a video of your product**, from the product's folder, in a new session. `make-film` sets up a vibereel project (`vibereel init`, `pnpm install`), walks your product, agrees the scenes with you, records the app or films its React components, voices the narration, checks the result and renders it. Ask for the [staged pipeline](pipeline.md) to have each stage done by a fresh agent, with files for you to approve.
 
 ## Try it by hand (10 minutes)
 

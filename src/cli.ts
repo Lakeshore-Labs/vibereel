@@ -16,6 +16,7 @@ const usage = `Usage: vibereel <command> [arguments]
 
   init [dir]                         A new project: config, Remotion entry, the Codex film roles, an example video that needs no app
   init --agents [dir]                (Re)write the Codex film roles, .codex/agents/<role>.toml, in an existing project
+  init --pro [dir]                   Install snapcn Pro components too: components.json sends SNAPCN_API_KEY from .env
   status [video ...]                 Each film's pipeline stages from its handoff files, and what waits for you
   board [video] [--port <n>]         The film's review board at http://localhost:4321: the brief, each beat's lines and
                                      frames, the current cut; edits and notes go to videos/<video>/feedback.md

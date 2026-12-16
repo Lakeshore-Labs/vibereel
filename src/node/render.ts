@@ -34,8 +34,8 @@ export async function withBundle<T>(then: (bundle: string) => Promise<T>): Promi
   }
 }
 
-// A preview: half the size and x264's fastest preset. Concurrency stays Remotion's (half the cores, or remotion.config.ts's
-// Config.setConcurrency): more tabs than that only slowed a film of Live components (3 of 14 cores rendered fastest).
+// A preview: half the size and x264's fastest preset. Concurrency is remotion.config.ts's
+// Config.setConcurrency, 3 in a new project: more tabs only slowed a film of Live components (3 of 14 cores rendered fastest).
 const preview = ['--scale=0.5', '--x264-preset=ultrafast']
 
 // A video's preview and its timeline: each beat's start frame and line (none for a composition that is not a film).

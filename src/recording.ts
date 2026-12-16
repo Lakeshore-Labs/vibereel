@@ -2,13 +2,14 @@
 // step vocabulary (vercel-labs/webreel, Apache-2.0: https://webreel.dev/schema/v1.json and
 // packages/webreel/src/lib/types.ts), as zod; field names and meanings are webreel's. We execute them with our own
 // Playwright recorder (src/node/record.ts, src/node/steps.ts), which also logs each step's start and end and its
-// target's rect. Ours, beside webreel's: `wait.reload`, `redact` and `expect`. webreel's `screenshot` is left out: a
+// target's rect. Ours, beside webreel's: `speed`, `wait.reload`, `redact` and `expect`. webreel's `screenshot` is left out: a
 // still of the page would bypass the take's redaction; take stills from the footage (remotion still) instead.
 import { z } from 'zod'
 
 const label = z.string().min(1).exactOptional().describe('Names the step: its start and end are logged in events.json under this name')
 const description = z.string().exactOptional()
 const delay = z.number().min(0).exactOptional().describe('ms to wait after the step')
+const speed = z.number().positive().exactOptional().describe('vibereel extension: the footage plays this step, its delay included, this many times faster, such as 8 for a long wait')
 
 // An element: by visible text or a selector, optionally inside the element `within` matches. With our recorder a
 // selector is a Playwright selector (CSS plus its extensions, such as :has-text()).
@@ -22,22 +23,22 @@ const targetObject = z.object(targetFields)
 const elementTargetSchema = targetObject.refine(needsTarget, { error: 'A target needs text or a selector' })
 const targetMessage = { message: 'This step needs text or a selector' }
 
-const pauseStep = z.object({ action: z.literal('pause'), ms: z.number().min(0), label, description })
-const clickStep = z.object({ action: z.literal('click'), ...targetFields, modifiers: z.array(z.string()).exactOptional(), label, delay, description })
-const keyStep = z.object({ action: z.literal('key'), key: z.string().min(1), target: z.union([z.string(), elementTargetSchema]).exactOptional(), label, delay, description })
-const dragStep = z.object({ action: z.literal('drag'), from: elementTargetSchema, to: elementTargetSchema, label, delay, description })
-const typeStep = z.object({ action: z.literal('type'), text: z.string(), selector: z.string().exactOptional(), within: z.string().exactOptional(), charDelay: z.number().min(0).exactOptional(), label, delay, description })
-const scrollStep = z.object({ action: z.literal('scroll'), x: z.number().exactOptional(), y: z.number().exactOptional(), ...targetFields, label, delay, description })
+const pauseStep = z.object({ action: z.literal('pause'), speed, ms: z.number().min(0), label, description })
+const clickStep = z.object({ action: z.literal('click'), speed, ...targetFields, modifiers: z.array(z.string()).exactOptional(), label, delay, description })
+const keyStep = z.object({ action: z.literal('key'), speed, key: z.string().min(1), target: z.union([z.string(), elementTargetSchema]).exactOptional(), label, delay, description })
+const dragStep = z.object({ action: z.literal('drag'), speed, from: elementTargetSchema, to: elementTargetSchema, label, delay, description })
+const typeStep = z.object({ action: z.literal('type'), speed, text: z.string(), selector: z.string().exactOptional(), within: z.string().exactOptional(), charDelay: z.number().min(0).exactOptional(), label, delay, description })
+const scrollStep = z.object({ action: z.literal('scroll'), speed, x: z.number().exactOptional(), y: z.number().exactOptional(), ...targetFields, label, delay, description })
 const waitStep = z.object({
-  action: z.literal('wait'), ...targetFields, timeout: z.number().min(0).exactOptional().describe('ms'),
+  action: z.literal('wait'), speed, ...targetFields, timeout: z.number().min(0).exactOptional().describe('ms'),
   // Extension: webreel's wait only polls. A job page that does not update itself needs reloading while it is waited on.
   reload: z.number().positive().exactOptional().describe('vibereel extension: reload the page every this many ms while waiting'),
   label, delay, description,
 })
-const moveToStep = z.object({ action: z.literal('moveTo'), ...targetFields, label, delay, description })
-const navigateStep = z.object({ action: z.literal('navigate'), url: z.string().min(1), label, delay, description })
-const hoverStep = z.object({ action: z.literal('hover'), ...targetFields, label, delay, description })
-const selectStep = z.object({ action: z.literal('select'), ...targetFields, value: z.string(), label, delay, description })
+const moveToStep = z.object({ action: z.literal('moveTo'), speed, ...targetFields, label, delay, description })
+const navigateStep = z.object({ action: z.literal('navigate'), speed, url: z.string().min(1), label, delay, description })
+const hoverStep = z.object({ action: z.literal('hover'), speed, ...targetFields, label, delay, description })
+const selectStep = z.object({ action: z.literal('select'), speed, ...targetFields, value: z.string(), label, delay, description })
 
 export const stepSchema = z.discriminatedUnion('action', [
   pauseStep, clickStep, keyStep, dragStep, typeStep, scrollStep, waitStep, moveToStep, navigateStep, hoverStep, selectStep,
@@ -53,7 +54,7 @@ export type Step = z.infer<typeof stepSchema>
 // webreel's `include`: files of shared steps, `{ steps: [...] }`, prepended to the recording's own.
 export const includeFileSchema = z.object({ steps: z.array(stepSchema) })
 
-// Checked after the steps: the element is there (count: exactly that many). Results land in events.json `expects`.
+// Checked after the steps: the element is there (count: exactly that many). One that is not fails the take.
 export const expectSchema = targetObject.extend({
   label: z.string().min(1),
   count: z.number().int().min(0).exactOptional(),
