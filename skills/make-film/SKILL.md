@@ -11,7 +11,7 @@ Make the whole film yourself, in one context: what you see in a render decides t
 
 The project is the directory with `vibereel.config.yaml`. If there is none, make one where the user wants it (`video/` in the product's repository, or ask):
 
-1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.3.0/lakeshore-labs-vibereel-0.3.0.tgz init <dir>`, or `node scripts/cli.mjs init <dir>` in a vibereel checkout. [Getting started](references/getting-started.md) has the requirements.
+1. `pnpm dlx https://github.com/Lakeshore-Labs/vibereel/releases/download/v0.4.0/lakeshore-labs-vibereel-0.4.0.tgz init <dir>`, or `node scripts/cli.mjs init <dir>` in a vibereel checkout. [Getting started](references/getting-started.md) has the requirements.
 2. `cd <dir> && pnpm install`.
 3. With a snapcn Pro key in `.env` as `SNAPCN_API_KEY`: `pnpm vibereel init --pro .`. Keep that project in a private repository, since Pro's source is licensed.
 
